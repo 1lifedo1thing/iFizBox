@@ -22,6 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **B500** (follow-up, normal) Website signing: saveIdentity must not write when the read failed. signing/identity.js loadIdentity returns null when reading IndexedDB fails, and saveIdentity merges its patch onto that result, so a failed read followed by a working write replaces the saved certificate with only the patch (e.g. only a password), losing the .p12 and profile. This was so before C76. Fix: saveIdentity should fail instead of writing when the read failed, keeping the stored identity. Check: node --test web/app/core/idb.test.js with a test where the read fails and the save must reject and keep the stored identity. | files: web/app/signing/identity.js, web/app/core/idb.test.js
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
