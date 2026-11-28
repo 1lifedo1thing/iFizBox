@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F467** Pairing code notification when Pair is tapped, like StikDebug. Now IDeviceBridge.postCode fires at idevice.pair's start, so its banner has gone by the time the user taps Pair with iFizBox in Settings and the code field shows. Post it (or post it again) on the pairing's 'connected' step, the moment Settings connects after Pair is tapped, and again on each new tap after a failed try; keep removeCode at the end. Check on the iPhone 15 (iOS 27, tools/ui-15.sh): tap Pair in Settings, the banner with the code shows over Settings right then. Update docs/sideload.md's pairing line and add a release note. | files: native/sideload/idevice/IDeviceBridge.swift, docs/sideload.md
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
