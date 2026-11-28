@@ -26,6 +26,9 @@ Phone check on the iPhone 15 Pro (iOS 27.0.1, tools/ui-15.sh, build with the cha
 - Typing that code paired. No pairing code notification remained in Notification Center. Check Connection said
   Successful. The phone was re-paired after Forget Pairing for the test.
 
+The task asked for the banner "right then": it comes about 5 s after Pair, iOS's own hold (F468). The "cancelled try"
+above is a failed try to the app (log: "pairing with ... failed: early eof").
+
 ## Not verified
 - Time Sensitive: interruptionLevel .timeSensitive was tried to skip the 5 s hold. Its build did not finish (the file
   was changed back while it ran) and it never ran on the phone (session context limit), so it was reverted and filed
