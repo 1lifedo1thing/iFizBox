@@ -233,6 +233,16 @@ class OnePairingAtATime(unittest.TestCase):
         self.assertIn('"canceled: pairing stopped"', cancel)  # the left page's call still ends at once
 
 
+class CodeNotification(unittest.TestCase):
+    # F467: the code is posted again when Settings connects (Pair tapped there), each try, as the start's banner has
+    # gone by then
+    def test_posted_again_on_connected(self):
+        src = read("IDeviceBridge.swift")
+        events = src[src.index("static func pair(_ session"):src.index("static func limit(")]
+        self.assertIn('if case .step("connected", _) = ev { postCode(session.code) }', events)
+        self.assertIn('event(.step("connected"', read("IDevice.swift"))
+
+
 class HandedPairing(unittest.TestCase):
     # F465a: a setup leaves its pairing in Documents/pairingFile.plist; the app takes it at launch. What it does with
     # each kind of file runs for real in native/tests/pairlimit (test_pair_limit.py).

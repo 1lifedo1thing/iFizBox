@@ -279,7 +279,7 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   iPhone opens `installation/pair`, a page that runs by itself: one sentence on what it gives, then on iOS 27 pairing
   starts on its own, the 6-digit code big at the top and where to type it, a short line a step with a ringed screenshot
   of the Settings row (Privacy & Security, Developer Mode, "Pair with iFizBox"; `web/app/img/pair/`, the user's own iPhone
-  screenshots, named in Credits). Pairing keeps listening while the page is open, and ends when it's left. Paired:
+  screenshots, named in Credits). Pairing keeps listening while the page is open, and ends when it's left. The code also goes out as a notification ("iFizBox Pairing Code"): posted when pairing starts, again each time Pair is tapped in Settings (the first banner is gone by then), and removed when pairing ends. Paired:
   "Paired" with a check, Check Connection (`idevice.verify`, Fix while it fails) and Forget Pairing. On cellular without Wi-Fi, iOS refuses
   the connect, so Check Connection, Fix and the other checks that the user asked for read `idevice.status` first and say
   "Can't Check on Cellular" instead, with nothing kept as a Route Failure; the automatic checks stay silent.

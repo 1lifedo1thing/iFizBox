@@ -3,7 +3,8 @@
 //                         vpn} (vpn: the built-in VPN's state, its restore setting too, native/sideload/vpn/App/LocalVPN.swift)
 //   idevice.import        {data: base64 pairing file} -> status; a lockdown pairing record or a RemotePairing one
 //   idevice.pair          makes the 6-digit code first and emits [{pin}] at once (also posted as a notification, for
-//                         the Settings app), then [{step, text}] as it goes (listening, advertised, connected) and
+//                         the Settings app, and again on each connected step: Pair tapped there), then
+//                         [{step, text}] as it goes (listening, advertised, connected) and
 //                         [{step: "failed", error}] when a try fails (it keeps listening: Pair can be tapped again);
 //                         replies status when paired (iOS 27+). It waits until paired or canceled, at most
 //                         pairLimit (10 min, B436): then it stops and replies "expired: ..."
@@ -64,6 +65,9 @@ enum IDeviceBridge {
             }
             lock.unlock()
             if let to = to { DispatchQueue.main.async { to.emit([e]) } }
+            // F467: Settings connects when Pair is tapped, each try anew, and then shows the code field: the banner
+            // posted at the start has gone by then
+            if case .step("connected", _) = ev { postCode(session.code) }
         }
         return status()
     }
