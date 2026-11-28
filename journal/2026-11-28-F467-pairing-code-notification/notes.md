@@ -12,10 +12,23 @@
 The full `native/build.sh` (both builds) succeeds with the change.
 
 ## Why a phone is needed
-Notifications over Settings and the real pairing can't be checked in Chromium or from the source test. Only a
-phone shows the banner over Settings when Pair is tapped.
+Notifications over Settings and the real pairing can't be checked in Chromium or from the source test. Only the
+iPhone shows whether the code banner appears over Settings' code screen when Pair is tapped, and how long that takes.
+
+Phone check on the iPhone 15 Pro (iOS 27.0.1, tools/ui-15.sh, build with the change):
+- iFizBox's notifications were Off on the phone (log: "no notification permission"), so nothing was posted. They were
+  turned on for the test and put back to Off afterwards.
+- Settings > Privacy & Security > Developer Mode > Pair with iFizBox > Pair: the log shows the code notification added
+  the moment Settings connected. SpringBoard presented the banner 5.3 s later, over Settings' code screen. iOS's
+  notification pipeline spent 5.26 s in an IntelligenceActor prioritisation step.
+- On a further tap after a cancelled try, the banner with the code showed again over the code screen (seen in a
+  screenshot), although the same notification id had been delivered before.
+- Typing that code paired. No pairing code notification remained in Notification Center. Check Connection said
+  Successful. The phone was re-paired after Forget Pairing for the test.
 
 ## Not verified
-- On-phone check not done: the iPhone 15 Pro was not on USB when this was written. Still to check: the banner shows
-  over Settings when Pair is tapped, including when it re-appears although the same notification id was already
-  delivered.
+- Time Sensitive: interruptionLevel .timeSensitive was tried to skip the 5 s hold. Its build did not finish (the file
+  was changed back while it ran) and it never ran on the phone (session context limit), so it was reverted and filed
+  as a follow-up. Whether it shortens the delay is not known.
+- Phones without Apple Intelligence: only the iPhone 15 Pro on iOS 27.0.1 was tested.
+- The first-ever notification permission prompt was not seen.

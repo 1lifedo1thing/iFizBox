@@ -11,7 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F467** Pairing code notification when Pair is tapped, like StikDebug. Now IDeviceBridge.postCode fires at idevice.pair's start, so its banner has gone by the time the user taps Pair with iFizBox in Settings and the code field shows. Post it (or post it again) on the pairing's 'connected' step, the moment Settings connects after Pair is tapped, and again on each new tap after a failed try; keep removeCode at the end. Check on the iPhone 15 (iOS 27, tools/ui-15.sh): tap Pair in Settings, the banner with the code shows over Settings right then. Update docs/sideload.md's pairing line and add a release note. | files: native/sideload/idevice/IDeviceBridge.swift, docs/sideload.md
+- [ ] **F467** Pairing code notification again on each Pair tap: IDeviceBridge posts it on the pairing's connected step; docs/sideload.md and a release note updated; checked on the iPhone 15 Pro (banner over Settings, about 5 s after Pair). | files: native/sideload/idevice/IDeviceBridge.swift, docs/sideload.md, native/sideload/idevice/test_idevice.py
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
@@ -22,6 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **F468** (follow-up, normal) The pairing code banner shows about 5 s after Pair is tapped on the iPhone 15 Pro (iOS 27 holds it in a notification prioritisation step). Try n.interruptionLevel = .timeSensitive in IDeviceBridge.postCode and time it; keep it only if the delay drops. Check with tools/ui-15.sh and pymobiledevice3 syslog (compare 'Adding notification request' with 'Posting banner' for ifizbox-pairing-code); iFizBox's notifications are Off on that phone, turn them on for the test and back off after. | files: native/sideload/idevice/IDeviceBridge.swift
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js | held: yes — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
