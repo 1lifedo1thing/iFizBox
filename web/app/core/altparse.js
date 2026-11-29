@@ -52,7 +52,7 @@ function platformOf(v, downloadURL, app) {
   if (field) return /^(apple[-_ ]?)?tv([-_ ]?os)?$/i.test(field) ? "tvos" : null;
   let path = downloadURL.split(/[?#]/)[0].split("/").slice(3);
   try { path = path.map(decodeURIComponent); } catch { /* keep them encoded */ }
-  for (const text of [path.at(-1), path.at(-2), `${str(v.version)} ${str(v.buildVersion)}`, str(app.name)]) {
+  for (const text of [path.at(-1), path.at(-2), str(app.name)]) {
     if (!text) continue;
     const tv = SAYS_TVOS.test(text), ios = saysIOS(text);
     if (tv || ios) return tv && !ios ? "tvos" : null;
@@ -172,7 +172,7 @@ function parseApp(a) {
   if (!bundleIdentifier) return null;
   let versions = (Array.isArray(a.versions) ? a.versions : []).map((v) => parseVersion(v, a)).filter(Boolean);
   if (!versions.length) {
-    const legacy = parseVersion(a, a, true);// 1.x: the one version on the app itself
+    const legacy = parseVersion(a, a, true); // 1.x: the one version on the app itself
     if (legacy) versions = [legacy];
   }
   if (!versions.length) return null;

@@ -9,7 +9,7 @@ iOS builds; B514c = confirm from the IPA's DTPlatformName; B516 = website fetch 
 
 ## What changed
 - `platformOf` in `web/app/core/altparse.js` marks a version's platform. Order: the `platform` field, then the IPA
-  file name, then its folder, then the version/build text, then the app name. The first source that names a
+  file name, then its folder, then the app name. The first source that names a
   platform decides; a text naming both tvOS and iOS counts as iOS.
 - URL before app name, on purpose: a build's own file name is better evidence than the app's name. Example: app
   "Remote for tvOS" with file `Remote-iOS.ipa` is iOS. Subtitle and description are not read (Stremio's subtitle
