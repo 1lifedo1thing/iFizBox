@@ -2034,6 +2034,14 @@ export function versionCell({ label, tags = [], sub = null, notes = null, onClic
 // "iOS 17.4 or later" on a version's line
 const shortRange = (range) => (range ? range.replace(/ or later$/, "+") : range);
 
+// An AltStore version's line: its date, size and iOS range, "Needs" it when this iPhone can't run it. B514a: a tvOS
+// build says its tvOS range in full and needs nothing: no iOS version runs it.
+export function versionSub(v) {
+  const os = v.platform === "tvos" ? osRange(v)
+    : v.runs ? shortRange(osRange(v)) : `Needs ${shortRange(osRange(v)) ?? "another iOS version"}`;
+  return [formatDate(v.date), formatSize(v.size), os].filter(Boolean).join(" · ") || null;
+}
+
 // A version's notes: their first lines with Show More under them, as Permissions' row (altstore.css .perm-more), which
 // opens them in place (description.js growOpen: what's below slides) and becomes Show Less. The length only guesses
 // (estimateLines): once laid out, notes that fit their three lines lose the row, which would open nothing (B515).
@@ -2113,8 +2121,7 @@ async function renderVersions(body, route, key, id) {
       return versionCell({
         label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`,
         tags: v.candidate ? ["Latest"] : [],
-        sub: [formatDate(v.date), formatSize(v.size), v.runs ? shortRange(osRange(v)) : `Needs ${shortRange(osRange(v)) ?? "another iOS version"}`]
-          .filter(Boolean).join(" · ") || null,
+        sub: versionSub(v),
         notes: v.localizedDescription || null,
         unavailable: !can, installed: v === on,
         onClick: can ? async () => {
