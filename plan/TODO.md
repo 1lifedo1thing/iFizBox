@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F467** Pairing code notification again on each Pair tap: IDeviceBridge posts it on the pairing's connected step; docs/sideload.md and a release note updated; checked on the iPhone 15 Pro (banner over Settings, about 5 s after Pair). | files: native/sideload/idevice/IDeviceBridge.swift, docs/sideload.md, native/sideload/idevice/test_idevice.py
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
