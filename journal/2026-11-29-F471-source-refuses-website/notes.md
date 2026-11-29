@@ -8,8 +8,8 @@ Add Source also treated that 403 as "file missing", probed further, and ended wi
 - web/app/backend-http.js: a proxy answer with code "upstream" and status 403 now throws SITE_REFUSED ("This source
   doesn't allow the website. You can add it in the iFizBox app instead.") with `siteRefused = true`.
 - The Worker's error body has no `status` field (only the HTTP status carries it), so BackendError.status was
-  undefined on the real site, even though the existing test's fixture had it. For "upstream" the status now comes
-  from the response status.
+  undefined on the real site, even though the existing test's fixture had it. Only the 403 case takes it from the
+  response status here; the other upstream statuses are B519.
 - web/app/core/sources/add.js: when the typed address was refused and nothing else was found, Add Source rethrows
   the refusal. A repo whose root answers 403 but whose files read is still added.
 - The app's native backend never sets siteRefused.
