@@ -88,12 +88,13 @@ const entitlementLabel = (name) => (String(name).split(".").pop() || String(name
 
 export const formatDate = (t, locale) => (t ? new Date(t).toLocaleDateString(locale, { dateStyle: "medium" }) : null);
 
-// "iOS 15.0 or later", "iOS 14.0 – 16", or null.
+// "iOS 15.0 or later", "iOS 14.0 – 16", or null. B514a: a tvOS build's range is tvOS's: "tvOS 17.0 or later", or "tvOS".
 export function osRange(v) {
-  if (v.minOSVersion && v.maxOSVersion) return `iOS ${v.minOSVersion} – ${v.maxOSVersion}`;
-  if (v.minOSVersion) return `iOS ${v.minOSVersion} or later`;
-  if (v.maxOSVersion) return `iOS ${v.maxOSVersion} or earlier`;
-  return null;
+  const tv = v.platform === "tvos", os = tv ? "tvOS" : "iOS";
+  if (v.minOSVersion && v.maxOSVersion) return `${os} ${v.minOSVersion} – ${v.maxOSVersion}`;
+  if (v.minOSVersion) return `${os} ${v.minOSVersion} or later`;
+  if (v.maxOSVersion) return `${os} ${v.maxOSVersion} or earlier`;
+  return tv ? os : null;
 }
 
 function card(children, cls = "") {
