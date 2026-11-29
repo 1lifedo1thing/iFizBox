@@ -147,10 +147,11 @@ const resolved = (p) => Promise.resolve(p).catch(() => null);
 
 export async function reviewsTab(pane, { id, version = "", depiction = null, appStore = null, api, renderText = null, now = Date.now(),
   first = null, onRating = null, sheet = writeReviewSheet, confirm = confirmReport, confirmDelete = confirmDeleteReview, filter = null,
-  rateDelay = 1500, win = globalThis.window ?? null, doc = globalThis.document ?? null, build = false, malicious = null } = {}) {
+  rateDelay = 1500, win = globalThis.window ?? null, doc = globalThis.document ?? null, build = false, malicious = null, again = false } = {}) {
   // F206: the card's skeleton (the filled card's shape, "Loading Reviews…" in its last line), not a spinner, so the
-  // tab doesn't jump when the reviews arrive.
-  pane.replaceChildren(ratingsCard(null, { pending: true, build }));
+  // tab doesn't jump when the reviews arrive. B518a: not when drawn `again` after a change: what is there stays until
+  // the answer is in (swapping in the skeleton cut the page short and threw it back to the top).
+  if (!again) pane.replaceChildren(ratingsCard(null, { pending: true, build }));
   const [ours, dep, found] = await Promise.all([first ? resolved(first) : api.list(id, 0).catch(() => null), resolved(depiction), resolved(appStore)]);
   // B82: Apple's written reviews are asked for once, the first time the App Store view opens (kept across a redraw).
   const store = found ? { ...found, reviews: onceList(found.reviews) } : null;
@@ -158,7 +159,13 @@ export async function reviewsTab(pane, { id, version = "", depiction = null, app
   let page = 0;
   let stars = [1, 2, 3, 4, 5].includes(filter) ? filter : null; // F206: the star filter, null for all
 
-  const redraw = async () => { await reviewsTab(pane, { id, version, depiction: dep, appStore: store, api, renderText, now: Date.now(), onRating, sheet, confirm, confirmDelete, filter: stars, rateDelay, win, doc, build }); };
+  // B518a: the old content takes no taps meanwhile (a star tapped on it would be lost).
+  const redraw = async () => {
+    pane.inert = true;
+    try {
+      await reviewsTab(pane, { id, version, depiction: dep, appStore: store, api, renderText, now: Date.now(), onRating, sheet, confirm, confirmDelete, filter: stars, rateDelay, win, doc, build, malicious, again: true });
+    } finally { pane.inert = false; }
+  };
   // F207: delete this device's review; the tab draws again (stars, count, list) and Tap to Rate starts empty.
   const removeMine = async () => {
     await api.remove(id, mine?.id ?? null);
@@ -322,10 +329,11 @@ export async function reviewsTab(pane, { id, version = "", depiction = null, app
     more.addEventListener("click", async () => {
       more.disabled = true;
       const next = await api.list(id, page + 1).catch(() => null);
-      if (next) moreLeft = Boolean(next.more);
       more.disabled = false;
-      if (next?.reviews?.length) { page++; oursShown.push(...next.reviews); }
-      if (next) fillArea();
+      if (!next?.enabled) return; // B518a: not fetched (list() answers enabled: false): the button stays for another go
+      moreLeft = Boolean(next.more);
+      if (next.reviews?.length) { page++; oursShown.push(...next.reviews); }
+      fillArea();
     });
     return more;
   };
