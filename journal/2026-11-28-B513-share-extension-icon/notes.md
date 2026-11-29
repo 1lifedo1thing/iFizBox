@@ -1,7 +1,7 @@
 # B513 Share extension shows the app icon
 
-The share sheet's iFizBox row now has an icon: the extension carries its own small AppIcon catalog for the primary
-icon.
+The share extension now carries its own small AppIcon catalog for the primary icon, meant to give the share sheet's
+iFizBox row the app icon. The 15 Pro check below passes, but it did not reproduce the missing icon, so it shows no fix.
 
 - Did: `native/share/Info.plist` got `CFBundleIcons` / `CFBundlePrimaryIcon` (`CFBundleIconName` AppIcon plus loose
   files). `native/share/build.sh` copies `AppIcon.car` or `AppIconLite.car` as the appex's Assets.car, and the eight
@@ -22,7 +22,18 @@ icon.
 - Why Chromium can't check it: the share sheet and its icons are drawn by iOS from the installed app bundle. No web
   code is involved, and Chromium has no share extensions.
 - Limit: the share row shows the primary (Classic) icon even if the user picked another app icon.
+- Device check, 2026-11-29: iPhone 15 Pro, iOS 27, Lite, dark mode, signed by the rig, driven via `tools/ui-15.sh`.
+  - Before: the installed 1.0.8 (build 6534), whose share extension had no icon files and no Assets.car, already showed
+    the iFizBox Lite icon on the iFizBox row of Safari's share sheet and in its More list, right after a phone restart.
+    So the reported missing icon was not reproduced there. Screenshots (not committed): `ref/15/screens/b513-before.png`,
+    `b513-more.png` (the old build's More list).
+  - After: this branch's IPA installed (the signed appex holds Assets.car and the eight PNGs), phone restarted, same
+    share sheet from Safari on https://example.com/: the iFizBox row shows the icon. Screenshot (not committed):
+    `ref/15/screens/b513-after.png`. The check passes, but on this phone it does not show the change fixed anything.
+  - Tried/failed: WebDriverAgent was stuck from an earlier session ("didn't answer"); `ui-15.sh ME reboot` fixed it.
 - **Not verified**:
-  - The 15 Pro check (share sheet from Safari on a link shows the icon on the iFizBox row). The phone was not on USB.
-  - The jailbreak build on a device.
-  - The missing icon was not reproduced on a device before the change.
+  - The jailbreak build on a device. The iPhone 7 is not named by this task.
+  - The place or install route where the icon was seen missing: unknown, and not reproduced on the 15 Pro.
+  - Light mode.
+  - A build signed by the app's own signer or by another sideload tool.
+  - The full tools/check.sh result: whatever `done` runs. Not claimed here.
