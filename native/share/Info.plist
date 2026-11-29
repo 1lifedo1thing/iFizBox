@@ -18,6 +18,14 @@
 	<key>DTPlatformName</key><string>iphoneos</string>
 	<key>MinimumOSVersion</key><string>@MIN@</string>
 	<key>UIDeviceFamily</key><array><integer>1</integer></array>
+	<!-- B513: the share sheet's row icon. The extension carries its own AppIcon, as Xcode builds an extension with an
+	     app icon set: Assets.car (icon.py) and the loose PNGs, the app's files for this build (build.sh copies both). -->
+	<key>CFBundleIcons</key><dict>
+		<key>CFBundlePrimaryIcon</key><dict>
+			<key>CFBundleIconFiles</key><array><string>AppIcon20x20</string><string>AppIcon29x29</string><string>AppIcon40x40</string><string>AppIcon60x60</string></array>
+			<key>CFBundleIconName</key><string>AppIcon</string>
+		</dict>
+	</dict>
 	<key>NSExtension</key><dict>
 		<key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>
 		<key>NSExtensionPrincipalClass</key><string>$(BRAND_NAME)Share.ShareViewController</string>
