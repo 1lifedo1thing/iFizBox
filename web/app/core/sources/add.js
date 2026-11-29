@@ -73,10 +73,12 @@ export async function detectSource(backend, input, { arch = DEFAULT_ARCH, count,
   const account = githubAccountPage(url);
   if (account) throw new SourceFormatError(ACCOUNT_MESSAGE(account), "github_account");
   let body = null;
+  let refused = null; // F471: the website's backend was turned away; said if nothing else is found
   try {
     body = await bodyOf(backend, url);
   } catch (e) {
     if (!missing(e)) throw verificationError(e);
+    if (e.siteRefused) refused = e;
   }
   let pageError = null;
   if (body) {
@@ -126,6 +128,7 @@ export async function detectSource(backend, input, { arch = DEFAULT_ARCH, count,
       return { format: "apt", kind: "apt", source: await aptSource(backend, layout, opts) };
     }
   }
+  if (refused) throw verificationError(refused);
   const what = pageError ? pageError.message : `Nothing was found at ${url}.`;
   throw new SourceFormatError(`${what} There is no APT repository (Release or Packages) there either, and no app `
     + "source (AltStore, ESign, Scarlet or GBox JSON). Check the address: it should be the repository or source "
