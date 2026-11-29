@@ -40,7 +40,28 @@ export function compareOS(a, b) {
   return 0;
 }
 
+// B514: a build's platform: "tvos", else null (iOS, the default). A `platform` field (on the version or the app) says
+// it; real sources have none and only write tvOS in the IPA's file name, its folder or the app's name ("tvOS ONLY!! -
+// Infuse Pro"). The first of these that names a platform decides, the build's own before the app's; one that names
+// both is for both, so iOS. No lookbehind: iOS 15 can't parse it.
+const SAYS_TVOS = /tv[-_ ]?os(?![a-z])/i;
+// "iOS" as its own word in any case, or written as iOS inside one (MAME4iOS); not "bios".
+const saysIOS = (s) => /(^|[^a-z])ios(?![a-z])/i.test(s) || /iOS(?![a-z])/.test(s);
+function platformOf(v, downloadURL, app) {
+  const field = str(v.platform) || str(app.platform);
+  if (field) return /^(apple[-_ ]?)?tv([-_ ]?os)?$/i.test(field) ? "tvos" : null;
+  let path = downloadURL.split(/[?#]/)[0].split("/").slice(3);
+  try { path = path.map(decodeURIComponent); } catch { /* keep them encoded */ }
+  for (const text of [path.at(-1), path.at(-2), str(app.name)]) {
+    if (!text) continue;
+    const tv = SAYS_TVOS.test(text), ios = saysIOS(text);
+    if (tv || ios) return tv && !ios ? "tvos" : null;
+  }
+  return null;
+}
+
 export function runsOn(version, ios) {
+  if (version.platform === "tvos") return false; // B514: never on an iPhone; its range is tvOS's, not iOS's
   if (!ios) return true;
   if (version.minOSVersion && compareOS(ios, version.minOSVersion) < 0) return false;
   // maxOSVersion "16" means any 16.x (as core/compat.js reads it): compare on as many parts as the bound has.
@@ -49,14 +70,21 @@ export function runsOn(version, ios) {
   return true;
 }
 
-const runnableVersions = (app, ios) => app.versions.filter((v) => runsOn(v, ios));
+// B514: with any iOS build, only those that run here. An app with tvOS builds only stays listed with all of them
+// (how to show it is not decided here), and their ranges aren't compared with the phone's iOS.
+function runnableVersions(app, ios) {
+  const phone = app.versions.filter((v) => v.platform !== "tvos");
+  return phone.length ? phone.filter((v) => runsOn(v, ios)) : app.versions;
+}
 
-function parseVersion(v, legacy = false) {
+function parseVersion(v, app, legacy = false) {
   if (!v || typeof v !== "object") return null;
   const version = str(v.version) || str(v.marketingVersion);
   const downloadURL = encodeUrl(str(v.downloadURL)); // B149: a raw space in it fails URL(string:) before iOS 17
   if (!version && !downloadURL) return null;
+  const platform = platformOf(v, downloadURL, app);
   return {
+    ...(platform ? { platform } : {}),
     version: version || "0", buildVersion: str(v.buildVersion) || null,
     date: dateOf(v.date ?? v.versionDate), localizedDescription: str(legacy ? v.versionDescription : v.localizedDescription ?? v.versionDescription),
     downloadURL: downloadURL || null, size: num(v.size),
@@ -142,9 +170,9 @@ function parseApp(a) {
   if (!a || typeof a !== "object") return null;
   const bundleIdentifier = str(a.bundleIdentifier);
   if (!bundleIdentifier) return null;
-  let versions = (Array.isArray(a.versions) ? a.versions : []).map((v) => parseVersion(v)).filter(Boolean);
+  let versions = (Array.isArray(a.versions) ? a.versions : []).map((v) => parseVersion(v, a)).filter(Boolean);
   if (!versions.length) {
-    const legacy = parseVersion(a, true); // 1.x: the one version on the app itself
+    const legacy = parseVersion(a, a, true); // 1.x: the one version on the app itself
     if (legacy) versions = [legacy];
   }
   if (!versions.length) return null;
@@ -304,7 +332,9 @@ export function appStanza(app, source, ios = null) {
     // "Description: short\n long" is how core/apt.js description() splits it.
     description: long && long !== short ? `${short}\n ${long.replace(/\n/g, "\n ")}` : short,
     author: app.developerName, size: v.size ?? undefined, iconUrl: app.iconURL,
-    minOSVersion: v.minOSVersion ?? undefined, maxOSVersion: v.maxOSVersion ?? undefined,
+    // B514: a tvOS build's range is not an iOS one (core/compat.js reads these as iOS).
+    minOSVersion: v.platform === "tvos" ? undefined : v.minOSVersion ?? undefined,
+    maxOSVersion: v.platform === "tvos" ? undefined : v.maxOSVersion ?? undefined,
     downloadURL: v.downloadURL ?? undefined, // F160: the IPA core/ipainfo.js reads when the source gives no iOS range
     kind: "ipa",
     ipa: { ...app, versions, sourceUrl: source?.url ?? null, sourceName: source?.name ?? "" },
