@@ -5,9 +5,9 @@
 import { shareSourceOf } from "./core/handoff.js";
 import { sourceMatchKey } from "./core/sources.js";
 import { neverLoaded } from "./core/altstore.js";
-import { format } from "./router.js";
 
-export const appPageRoute = (id, key) => format({ tab: "search", path: [`package:${id}${key ? `@${key}` : ""}`] });
+// A route object, as ctx.go takes (router.js), not its hash.
+export const appPageRoute = (id, key) => ({ tab: "search", path: [`package:${id}${key ? `@${key}` : ""}`] });
 
 // The listed record of the source at `url`, in any spelling of it, or null.
 export function listedSource(list, url) {
@@ -22,7 +22,7 @@ async function load(screen, ctx) {
 }
 
 // add(url) -> the saved record or null (screens/manage.js addSource); sourcesScreen() -> screens/sources.js, inited;
-// has(id) -> the app is in some listed source; go(hash). -> the route opened, or null.
+// has(id) -> the app is in some listed source; go(route). -> the route opened, or null.
 export async function openSharedApp({ id, source }, { backend, ctx, add, sourcesScreen, has, go }) {
   const open = (key) => { const to = appPageRoute(id, key); go(to); return to; };
   const screen = await sourcesScreen(); // first: an add starts its load from this screen, with its ctx
