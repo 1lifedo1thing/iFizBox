@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B513** Share sheet: the iFizBox share extension shows no app icon. Give the share extension (native/share) the iFizBox icon, in both builds (jailbreak and sideload), the way iOS expects for an app extension (its own icon entries / asset catalog, or whatever makes the share sheet draw the container app's icon). Check: tools/check.sh passes; on the 15 Pro (Lite) open the share sheet from Safari on a link and confirm the iFizBox row shows the icon; say in the journal why Chromium can't check it. | files: native/share/build.sh, native/share/Info.plist, native/build.sh
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
