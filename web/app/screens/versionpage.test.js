@@ -75,7 +75,7 @@ test("once laid out, notes that fit their three lines lose Show More; cut-off on
   }
 }));
 
-test("appVersionInstalled:the record's version, else what this app signed, else null", async () => {
+test("appVersionInstalled: therecord's version, else what this app signed, else null", async () => {
   const app = { bundleIdentifier: "com.x.app" };
   const store = (list) => async () => ({ all: async () => list });
   assert.equal(await appVersionInstalled(app, { store: store([{ id: "com.x.app", version: "1.2" }]), signedOf: async () => null }), "1.2");
