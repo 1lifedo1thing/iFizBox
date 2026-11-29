@@ -11,8 +11,9 @@ is exactly 3 lines (clientHeight 54 = scrollHeight 54), so the tap changed only 
 
 ## What was done
 
-- `web/app/screens/browse.js`: `foldNotes` checks the real layout once on screen and drops the row (and the fold)
-  when nothing is cut off.
+- `web/app/screens/browse.js`: `foldNotes` checks the real layout with a ResizeObserver, on the first size the notes
+  get (however late the page is shown), and drops the row (and the fold) when nothing is cut off. Without
+  ResizeObserver (iOS below 13.4) the row stays as before.
 - `web/app/screens/versionpage.test.js`: test for that.
 
 The text after "…" is NOT in the version's notes, so the app cannot open it there. The fuller text is only the app's
@@ -23,8 +24,11 @@ own localizedDescription (app page). Left as is.
 - `node --test`.
 - Headless Chromium with a fake bridge, using `capture.mjs` from `journal/2026-11-23-f382-source-filters`, and a
   local copy of just the Stremio entries served on 127.0.0.1.
-- Pictures beside the notes: `old-402.png` (before the fix, row present), `fixed-402.png` (row gone),
-  `narrow-before.png` and `narrow-after.png` (320pt wide: notes are 4 lines, tap opens them).
+- Pictures beside the notes: `old-402.png` (before the fix, row present), `old-402-after.png` (before the fix, after
+  the tap at 402pt: the label reads Show Less and nothing opens; the second row is the one tapped), `fixed-402.png`
+  (row gone), `narrow-before.png` and `narrow-after.png` (320pt wide: notes are 4 lines, tap opens them).
+  `old-402.png` and `old-402-after.png` are the before/after-tap pair for the reported case.
+- The Chromium runs were repeated with the final code (ResizeObserver), with the same results.
 
 ## Not verified
 

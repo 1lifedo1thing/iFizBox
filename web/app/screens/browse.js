@@ -2053,14 +2053,16 @@ function foldNotes(li, box) {
     slideChange(li, () => fold(true));
   });
   li.append(wrap);
-  if (typeof requestAnimationFrame !== "function") return;
-  const check = (tries) => {
-    if (!box.isConnected || !box.clientHeight) { if (tries > 0) requestAnimationFrame(() => check(tries - 1)); return; }
+  if (typeof ResizeObserver !== "function") return;
+  // Reports the first real size, however late the page is shown.
+  const laidOut = new ResizeObserver(() => {
+    if (!box.clientHeight) return;
+    laidOut.disconnect();
     if (!box.classList.contains("folded") || box.scrollHeight > box.clientHeight + 1) return;
     box.classList.remove("folded");
     wrap.remove();
-  };
-  requestAnimationFrame(() => check(30));
+  });
+  laidOut.observe(box);
 }
 
 // The title of a Version History version's sheet (altstore.js installRows' rows). The sideloader line only fits when
