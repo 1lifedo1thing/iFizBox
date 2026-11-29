@@ -8,8 +8,9 @@
 //   isIpaFormat(format)        -> true for every alt: (IPA) format
 //   addLink(source, origin)    -> "<origin>/add?url=…[&suite=…&component=…]"
 //   parseAddLink(search)       -> { url, dist?, components? } or null, from /add's query string
-//   appLink(id, origin)        -> "<origin>/app?id=…" (F451: an app's page; Share iFizBox link)
-//   parseAppLink(search)       -> the app's id or null, from /app's query string; isAppPath(pathname)
+//   appLink(id, origin, source) -> "<origin>/app?id=…[&source=…]" (F451: an app's page; Share iFizBox link)
+//   parseAppLink(search)       -> { id, source? } or null, from /app's query string; isAppPath(pathname)
+//   shareSourceOf(source)      -> the URL an app source is added by, or null (F469)
 //
 // In the jailbreak app these rows give way to the real install queue (N4).
 import { isAltKey } from "./altstore.js";
@@ -182,15 +183,29 @@ export function parseAddLink(search) {
 export const isAddPath = (pathname) => /(^|\/)add\/?$/.test(String(pathname ?? ""));
 
 // F451: Share iFizBox link on an app's page: /app?id=<id> opens iFizBox on that app's page (Search's package:<id>).
-export function appLink(id, origin = PUBLIC_SITE) {
+// F469: &source=<url> names the app source it is listed in, so a device without that source can add it first.
+export function appLink(id, origin = PUBLIC_SITE, source = null) {
   const v = String(id ?? "").trim();
-  return v && v.length <= 300 && !/[/\s]/.test(v) ? `${String(origin).replace(/\/+$/, "")}/app?id=${enc(v)}` : null;
+  if (!v || v.length > 300 || /[/\s]/.test(v)) return null;
+  const url = shareSourceOf(source);
+  return `${String(origin).replace(/\/+$/, "")}/app?id=${enc(v)}${url ? `&source=${enc(url)}` : ""}`;
 }
 
-// /app's query string -> the app's id, or null.
+// F469: the URL another device adds an app source by (the one in its add link), or null (an APT source has no app
+// pages; a source that isn't on the web has no URL).
+export function shareSourceOf(source) {
+  if (!source || !isIpaFormat(formatOf(source))) return null;
+  const add = addLink(source);
+  return add ? parseAddLink(new URL(add).search)?.url ?? null : null;
+}
+
+// /app's query string -> { id, source? }, or null without a usable id. A source that isn't http(s) is left out.
 export function parseAppLink(search) {
-  const v = (new URLSearchParams(String(search ?? "").replace(/^\?/, "")).get("id") ?? "").trim();
-  return v && v.length <= 300 && !/[/\s]/.test(v) ? v : null;
+  const p = new URLSearchParams(String(search ?? "").replace(/^\?/, ""));
+  const id = (p.get("id") ?? "").trim();
+  if (!id || id.length > 300 || /[/\s]/.test(id)) return null;
+  const source = (p.get("source") ?? "").trim();
+  return isHttp(source) && !/\s/.test(source) ? { id, source } : { id };
 }
 
 // True on the /app page (any base path): app.js then opens that app's page.
