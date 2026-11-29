@@ -11,12 +11,15 @@
 // Failures throw BackendError with the proxy's `code` (bad_url, refused, too_large, timeout, upstream,
 // not_found, network, rate_limited) and, for code "upstream", the repo's HTTP `status`.
 
+import { NAME } from "./brand.js";
 import { freshUrl } from "./core/sources.js";
 import { sourceCalls, sortSources, loadAppSources } from "./core/sources.js";
 import { withAltSources } from "./core/altstore.js";
 import { validatorCache } from "./core/health.js";
 import { installsApi, reviewsApi } from "./core/reviews.js";
 import { createKeepAwake, wakeLockScreen } from "./core/keepawake.js";
+
+export const SITE_REFUSED = `This source doesn't allow the website. You can add it in the ${NAME} app instead.`;
 
 export class BackendError extends Error {
   constructor(code, message, status) {
@@ -52,8 +55,14 @@ export function createHttpBackend({ base = "", fetchFn = globalThis.fetch.bind(g
       } catch {
         // not JSON: a proxy in front of us answered
       }
-      throw new BackendError(body.code || (res.status === 429 ? "rate_limited" : "network"),
-        body.error || `server answered HTTP ${res.status}`, body.status);
+      // F471: the proxy answers an upstream failure with the repo's own status. A 403 is the source turning the
+      // website away (a firewall that blocks Cloudflare Workers); `siteRefused` lets Add Source keep the message.
+      const status = body.status ?? (body.code === "upstream" ? res.status : undefined);
+      const refused = body.code === "upstream" && status === 403;
+      const error = new BackendError(body.code || (res.status === 429 ? "rate_limited" : "network"),
+        refused ? SITE_REFUSED : body.error || `server answered HTTP ${res.status}`, status);
+      if (refused) error.siteRefused = true;
+      throw error;
     }
     return res;
   }
