@@ -10,7 +10,9 @@
 //   withIpaInfo(target, info)    -> the stanza or version with the IPA's minOSVersion and deviceFamily filled in where
 //                                   the source gives none (the source's fields win), and ipaChecked: true; `target`
 //                                   itself when there is no info. B74: a minOSVersion read from the IPA (from: "ipa")
-//                                   above the source's wins over it (ipaFrom: "ipa")
+//                                   above the source's wins over it (ipaFrom: "ipa"). B514c: the IPA's platform wins
+//                                   over the name or URL mark (core/altparse.js): tvOS gets platform: "tvos" and no
+//                                   iOS range or deviceFamily (the source's either); iOS loses a "tvos" mark
 //   ipaRaises(target, info)      -> true when that happens: the IPA's own MinimumOSVersion is above the source's
 //   savedInfo(store, url, now)   -> the info kept for that IPA, or null (none, or expired)
 //   allSaved(store, now)         -> { url: info } for every kept IPA (the catalog gets these: catalog.setIpaInfo)
@@ -22,7 +24,9 @@
 //                                   unless 2 or 3 found something, which is kept a day.
 //   createQueue(n)               -> run(fn): at most n checks at a time, the rest wait their turn
 //
-// info: { minOSVersion: "15.0" | null, deviceFamily: [1, 2] | null, from: "ipa" | "appstore" | "text" | null, at, until? }
+// info: { minOSVersion: "15.0" | null, deviceFamily: [1, 2] | null, from: "ipa" | "appstore" | "text" | null, at, until?,
+//         platform?: "tvos" | "ios" } platform (B514c) is the IPA's DTPlatformName; a tvOS IPA's versions and device
+// families are not iOS's, so its info has neither, and no fallback is asked.
 // from null with ipaChecked means "checked, still unknown" (today's grey ?): the Range was refused, no Info.plist.
 
 import { KEY_PREFIXES } from "./storagekeys.js";
@@ -45,6 +49,8 @@ const families = (v) => {
   const list = (Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   return list.length ? list : null;
 };
+
+const platformIn = (v) => (v === "tvos" || v === "ios" ? { platform: v } : {});
 
 export const needsCheck = (v) => Boolean(v && !str(v.minOSVersion) && httpUrl(v.downloadURL));
 
@@ -85,6 +91,11 @@ export function ipaRaises(target, info) {
 
 export function withIpaInfo(target, info) {
   if (!target || !info) return target;
+  if (info.platform === "tvos") {
+    return { ...target, platform: "tvos", minOSVersion: undefined, maxOSVersion: undefined, deviceFamily: undefined,
+      ipaChecked: true, ipaFrom: "ipa" };
+  }
+  if (info.platform === "ios" && target.platform === "tvos") target = { ...target, platform: undefined };
   if (ipaRaises(target, info)) {
     return { ...target, minOSVersion: osVersion(info.minOSVersion), deviceFamily: families(target.deviceFamily) ?? info.deviceFamily ?? undefined,
       ipaChecked: true, ipaFrom: "ipa" };
@@ -102,7 +113,7 @@ function parse(raw, now) {
     if (!v || typeof v !== "object" || typeof v.at !== "number") return null;
     if (typeof v.until === "number" && v.until < now) return null;
     return { minOSVersion: osVersion(v.minOSVersion), deviceFamily: families(v.deviceFamily), from: v.from ?? null, at: v.at,
-      ...(typeof v.until === "number" ? { until: v.until } : {}) };
+      ...(typeof v.until === "number" ? { until: v.until } : {}), ...platformIn(v.platform) };
   } catch { return null; }
 }
 
@@ -161,17 +172,18 @@ export function checkIpa(url, { get, store = null, fallback = null, text = "", n
       if (j && typeof j === "object" && !j.code && !j.error) { ipa = j; lasting = true; }
       else if (LASTING.has(j?.code)) lasting = true;
     } catch { /* the Worker or the network: not kept */ }
-    let min = osVersion(ipa?.minOSVersion), from = min ? "ipa" : null;
-    if (!min && fallback) {
+    const tv = ipa?.platform === "tvos";
+    let min = tv ? null : osVersion(ipa?.minOSVersion), from = min || tv ? "ipa" : null;
+    if (!min && !tv && fallback) {
       min = osVersion(await Promise.resolve().then(fallback).catch(() => null));
       if (min) from = "appstore";
     }
-    if (!min) { min = textMinOS(text); if (min) from = "text"; }
-    const fam = families(ipa?.deviceFamily);
-    const info = { minOSVersion: min, deviceFamily: fam, from: from ?? (fam ? "ipa" : null), at: now };
-    if (lasting && !min && !fam) info.until = now + UNKNOWN_TTL;
+    if (!min && !tv) { min = textMinOS(text); if (min) from = "text"; }
+    const fam = tv ? null : families(ipa?.deviceFamily);
+    const info = { minOSVersion: min, deviceFamily: fam, from: from ?? (fam ? "ipa" : null), at: now, ...platformIn(ipa?.platform) };
+    if (lasting && !min && !fam && !tv) info.until = now + UNKNOWN_TTL;
     else if (!lasting) info.until = now + GUESS_TTL;
-    if (lasting || min) save(store, u, info);
+    if (lasting || min) save(store, u, info); // a tvOS answer is lasting
     return info;
   }).finally(() => inflight.delete(u));
   inflight.set(u, p);
@@ -180,7 +192,7 @@ export function checkIpa(url, { get, store = null, fallback = null, text = "", n
 
 // ---- F197: an IPA picked on the website, read in the browser ------------------------------------------------------
 //
-//   readIpaFile(src)    -> Promise<{ bundleId, name, version, minimumOS, icon }> from a File/Blob, Uint8Array or
+//   readIpaFile(src)    -> Promise<{ bundleId, name, version, minimumOS, icon, platform? }> from a File/Blob, Uint8Array or
 //                          ArrayBuffer: the app's Info.plist (XML or binary) and its largest plain-PNG icon (base64; null
 //                          when the app has only CgBI PNGs or an asset catalog, which a browser can't draw). Only the
 //                          zip's directory and those entries are read (Blob.slice), never the whole IPA. Throws
@@ -325,5 +337,6 @@ export async function readIpaFile(src) {
     if (isPng(png) && !isCgBIPng(png)) { icon = pngBase64(png); break; }
   }
   return { bundleId, name: str(p.CFBundleDisplayName) || str(p.CFBundleName) || bundleId,
-    version: str(p.CFBundleShortVersionString) || str(p.CFBundleVersion) || "", minimumOS: osVersion(p.MinimumOSVersion), icon };
+    version: str(p.CFBundleShortVersionString) || str(p.CFBundleVersion) || "", minimumOS: osVersion(p.MinimumOSVersion), icon,
+    ...platformIn({ appletvos: "tvos", iphoneos: "ios" }[str(p.DTPlatformName).toLowerCase()]) };
 }

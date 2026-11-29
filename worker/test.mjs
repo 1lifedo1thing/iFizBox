@@ -548,8 +548,13 @@ import { plistInfo } from "./src/ipainfo.js";
 <key>CFBundleShortVersionString</key><string>3.2</string><key>MinimumOSVersion</key><string>14.0</string>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array><key>CFBundleName</key><string>A &amp; B</string></dict></plist>`;
   const BPLIST = Uint8Array.from(atob("YnBsaXN0MDDWAQIDBAUGBwgJCgsNXxASQ0ZCdW5kbGVJZGVudGlmaWVyXENGQnVuZGxlTmFtZV8QGkNGQnVuZGxlU2hvcnRWZXJzaW9uU3RyaW5nXxAQTWluaW11bU9TVmVyc2lvblZOZXN0ZWReVUlEZXZpY2VGYW1pbHlfEA9jb20uZXhhbXBsZS5wYWRkAFAA5ABkAHlTMi4xVDE2LjDRBAxTMS4woQ4QAggVKjdUZ259j5icoaSoqgAAAAAAAAEBAAAAAAAAAA8AAAAAAAAAAAAAAAAAAACs"), (c) => c.charCodeAt(0));
-  assert.deepEqual(plistInfo(enc.encode(XML)), { minOSVersion: "14.0", deviceFamily: [1, 2], bundleId: "com.example.flight", version: "3.2" });
-  assert.deepEqual(plistInfo(BPLIST), { minOSVersion: "16.0", deviceFamily: [2], bundleId: "com.example.pad", version: "2.1" }); // python plistlib's
+  assert.deepEqual(plistInfo(enc.encode(XML)), { minOSVersion: "14.0", deviceFamily: [1, 2], bundleId: "com.example.flight", version: "3.2", platform: null });
+  assert.deepEqual(plistInfo(BPLIST), { minOSVersion: "16.0", deviceFamily: [2], bundleId: "com.example.pad", version: "2.1", platform: null }); // python plistlib's
+  // B514c: DTPlatformName, from an XML and from a binary Info.plist (python plistlib's)
+  const built = (name) => plistInfo(enc.encode(XML.replace("<dict>", `<dict><key>DTPlatformName</key><string>${name}</string>`))).platform;
+  assert.deepEqual(["appletvos", "iphoneos", "iphonesimulator"].map(built), ["tvos", "ios", null]);
+  const TVOS = Uint8Array.from(atob("YnBsaXN0MDDSAQIDBF8QEkNGQnVuZGxlSWRlbnRpZmllcl5EVFBsYXRmb3JtTmFtZVRjLnR2WWFwcGxldHZvcwgNIjE2AAAAAAAAAQEAAAAAAAAABQAAAAAAAAAAAAAAAAAAAEA="), (c) => c.charCodeAt(0));
+  assert.equal(plistInfo(TVOS).platform, "tvos");
   const filler = { name: "Payload/Flight.app/Assets.car", data: new Uint8Array(100000).map((_, i) => (i * 7919) % 251) }; // pushes Info.plist out of the tail
   const plain = await zip([{ name: "Payload/", data: new Uint8Array(0) }, { name: "Payload/Flight.app/Info.plist", data: enc.encode(XML), deflate: true }, filler,
     { name: "Payload/Flight.app/Frameworks/X.framework/Info.plist", data: enc.encode("not this one") }]);
@@ -578,14 +583,14 @@ import { plistInfo } from "./src/ipainfo.js";
   assert.equal(r.status, 200);
   assert.match(r.headers.get("Cache-Control"), /max-age=2592000/);
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), "*");
-  assert.deepEqual(await r.json(), { minOSVersion: "14.0", deviceFamily: [1, 2], bundleId: "com.example.flight", version: "3.2" });
+  assert.deepEqual(await r.json(), { minOSVersion: "14.0", deviceFamily: [1, 2], bundleId: "com.example.flight", version: "3.2", platform: null });
   assert.ok(asked.every((a) => a.range), "every read is a Range request");
   assert.ok(asked.length <= 4, `${asked.length} reads`);
   const read = asked.length;
   assert.equal((await (await at("https://dl.example/plain.ipa")).json()).version, "3.2");
   assert.equal(asked.length, read, "the second ask comes from the cache");
   r = await at("https://dl.example/big.ipa");
-  assert.deepEqual(await r.json(), { minOSVersion: "16.0", deviceFamily: [2], bundleId: "com.example.pad", version: "2.1" });
+  assert.deepEqual(await r.json(), { minOSVersion: "16.0", deviceFamily: [2], bundleId: "com.example.pad", version: "2.1", platform: null });
   assert.equal((await (await at("https://dl.example/moved.ipa")).json()).minOSVersion, "14.0");
   const code = async (url, f) => { const x = await at(url, f); return [x.status, (await x.json()).code]; };
   assert.deepEqual(await code("https://dl.example/full.ipa"), [422, "no_range"]);
