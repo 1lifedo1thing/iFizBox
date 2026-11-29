@@ -57,9 +57,10 @@ export function createHttpBackend({ base = "", fetchFn = globalThis.fetch.bind(g
       }
       // F471: the proxy answers an upstream failure with the repo's own status. A 403 is the source turning the
       // website away (a firewall that blocks Cloudflare Workers); `siteRefused` lets Add Source keep the message.
-      const refused = body.code === "upstream" && res.status === 403;
+      const upstream = body.code === "upstream";
+      const refused = upstream && res.status === 403;
       const error = new BackendError(body.code || (res.status === 429 ? "rate_limited" : "network"),
-        refused ? SITE_REFUSED : body.error || `server answered HTTP ${res.status}`, refused ? 403 : body.status);
+        refused ? SITE_REFUSED : body.error || `server answered HTTP ${res.status}`, upstream ? res.status : undefined);
       if (refused) error.siteRefused = true;
       throw error;
     }

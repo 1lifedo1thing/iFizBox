@@ -26,11 +26,19 @@ test("packages() asks the proxy with kind=packages and reads the headers", async
 });
 
 test("errors carry the proxy's code and upstream status", async () => {
-  const { fn } = fakeFetch(() => Response.json({ error: "upstream answered HTTP 404", code: "upstream", status: 404 },
-    { status: 502 }));
+  // B519: as the Worker answers it: the repo's status on the response, { error, code } and no `status` field.
+  for (const status of [404, 429, 503]) {
+    const { fn } = fakeFetch(() => Response.json({ error: `upstream answered HTTP ${status}`, code: "upstream" }, { status }));
+    const b = createHttpBackend({ fetchFn: fn });
+    await assert.rejects(b.text("https://r.test/x"), (e) => e instanceof BackendError && e.code === "upstream" &&
+      e.status === status);
+  }
+});
+
+test("only an upstream failure has a status", async () => {
+  const { fn } = fakeFetch(() => Response.json({ error: "cannot connect", code: "network" }, { status: 502 }));
   const b = createHttpBackend({ fetchFn: fn });
-  await assert.rejects(b.text("https://r.test/x"), (e) => e instanceof BackendError && e.code === "upstream" &&
-    e.status === 404);
+  await assert.rejects(b.text("https://r.test/"), (e) => e.code === "network" && e.status === undefined);
 });
 
 test("non-JSON 429 and network failures map to codes", async () => {
