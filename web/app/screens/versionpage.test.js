@@ -50,7 +50,32 @@ test("long notes fold under Show More / Show Less, which is not the row's button
   assert.equal(versionCell({ label: "2.0", notes: "One line." }).querySelector(".version-more"), null);
 }));
 
-test("appVersionInstalled: the record's version, else what this app signed, else null", async () => {
+// B515: a one-line note long enough to be guessed at four lines can still fit in three; Show More would open nothing.
+test("once laid out, notes that fit their three lines lose Show More; cut-off ones keep it", () => withDocument(() => {
+  const frames = [];
+  const had = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (f) => frames.push(f);
+  try {
+    const laidOut = (scrollHeight) => {
+      const li = versionCell({ label: "2.1.3", notes: "x".repeat(142) });
+      const notes = li.querySelector(".version-notes");
+      const page = document.createElement("div");
+      page.connected = true;
+      page.append(li);
+      Object.assign(notes, { clientHeight: 54, scrollHeight });
+      frames.splice(0).forEach((f) => f());
+      return { more: li.querySelector(".version-more"), folded: notes.classList.contains("folded") };
+    };
+    assert.deepEqual(laidOut(54), { more: null, folded: false });
+    const cut = laidOut(72);
+    assert.ok(cut.more);
+    assert.ok(cut.folded);
+  } finally {
+    globalThis.requestAnimationFrame = had;
+  }
+}));
+
+test("appVersionInstalled:the record's version, else what this app signed, else null", async () => {
   const app = { bundleIdentifier: "com.x.app" };
   const store = (list) => async () => ({ all: async () => list });
   assert.equal(await appVersionInstalled(app, { store: store([{ id: "com.x.app", version: "1.2" }]), signedOf: async () => null }), "1.2");

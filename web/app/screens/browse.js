@@ -2035,7 +2035,8 @@ export function versionCell({ label, tags = [], sub = null, notes = null, onClic
 const shortRange = (range) => (range ? range.replace(/ or later$/, "+") : range);
 
 // A version's notes: their first lines with Show More under them, as Permissions' row (altstore.css .perm-more), which
-// opens them in place (description.js growOpen: what's below slides) and becomes Show Less.
+// opens them in place (description.js growOpen: what's below slides) and becomes Show Less. The length only guesses
+// (estimateLines): once laid out, notes that fit their three lines lose the row, which would open nothing (B515).
 const NOTE_LINES = 3;
 function foldNotes(li, box) {
   const more = el("button", "cell-inner");
@@ -2052,6 +2053,14 @@ function foldNotes(li, box) {
     slideChange(li, () => fold(true));
   });
   li.append(wrap);
+  if (typeof requestAnimationFrame !== "function") return;
+  const check = (tries) => {
+    if (!box.isConnected || !box.clientHeight) { if (tries > 0) requestAnimationFrame(() => check(tries - 1)); return; }
+    if (!box.classList.contains("folded") || box.scrollHeight > box.clientHeight + 1) return;
+    box.classList.remove("folded");
+    wrap.remove();
+  };
+  requestAnimationFrame(() => check(30));
 }
 
 // The title of a Version History version's sheet (altstore.js installRows' rows). The sideloader line only fits when
