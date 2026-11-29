@@ -110,6 +110,7 @@ export function loopbackUrl(q) {
 // server (node.mjs) hands env.FETCH, src/ssrf-node.js's fetch, which resolves and checks every host and redirect
 // itself. Literal private hosts and localhost are refused here on both runtimes (src/ssrf.js). ponytail: no .xz/.bz2 (no decompressor here); the app reads those itself.
 const CYDIA = { "User-Agent": "Telesphoreo APT-HTTP/1.0.592", "X-Machine": "iPhone14,2", "X-Firmware": "16.5" };
+const ALTSTORE = { "User-Agent": "AltStore/2.0 CFNetwork/1568.100.1 Darwin/24.0.0" };
 const SAFE = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store", ...CORS };
 const PASS = ["image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "application/json"];
 const fetchErr = (code, error, status = 502) => new Response(JSON.stringify({ error, code }), { status, headers: { "Content-Type": "application/json", ...SAFE } });
@@ -147,10 +148,10 @@ async function viaGitHubApi(url, token, { fetcher = fetch } = {}) {
   return fetcher(where, { headers: { "User-Agent": DOMAIN }, cf: RELEASE_CACHE });
 }
 
-export async function upstream(url, { fetcher = fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)), token = null, range = null } = {}) {
+export async function upstream(url, { fetcher = fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)), token = null, range = null, headers = CYDIA } = {}) {
   const cf = releaseFile(url) ? RELEASE_CACHE : { cacheTtl: 0 };
   // B95: a Range (bytes=n-) goes on, so the website can resume an IPA whose body broke off
-  const asked = range ? { ...CYDIA, Range: range } : CYDIA;
+  const asked = range ? { ...headers, Range: range } : headers;
   let r;
   for (let attempt = 0; attempt < 3; attempt++) {
     // 30 s for the answer to start, not for the whole body: a 40 MB IPA streams for longer than that ("Load failed")
@@ -340,7 +341,9 @@ async function apiFetch(u, maxBytes = MAX_UPLOAD, token = null, env = {}, range 
     }
     if (kind === "ipa") return await ipaFetch(target, maxBytes, token, range, fetcher); // awaited: its errors land in the catch below
     if (kind) return fetchErr("bad_url", `unknown kind ${kind}`, 400);
-    const r = await upstream(target.href, { token, fetcher });
+    let r = await upstream(target.href, { token, fetcher });
+    // B516: some AltStore sources answer only AltStore (https://fastsign.dev/repo.json): a 403 is asked once more as it.
+    if (r.status === 403) { r.body?.cancel(); r = await upstream(target.href, { token, fetcher, headers: ALTSTORE }); }
     if (!r.ok) return fetchErr("upstream", `upstream answered HTTP ${r.status}`, r.status >= 400 && r.status < 600 ? r.status : 502);
     if (Number(r.headers.get("content-length") || 0) > FETCH_MAX_BYTES) {
       r.body?.cancel(); return fetchErr("too_large", `The file is over ${FETCH_MAX_BYTES / 1024 / 1024} MB.`, 413);
