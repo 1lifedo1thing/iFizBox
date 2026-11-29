@@ -129,6 +129,6 @@ test("F451: Share iFizBox link: a source's add link, an app's /app link", () => 
   assert.equal(src.label, "Share iFizBox link");
   assert.equal(src.url, "https://ifizbox.com/add?url=https%3A%2F%2Falt.example%2Fapps.json");
   const app = shareItems(ALT, { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false }).find((i) => i.kind === "link");
-  assert.equal(app.url, "https://ifizbox.com/app?id=com.x.y");
+  assert.equal(app.url, "https://ifizbox.com/app?id=com.x.y&source=https%3A%2F%2Falt.example%2Fapps.json"); // F469
   assert.equal(shareItems(ALT, { app: true, origin: ORIGIN }).some((i) => i.kind === "link"), false);
 });

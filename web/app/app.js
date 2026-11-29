@@ -516,9 +516,11 @@ if (isAddPath(location.pathname)) {
   history.replaceState(null, "", location.pathname.replace(/add\/?$/, "") + format({ tab: "sources" }));
 }
 // F451: /app?id=<id> (Share iFizBox link on an app's page) opens that app's page, Search's package:<id>.
+// F469: with &source= it starts on Search and the page opens once that source is there (app-link.js, below).
 const appFrom = isAppPath(location.pathname) ? parseAppLink(location.search) : null;
 if (isAppPath(location.pathname)) {
-  history.replaceState(null, "", location.pathname.replace(/app\/?$/, "") + (appFrom ? format({ tab: "search", path: [`package:${appFrom}`] }) : ""));
+  const at = appFrom ? format({ tab: "search", path: appFrom.source ? [] : [`package:${appFrom.id}`] }) : "";
+  history.replaceState(null, "", location.pathname.replace(/app\/?$/, "") + at);
 }
 // The Home Screen web app opens outside links in a sheet over itself, address bar on top. x-safari-https://… makes
 // iOS hand them to Safari instead, and from there to their own apps (Discord, GitHub). The app's shell sends them
@@ -568,6 +570,14 @@ upgradeNotices.start();
 createPrefsMirror({ settings: settingsScreen.settings }).start(); // F70: N7's settings to the daemon
 keepRoute({ settings: settingsScreen.settings, native: nativeBridge() }); // B218: Install Apps With kept in the Keychain (sideload)
 if (addFrom) requestAnimationFrame(() => load("manage").then((m) => m.addSource({ showHUD: ctx.showHUD, fromLink: true }, addFrom)).catch(() => {}));
+if (appFrom?.source) requestAnimationFrame(() => import("./app-link.js").then((m) => m.openSharedApp(appFrom, {
+  backend: getBackend(),
+  ctx,
+  add: (url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })),
+  sourcesScreen: () => loadTabs(["sources"]).then(() => loaded("sources")),
+  has: (id) => catalog.ensure().then(() => catalog.package(id, "*")).then(Boolean),
+  go: ctx.go,
+})).catch(() => {}));
 
 // Refresh Sources on Launch (Settings): in the background, no HUD; the Sources tab shows the result when it next loads.
 // Refresh on Launch: in the background, with the Sources tab's spinning red badge (screens/sources.js).
