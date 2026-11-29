@@ -33,6 +33,11 @@ if [ ! -f "$obj/${BRAND_NAME}Share" ] || [ "$here/Extension/ShareViewController.
 fi
 cp "$obj/${BRAND_NAME}Share" "$appex/${BRAND_NAME}Share"
 sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$BUILD/" -e "s/@MIN@/$min/" -e "s/\$(BRAND_NAME)/$BRAND_NAME/g" "$here/Info.plist" > "$appex/Info.plist"
+# B513: the share sheet's row icon, the extension's own: icon.py's catalog (AppIcon only) and the loose PNGs
+# Info.plist names, taken from the app, where native/build.sh has already put this build's (Lite's sashed).
+car=AppIcon.car; [ "$variant" = jailbreak ] || car=AppIconLite.car
+cp "$here/$car" "$appex/Assets.car"
+for pt in 20 29 40 60; do for x in @2x @3x; do cp "$app/AppIcon${pt}x${pt}$x.png" "$appex/"; done; done
 
 ents=$here/entitlements.plist
 [ "$variant" = jailbreak ] || ents=$here/entitlements-sideload.plist

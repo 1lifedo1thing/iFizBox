@@ -25,6 +25,10 @@ one when a source lists the same bundle ID. No server of ours anywhere (docs/sid
   (`com.ryha.ifizbox.share`), the same in both builds. It takes one web link or text and opens
   `ifizbox://share?url=…|text=…` through the responder chain's UIApplication (an extension has no
   `UIApplication.shared`), then closes. Files don't go through it: the app's own document types put iFizBox in the
-  share sheet's app row for .ipa and .deb.
+  share sheet's app row for .ipa and .deb. The extension carries its own AppIcon for that row: `AppIcon.car` or
+  `AppIconLite.car` (the app's primary icon only, not the theme icons; `build.sh` copies one as the appex's
+  Assets.car, plus the loose PNGs copied from the app). They hold no 1024 px pictures (the App Store's), so each stays under the repo's 1 MB limit.
+  They are compiled on a Mac by `icon.py <host>`; rerun it when the primary icon changes (`test_shareicon.py` notices). It stays the primary icon whatever App Icon the user picked
+  in the app.
 - UTTypes: `com.apple.itunes.ipa` is the system's; `org.debian.deb-archive` is imported (as Sileo and Zebra do). The
   jailbreak build declares the `ifizbox` URL scheme too, for the extension.
