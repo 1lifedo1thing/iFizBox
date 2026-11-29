@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memStorage as memoryStore } from "../fakes.test-helper.js";
 import { needsCheck, ipaInfoUrl, textMinOS, withIpaInfo, ipaRaises, savedInfo, allSaved, checkIpa, createQueue, clearIpaMemory,
-  UNKNOWN_TTL, GUESS_TTL } from "./ipainfo.js";
+  UNKNOWN_TTL, GUESS_TTL, readIpaFile, ipaOverrides } from "./ipainfo.js";
 import { compat, compatCode, markOf, isIncompatible, badge, needText } from "./compat.js";
 import { createCatalog, ALL } from "./catalog.js";
 import { ipaCheck } from "../screens/altstore.js";
@@ -173,6 +173,68 @@ test("the catalog judges rows with what IPAs said (setIpaInfo), only apps whose 
   // a source loaded after the results came in is judged with them too
   c.loadAlt("alt:https://y/src.json", { name: "Other", apps: [{ name: "Again", bundleIdentifier: "com.ex.again", versions: [{ version: "2", downloadURL: "https://x/none.ipa" }] }] }, "16.5");
   assert.equal(c.package("com.ex.again", "alt:https://y/src.json").row.compat, "ios");
+});
+
+// B514c: the smallest IPA readIpaFile takes: a zip with one stored entry, the app's Info.plist (XML).
+function tinyIpa(keys) {
+  const enc = new TextEncoder();
+  const name = enc.encode("Payload/A.app/Info.plist");
+  const body = enc.encode(`<?xml version="1.0"?><plist version="1.0"><dict>${Object.entries(keys).map(([k, v]) => `<key>${k}</key><string>${v}</string>`).join("")}</dict></plist>`);
+  const local = Buffer.alloc(30), dir = Buffer.alloc(46), end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(name.length, 26);
+  dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt32LE(body.length, 20); dir.writeUInt32LE(body.length, 24); dir.writeUInt16LE(name.length, 28);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt32LE(46 + name.length, 12); end.writeUInt32LE(30 + name.length + body.length, 16);
+  return new Uint8Array(Buffer.concat([local, name, body, dir, name, end]));
+}
+
+test("B514c: readIpaFile says the platform from Info.plist's DTPlatformName", async () => {
+  const of = async (extra) => (await readIpaFile(tinyIpa({ CFBundleIdentifier: "a.b", ...extra }))).platform;
+  assert.equal(await of({ DTPlatformName: "appletvos" }), "tvos");
+  assert.equal(await of({ DTPlatformName: "iphoneos" }), "ios");
+  assert.equal(await of({ DTPlatformName: "iphonesimulator" }), undefined);
+  assert.equal(await of({}), undefined);
+});
+
+test("B514c: a tvOS IPA's versions are not an iOS range: none kept, no fallback asked", async () => {
+  clearIpaMemory();
+  const store = memoryStore();
+  const get = async () => ({ minOSVersion: "17.0", deviceFamily: [3], platform: "tvos" });
+  const fallback = () => { throw new Error("not asked for a tvOS IPA"); };
+  const info = await checkIpa("https://x/tv.ipa", { get, store, fallback, text: "iOS 15+", now: 0 });
+  assert.deepEqual(info, { minOSVersion: null, deviceFamily: null, from: "ipa", at: 0, platform: "tvos" });
+  assert.deepEqual(savedInfo(store, "https://x/tv.ipa", 9e12), info); // kept for good
+  const ios = await checkIpa("https://x/ph.ipa", { get: async () => ({ minOSVersion: "15.0", platform: "iphoneos?" }), store, now: 0 });
+  assert.equal("platform" in ios, false); // only the two known values
+});
+
+test("B514c: the IPA's platform wins over the name or URL mark", () => {
+  const tv = { minOSVersion: null, deviceFamily: null, from: "ipa", at: 1, platform: "tvos" };
+  // no mark in the name or URL, the source's range being tvOS's
+  const unmarked = withIpaInfo(app({ minOSVersion: "17.0", maxOSVersion: "18", deviceFamily: [3] }), tv);
+  assert.equal(unmarked.platform, "tvos");
+  assert.deepEqual([unmarked.minOSVersion, unmarked.maxOSVersion, unmarked.deviceFamily], [undefined, undefined, undefined]);
+  assert.equal(compatCode(unmarked, iphone("16.5")), "unknown"); // neither "needs iOS 17" nor "iPad only"
+  // marked tvOS by its name, but built for iPhone
+  const wrong = withIpaInfo(app({ platform: "tvos" }), { minOSVersion: "15.0", deviceFamily: [1], from: "ipa", at: 1, platform: "ios" });
+  assert.equal(wrong.platform, undefined);
+  assert.equal(compatCode(wrong, iphone("16.5")), "works");
+  // the app page applies these although the source gives a range
+  assert.equal(ipaOverrides(app({ minOSVersion: "17.0" }), tv), true);
+  assert.equal(ipaOverrides(app({ platform: "tvos" }), { platform: "ios" }), true);
+  assert.equal(ipaOverrides(app({ minOSVersion: "15.0" }), { platform: "ios" }), false);
+  assert.equal(ipaOverrides(app(), null), false);
+  // an IPA that doesn't say leaves the mark
+  assert.equal(withIpaInfo(app({ platform: "tvos" }), { minOSVersion: null, from: null, at: 1 }).platform, "tvos");
+
+  const c = createCatalog();
+  c.loadAlt("alt:https://x/tv.json", { name: "TV", apps: [
+    { name: "Kodi", bundleIdentifier: "a.kodi", versions: [{ version: "1", downloadURL: "https://x/kodi.ipa", minOSVersion: "17.0" }] },
+  ] }, null); // listed whatever its range: the row's judgement is what changes
+  c.setDevice({ ios: "16.5", jailbreak: "none" }, { filter: false });
+  const code = () => c.list(ALL, ALL)[0].compat;
+  assert.equal(code(), "ios");
+  c.setIpaInfo({ "https://x/kodi.ipa": tv });
+  assert.equal(code(), "unknown");
 });
 
 test("B74: an IPA whose own MinimumOSVersion is above the source's is judged by the IPA (rows and setIpaInfo)", () => {

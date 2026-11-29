@@ -2,13 +2,14 @@
 // zip64's), its central directory, then only Payload/<name>.app/Info.plist (100-350 KB of a 50 MB app). The proof was
 // tools/ipa-plist-probe.py. SPDX-License-Identifier: GPL-3.0-or-later
 //
-//   readIpaInfo(range)  -> { minOSVersion, deviceFamily, bundleId, version }; throws IpaError(code) when it can't:
+//   readIpaInfo(range)  -> { minOSVersion, deviceFamily, bundleId, version, platform }; throws IpaError(code) when it can't:
 //                          code "no_range" (the server sends the whole file), "not_zip", "no_plist", "too_large",
 //                          "bad_plist", "upstream" (HTTP errors, timeouts: worth asking again later)
 //     range(start, end) -> Promise<{ bytes: Uint8Array, total }> for bytes start..end (inclusive). No suffix ranges
 //                          ("bytes=-N"): GitHub's release asset store answers those 501, so the first read (the
 //                          local header's "PK\3\4") tells the size
-//   plistInfo(bytes)    -> the same four fields from an Info.plist, binary (bplist00) or XML
+//   plistInfo(bytes)    -> the same fields from an Info.plist, binary (bplist00) or XML. platform (B514c) is from
+//                          DTPlatformName: "tvos" (appletvos), "ios" (iphoneos), else null
 //   inflateRaw(bytes)   -> Promise<Uint8Array> (DecompressionStream "deflate-raw": Workers and Node 22)
 
 export class IpaError extends Error {
@@ -94,10 +95,13 @@ function families(v) {
   const list = (Array.isArray(v) ? v : v == null ? [] : [v]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   return list.length ? [...new Set(list)] : null;
 }
+// B514c: what the app was built for. Anything else (a simulator build, none) says nothing.
+const PLATFORMS = { appletvos: "tvos", iphoneos: "ios" };
 function pick(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) throw new IpaError("bad_plist", "Info.plist isn't a dictionary.");
   return { minOSVersion: text(d.MinimumOSVersion), deviceFamily: families(d.UIDeviceFamily), bundleId: text(d.CFBundleIdentifier),
-    version: text(d.CFBundleShortVersionString) ?? text(d.CFBundleVersion) };
+    version: text(d.CFBundleShortVersionString) ?? text(d.CFBundleVersion),
+    platform: PLATFORMS[text(d.DTPlatformName)?.toLowerCase()] ?? null };
 }
 
 export function plistInfo(bytes) {
@@ -162,7 +166,7 @@ const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quo
 function xmlPlist(s) {
   if (!/<plist[\s>]/.test(s) || !/<dict>/.test(s)) throw new IpaError("bad_plist", "Info.plist isn't a plist.");
   const d = {};
-  for (const key of ["MinimumOSVersion", "UIDeviceFamily", "CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion"]) {
+  for (const key of ["MinimumOSVersion", "UIDeviceFamily", "CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion", "DTPlatformName"]) {
     const m = new RegExp(`<key>\\s*${key}\\s*</key>\\s*(<array>([\\s\\S]*?)</array>|<array\\s*/>|<(string|integer)>([\\s\\S]*?)</\\3>)`).exec(s);
     if (!m) continue;
     if (m[1].startsWith("<array")) d[key] = [...(m[2] ?? "").matchAll(/<(?:string|integer)>([\s\S]*?)<\/(?:string|integer)>/g)].map((x) => unxml(x[1].trim()));
