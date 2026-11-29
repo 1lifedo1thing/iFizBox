@@ -7,7 +7,8 @@ write, rating bars and report.
 ## How I reproduced it
 - Scratch script, not committed. It served `web/app` through the real Worker (`worker/src/index.js`), with reviews
   in an in-memory d1 from `worker/src/d1-sqlite.js`, a fake upstream source and a fake App Store.
-- Drove headless Chromium over CDP with real mouse events.
+- Drove headless Chromium over CDP with real mouse events (the capture route: fake bridge, local source), on the
+  page of an app from that AltStore source.
 - Covered: the site; sideload builds (iOS 6 and iOS 26 looks, with and without the This Build | App Store
   toggle); the jailbreak build with a fake bridge.
 
@@ -38,7 +39,8 @@ write, rating bars and report.
 
 ## Seen and left alone
 - The rating bars count star-only ratings. A bar saying 1 can filter to "No reviews with this rating." because the
-  list holds only written reviews.
+  list holds only written reviews. Left because it is by design (the bars count every rating, as the card's count
+  does; stars alone have no text to list); changing the wording is a separate choice.
 - `worker/src/reviews.js` and `web/app/core/reviews.js` needed no change.
 
 ## Not verified
