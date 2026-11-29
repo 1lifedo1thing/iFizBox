@@ -49,7 +49,7 @@ import { appRows, moreInfoShown, detailRows, descGroup, tileCells, footerGroup, 
 import { rowIcon } from "../icons/rowicons.js";
 import { reviewsTab } from "./reviews.js";
 import { reviewsApi, reviewsBase, pageRating } from "../core/reviews.js";
-import { needsCheck, savedInfo, withIpaInfo, checkIpa, ipaInfoUrl, ipaRaises } from "../core/ipainfo.js";
+import { needsCheck, savedInfo, withIpaInfo, checkIpa, ipaInfoUrl, ipaOverrides } from "../core/ipainfo.js";
 import { PUBLIC_SITE } from "../core/handoff.js";
 import { lookupApp, lookupNeed, mergeDetails, pageLinks, lookupUrl, workerLookupUrl, regionOf, ownPageLinks,
   storeTrackId, storeReviews, reviewsFeedUrl, workerReviewsUrl } from "../core/applookup.js";
@@ -961,8 +961,8 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const ipaStore = localStore();
   // B74: the source's range is used too, unless the IPA's own MinimumOSVersion (read before) is higher.
   const keptAny = savedInfo(ipaStore, v.downloadURL);
-  const keptInfo = needsCheck(v) || ipaRaises(v, keptAny) ? keptAny : null;
-  let raised = ipaRaises(v, keptInfo);
+  const keptInfo = needsCheck(v) || ipaOverrides(v, keptAny) ? keptAny : null; // B514c: its platform too
+  let raised = ipaOverrides(v, keptInfo);
   const fit = compat(keptInfo ? withIpaInfo(st, keptInfo) : st, currentDevice());
   const size = formatSize(v.size);
   const tooBig = siteTooBigApp(v); // F257: the website can't sign it (its listed size is over the cap)
@@ -1145,7 +1145,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
     // App Store or description guess; the same question as the jailbreak Install row's, asked once per IPA).
     ipaCheck(v.downloadURL, { store: ipaStore })
       .then((info) => {
-        if (!body.isConnected || !ipaRaises(v, info)) return;
+        if (!body.isConnected || !ipaOverrides(v, info)) return;
         raised = true;
         ipaRow = ipaCompatText(withIpaInfo(v, info), info);
         drawFit(compat(withIpaInfo(st, info), currentDevice()));

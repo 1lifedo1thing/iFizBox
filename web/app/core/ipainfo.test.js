@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memStorage as memoryStore } from "../fakes.test-helper.js";
 import { needsCheck, ipaInfoUrl, textMinOS, withIpaInfo, ipaRaises, savedInfo, allSaved, checkIpa, createQueue, clearIpaMemory,
-  UNKNOWN_TTL, GUESS_TTL, readIpaFile } from "./ipainfo.js";
+  UNKNOWN_TTL, GUESS_TTL, readIpaFile, ipaOverrides } from "./ipainfo.js";
 import { compat, compatCode, markOf, isIncompatible, badge, needText } from "./compat.js";
 import { createCatalog, ALL } from "./catalog.js";
 import { ipaCheck } from "../screens/altstore.js";
@@ -218,6 +218,11 @@ test("B514c: the IPA's platform wins over the name or URL mark", () => {
   const wrong = withIpaInfo(app({ platform: "tvos" }), { minOSVersion: "15.0", deviceFamily: [1], from: "ipa", at: 1, platform: "ios" });
   assert.equal(wrong.platform, undefined);
   assert.equal(compatCode(wrong, iphone("16.5")), "works");
+  // the app page applies these although the source gives a range
+  assert.equal(ipaOverrides(app({ minOSVersion: "17.0" }), tv), true);
+  assert.equal(ipaOverrides(app({ platform: "tvos" }), { platform: "ios" }), true);
+  assert.equal(ipaOverrides(app({ minOSVersion: "15.0" }), { platform: "ios" }), false);
+  assert.equal(ipaOverrides(app(), null), false);
   // an IPA that doesn't say leaves the mark
   assert.equal(withIpaInfo(app({ platform: "tvos" }), { minOSVersion: null, from: null, at: 1 }).platform, "tvos");
 

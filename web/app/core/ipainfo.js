@@ -14,6 +14,7 @@
 //                                   over the name or URL mark (core/altparse.js): tvOS gets platform: "tvos" and no
 //                                   iOS range or deviceFamily (the source's either); iOS loses a "tvos" mark
 //   ipaRaises(target, info)      -> true when that happens: the IPA's own MinimumOSVersion is above the source's
+//   ipaOverrides(target, info)   -> ipaRaises, or the IPA's platform is tvOS, or iOS against a "tvos" mark (B514c)
 //   savedInfo(store, url, now)   -> the info kept for that IPA, or null (none, or expired)
 //   allSaved(store, now)         -> { url: info } for every kept IPA (the catalog gets these: catalog.setIpaInfo)
 //   checkIpa(url, { get, store, fallback, text, now, queue }) -> Promise<info>, asked once per IPA on this device:
@@ -88,6 +89,10 @@ export function ipaRaises(target, info) {
   const src = osVersion(target?.minOSVersion), ipa = info?.from === "ipa" ? osVersion(info.minOSVersion) : null;
   return Boolean(src && ipa && newer(ipa, src));
 }
+
+// B514c: true when what the IPA says goes against what the source says, so it counts although the source gives a range.
+export const ipaOverrides = (target, info) =>
+  ipaRaises(target, info) || info?.platform === "tvos" || (info?.platform === "ios" && target?.platform === "tvos");
 
 export function withIpaInfo(target, info) {
   if (!target || !info) return target;
