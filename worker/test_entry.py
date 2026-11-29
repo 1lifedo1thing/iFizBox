@@ -34,6 +34,46 @@ class EntryTest(unittest.TestCase):
                 self.assertRegex(exports[0], r'^export \{ default \} from "\./src/index\.js";$')
 
 
+def worker_routes():
+    """{(path, is_prefix)} src/index.js's fetch handler answers itself, read from its source and its is*Path tests."""
+    index = (HERE / "src/index.js").read_text()
+    handler = index[index.index("\nexport default {"):]
+    sources = [p.read_text() for d in (HERE / "src", HERE.parent / "web/app/core") for p in sorted(d.glob("*.js"))]
+    tests = {}  # isXPath -> its arrow function's body
+    for text in sources:
+        tests.update(re.findall(r"export const (is\w+Path) = \(?\w+\)? => (.+?);", text))
+    routes = set()
+    bodies = [handler]
+    for name in re.findall(r"\b(is\w+Path)\(", handler):
+        bodies.append(tests[name])  # KeyError: write the test as a one-line arrow function, so it's read here
+    for body in bodies:
+        for op, literal, const in re.findall(r'(===\s*|\.startsWith\()(?:"(/[^"]*)"|([A-Z]\w*_PATH)\b)', body):
+            if const:
+                literal = next(m[1] for t in sources if (m := re.search(rf'\b{const} = "([^"]+)"', t)))
+            routes.add((literal, op.startswith(".")))
+    # Regex routes (/^\/sign\/host\/(...)/): the fixed part before the first group.
+    for fixed in re.findall(r"/\^((?:\\/[\w-]+)+\\/)\(", handler):
+        routes.add((fixed.replace("\\/", "/"), True))
+    return routes
+
+
+class RunWorkerFirstTest(unittest.TestCase):
+    """A route missing from run_worker_first is answered by the website's files: 200 text/html (B520)."""
+
+    def test_every_worker_route_is_listed(self):
+        routes = worker_routes()
+        for sample in [("/reviews", False), ("/reports/", True), ("/api/tweaks.json", False), ("/sign/host/", True)]:
+            self.assertIn(sample, routes)
+        # wrangler.preview.toml is /apple/* only, on purpose.
+        for name in ("wrangler.toml", "wrangler.ifizbox.toml"):
+            listed = tomllib.loads((HERE / name).read_text())["assets"]["run_worker_first"]
+            wild = [p[:-1] for p in listed if p.endswith("*")]
+            for path, prefix in sorted(routes):
+                with self.subTest(name, route=path + ("*" if prefix else "")):
+                    covered = any(path.startswith(w) for w in wild) or (not prefix and path in listed)
+                    self.assertTrue(covered, f"{name}: add {path}{'*' if prefix else ''} to run_worker_first")
+
+
 @unittest.skipUnless(shutil.which("node"), "node is not on PATH")
 class NodeServerTest(unittest.TestCase):
     """node.mjs (the self-hosted server) serves a website-signed upload back whole: its in-memory KV must hand
