@@ -11,7 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [~] **F475** Build the option a person approves on concept K14's page: tvOS badge look: the current blue pill (web/app/ios6.css .tv-badge, F473) looks bad to the user. Show 3-4 iOS 6 options on the real web/app (list row, search result, app page header): e.g. a grey kit pill like the Cydia section counts, small 'Apple TV' text under the name, a glyph, plain grey 'tvOS' after the version. Concept skill. | files: web/app/ios6.css, web/app/screens/browse.js, web/app/screens/altstore.js BLOCKED: waiting for your OK on https://claude.ai/artifact/MY2Fkt5jCaCR1F3Si4zT4J (asked 2026-11-30 00:36)
+- [ ] **K14** tvOS badge look: the current blue pill (web/app/ios6.css .tv-badge, F473) looks bad to the user. Show 3-4 iOS 6 options on the real web/app (list row, search result, app page header): e.g. a grey kit pill like the Cydia section counts, small 'Apple TV' text under the name, a glyph, plain grey 'tvOS' after the version. Concept skill. | files: web/app/ios6.css, web/app/screens/browse.js, web/app/screens/altstore.js — concept page: https://claude.ai/artifact/MY2Fkt5jCaCR1F3Si4zT4J — changes asked on https://claude.ai/artifact/MY2Fkt5jCaCR1F3Si4zT4J: None of the options: keep today's blue gloss pill, just fix it. It has a weird outline that makes it look off: remove the outline (.tv-badge in web/app/ios6.css uses border: var(--badge-ring) and box-shadow: var(--badge-shadow)); check a 3x render zoomed in that no ring or edge line is left, gradient with background-origin: border-box. No concept page needed.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
