@@ -56,6 +56,14 @@ export const swipeArmed = (dx, width) => width > 0 && -dx >= width * ARM;
 export const FULL_ARM = 0.5;
 export const swipeOffsetFull = (dx, width) => -Math.min(Math.max(0, -dx), Math.max(0, width));
 export const swipeArmedFull = (dx, width) => width > 0 && -dx >= width * FULL_ARM;
+
+// B525: iOS 6's own delete (Installed's red Delete): the swipe only shows a red button, REVEAL_W wide, at the right edge
+// and the row stays open there; a tap on the button commits. The finger drags 1:1 up to REVEAL_W + REVEAL_PAST.
+export const REVEAL_W = 76;
+export const REVEAL_ARM = 56; // px of finger past which letting go leaves the button shown
+const REVEAL_PAST = 24;
+export const swipeOffsetReveal = (dx) => -Math.min(Math.max(0, -dx), REVEAL_W + REVEAL_PAST);
+export const swipeArmedReveal = (dx) => -dx >= REVEAL_ARM;
 const OFF = `transform .25s ${EASE}`;
 
 // B332: whether the page's era deletes a row with a full-row swipe. iOS 6 keeps its swipe-then-red-Delete (iOS 6
@@ -72,6 +80,12 @@ function backOf(row) {
   const ctl = document.createElement("span");
   ctl.className = "row-swipe-control";
   back.append(ctl);
+  const btn = document.createElement("button"); // B525: shown by [data-reveal] only
+  btn.type = "button";
+  btn.className = "row-swipe-remove";
+  btn.textContent = "Remove";
+  btn.addEventListener("click", (e) => { e.stopPropagation(); row._revealGo?.(); });
+  back.append(btn);
   row.prepend(back);
   row._swipeBack = back;
   return back;
@@ -79,36 +93,57 @@ function backOf(row) {
 
 const innerOf = (row) => row.querySelector(":scope > .cell-inner");
 
-function show(row, kind, full = false) {
+function show(row, kind, full = false, reveal = false) {
   const back = backOf(row);
   back.dataset.kind = kind || "";
   back.dataset.full = full ? "1" : "";
+  back.dataset.reveal = reveal ? "1" : "";
   back.classList.remove("armed");
   row.classList.add("swiping");
   return back;
 }
 
 function hide(row) {
-  row.classList.remove("swiping");
+  row.classList.remove("swiping", "revealed");
+  row._revealGo = null;
   row._swipeBack?.classList.remove("armed");
   const inner = innerOf(row);
   if (inner) { inner.style.transition = ""; inner.style.transform = ""; }
 }
 
-export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = () => true, prepare, commit, kindOf, full = null }) {
+export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = () => true, prepare, commit, kindOf, full = null, reveal = null }) {
   let t = null;        // { row, id, x0, y0, state: "wait" | "drag", width, dx, action, pending, armed, frame }
   let eatClick = false;
 
   const kindFor = (tt) => (tt.action ? kindOf(tt.action) : "");
   const fullFor = (tt) => !!(full && tt.action && full(tt.row, tt.action));
-  const offsetFor = (tt, dx) => (fullFor(tt) ? swipeOffsetFull : swipeOffset)(dx, tt.width);
-  const armedFor = (tt, dx) => (fullFor(tt) ? swipeArmedFull : swipeArmed)(dx, tt.width);
+  const revealFor = (tt) => !!(reveal && tt.action && !fullFor(tt) && reveal(tt.row, tt.action)); // B525
+  const offsetFor = (tt, dx) => (fullFor(tt) ? swipeOffsetFull : revealFor(tt) ? swipeOffsetReveal : swipeOffset)(dx, tt.width);
+  const armedFor = (tt, dx) => (fullFor(tt) ? swipeArmedFull : revealFor(tt) ? swipeArmedReveal : swipeArmed)(dx, tt.width);
+  let open = null; // B525: the row whose red button is shown
+
+  // B525: puts the shown button away (springs the row back).
+  function closeReveal() {
+    if (!open) return;
+    const row = open;
+    open = null;
+    row._revealGo = null;
+    springBack(row);
+  }
 
   listEl.addEventListener("pointerdown", (e) => {
     if (t) cancel(); // the last touch never ended
     eatClick = false;
+    if (open && !e.target.closest?.(".row-swipe-remove")) { // B525: a touch elsewhere only puts the button away
+      const was = open;
+      closeReveal();
+      eatClick = true;
+      setTimeout(() => { eatClick = false; }, 400);
+      if (e.target.closest?.(rowSelector) === was) return;
+    }
     if (!e.isPrimary || e.button > 0 || e.clientX < EDGE) return;
     const row = e.target.closest?.(rowSelector);
+    if (e.target.closest?.(".row-swipe-remove")) return;
     if (!row || !listEl.contains(row) || !canStart(row)) return;
     row._hint?.cancel(); // touched mid-hint: the finger has it now
     const tt = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, state: "wait", width: 0, dx: 0, action: undefined, armed: false, frame: 0 };
@@ -133,7 +168,7 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
       t.x0 = e.clientX; // start from here, so the row doesn't jump by the slop
       const inner = innerOf(t.row);
       if (inner) { inner.style.transition = "none"; inner.classList.remove("is-pressed"); } // a swipe isn't a tap: no blue
-      show(t.row, kindFor(t), fullFor(t));
+      show(t.row, kindFor(t), fullFor(t), revealFor(t));
     }
     t.dx = Math.min(0, e.clientX - t.x0);
     if (!t.frame) {
@@ -151,6 +186,8 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
     if (back.dataset.kind !== kind) back.dataset.kind = kind;
     const isFull = fullFor(tt) ? "1" : "";
     if (back.dataset.full !== isFull) back.dataset.full = isFull;
+    const isReveal = revealFor(tt) ? "1" : "";
+    if (back.dataset.reveal !== isReveal) back.dataset.reveal = isReveal;
     const armed = !!tt.action && armedFor(tt, tt.dx);
     if (armed !== tt.armed) {
       tt.armed = armed;
@@ -182,10 +219,31 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
     const x = e.clientX ?? tt.x0 + tt.dx;
     const armed = !cancelled && armedFor(tt, Math.min(0, x - tt.x0));
     if (armed && fullFor(tt)) return slideOff(tt);
+    if (armed && revealFor(tt)) return settleOpen(tt);
     springBack(tt.row);
     if (!armed) return;
     const item = tt.row._item;
     tt.pending.then((a) => { if (a && tt.row._item === item) commit(tt.row, a); });
+  }
+
+  // B525: the row stays open with its red button shown; the button commits, a touch elsewhere puts it away.
+  function settleOpen(tt) {
+    const { row } = tt;
+    const inner = innerOf(row);
+    const item = row._item;
+    const a = tt.action;
+    open = row;
+    row.classList.add("revealed");
+    row._swipeBack?.classList.remove("armed");
+    row._revealGo = () => {
+      if (open === row) open = null;
+      row._revealGo = null;
+      if (a && row._item === item) {
+        const done = commit(row, a);
+        Promise.resolve(done).catch(() => false).then((ok) => { if (ok === false) springBack(row); }); // gone: the list's collapse takes the row; a rebind resets it
+      }
+    };
+    if (inner) { inner.style.transition = SPRING; inner.style.transform = `translate3d(${-REVEAL_W}px,0,0)`; }
   }
 
   // B332: the full-row swipe's lift: the content goes off the left edge, then commit; false back from it springs back.
@@ -233,6 +291,7 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
     reset(row) {
       if (t?.row === row) { if (t.frame) cancelAnimationFrame(t.frame); t = null; }
       row._hint?.cancel();
+      if (open === row) open = null;
       if (row.classList.contains("swiping")) hide(row);
     },
     get active() { return t?.state === "drag" ? t.row : null; },

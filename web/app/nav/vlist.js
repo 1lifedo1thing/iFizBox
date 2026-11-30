@@ -77,6 +77,8 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     } else node.hidden = false;
     if (isHead) node.textContent = items[i].header;
     else bindRow(node, items[i], i);
+    node.style.transition = ""; // B525: a collapse's leftovers
+    node.style.opacity = "";
     node.style.transform = `translateY(${tops[i]}px)`;
     return node;
   }
@@ -158,7 +160,58 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
   ro?.observe(scroller);
   ro?.observe(el); // the list moved or resized: re-read its offset
 
+  // B525: UITableView's delete in a virtualised list: the row fades out and the rows under it slide up into its place
+  // (transform and opacity only), then the item is gone from the list for good (a header left with nothing under it
+  // goes too). Nothing is redrawn, so the scroll position stays. -> a promise that resolves when it has ended, or
+  // null when the item is not in the list. `busy` holds it while it runs; setItems ends it at once.
+  const COLLAPSE_MS = 260;
+  let collapsing = null; // { done(), promise }
+  function collapseItem(item) {
+    if (collapsing) collapsing.finish();
+    const i = items.indexOf(item);
+    if (i < 0 || items[i].header != null) return null;
+    const gone = new Set([i]);
+    if (items[i - 1]?.header != null && (i + 1 >= items.length || items[i + 1].header != null)) gone.add(i - 1);
+    let promise;
+    const state = { finish: null, promise: null };
+    promise = new Promise((resolve) => {
+      let timer = 0;
+      const finish = () => {
+        if (state.finish !== finish) return;
+        state.finish = null;
+        clearTimeout(timer);
+        collapsing = null;
+        const next = items.filter((_, k) => !gone.has(k));
+        for (const [k, n] of live) release(k, n);
+        live.clear();
+        layout(next);
+        offset = null;
+        stickyText = null;
+        stickyY = null;
+        update();
+        resolve();
+      };
+      state.finish = finish;
+      timer = setTimeout(finish, COLLAPSE_MS + 40);
+    });
+    state.promise = promise;
+    collapsing = state;
+    let shift = 0;
+    for (let k = 0; k < items.length; k++) {
+      const node = live.get(k);
+      if (gone.has(k)) {
+        shift += heightOf(k);
+        if (node) { node.style.transition = `opacity ${COLLAPSE_MS}ms ease-out`; node.style.opacity = "0"; }
+      } else if (node && shift) {
+        node.style.transition = `transform ${COLLAPSE_MS}ms ease-out`;
+        node.style.transform = `translateY(${tops[k] - shift}px)`;
+      }
+    }
+    return promise;
+  }
+
   function setItems(list) {
+    if (collapsing) collapsing.finish();
     offset = null;
     for (const [i, n] of live) release(i, n);
     live.clear();
@@ -177,6 +230,9 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
   return {
     el,
     setItems,
+    collapseItem,
+    get busy() { return collapsing?.promise ?? null; },
+    get size() { return items.length; },
     refresh: () => { for (const [i, n] of live) if (items[i].header == null) bindRow(n, items[i], i); },
     // Each header's text and the scrollTop that puts it at the top of the window (the section index jumps there).
     // Measured now and kept, so the rows and the sticky header are placed from the same offset after the jump, also

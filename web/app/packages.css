@@ -1217,6 +1217,20 @@ html[data-theme="dark"] .store-review-response { background: var(--dk-inset-box)
 }
 /* ==== } look-only ==== */
 
+/* B525: iOS 6's delete in Changes, as Installed's: the swipe leaves the row open on a red Remove button (76pt at the
+   right edge, UIRemoveControlRed as sources.css .del-confirm); the round control gives way to it. */
+.row-swipe-remove { display: none; position: absolute; top: 50%; right: 8px; width: 68px; height: 30px; margin-top: -15px; padding: 0; box-sizing: border-box; }
+.row-swipe[data-reveal="1"] .row-swipe-remove { display: block; pointer-events: auto; }
+.row-swipe[data-reveal="1"] .row-swipe-control { display: none; }
+/* ==== look-only { ==== the red Remove button */
+.row-swipe-remove {
+  border-radius: 6px; font: bold 15px/28px var(--font, "Helvetica Neue", Helvetica, sans-serif); color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.4);
+  border: 1px solid; border-color: #2c1c1c #6b1516 #721819;
+  background: linear-gradient(#f6989c, #d64a4e 50%, #cf2d2f 50%, #cf2b2d); background-origin: border-box;
+}
+.row-swipe-remove:active { background: linear-gradient(#a75a61, #93252e 50%, #8d141e 50%, #8d131e); background-origin: border-box; }
+/* ==== } look-only ==== */
+
 /* B332: iOS 7, 13 and 26 draw the row swipe as their own swipe actions: the strip behind the row is one flat colour
    (green to queue, red to remove or delete, grey to cancel) and the glyph is plain white, with no rim, gloss, shadow
    or pinstripes. iOS 6 keeps the kit's control over the sunk pinstripes, above. Colours: UIKit's systemGreen,

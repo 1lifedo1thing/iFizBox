@@ -82,7 +82,7 @@ import { showHUD } from "../nav/hud.js";
 import { packageLinks as managerLinks, siteOrigin, formatOf } from "../core/handoff.js";
 import { APP_TILES, installedManagers } from "./handoff.js";
 import { appIcon, loadAppIcons } from "../app-icons.js";
-import { attachRowSwipe, playHint } from "../nav/rowswipe.js";
+import { attachRowSwipe, playHint, fullSwipeEra } from "../nav/rowswipe.js";
 import { showUndoBar } from "../nav/undobar.js";
 import { go as navGo, handleOf } from "../nav/go.js";
 import { runLogs } from "../queue.js";
@@ -500,7 +500,9 @@ function loadIcon(row, item) {
 // `wide` (F348): Cydia's tall rows (WIDE_ROW_HEIGHT), for Installed and a source's section lists; Search keeps the
 // compact ones.
 // B358: `moreItems(item)` -> more hold-menu items ({ label, onClick }) after the list's own (Changes' Mark as Not Installed).
-export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null } = {}) {
+// B525: `removeSwipe` (Changes) makes a Remove swipe work as Installed's Delete: iOS 6 shows a red Remove button, the
+// later eras drag the row off, and once queued the row collapses and the rows under it slide up.
+export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
@@ -513,7 +515,7 @@ export function packageList(body, route, rows, { letters = true, decorate = null
   list.el.classList.add("pkg-vlist"); // placeholder rows show through wherever real rows aren't drawn yet
   list.el.classList.toggle("wide", wide); // F348: the placeholders at the wide rows' height
   attachRowMenu(list.el, route, moreItems); // F192: hold a row for Install / Share / Source
-  swipe = attachQueueSwipe(list.el, route); // F193: swipe a row left to queue it
+  swipe = attachQueueSwipe(list.el, route, removeSwipe ? list : null); // F193: swipe a row left to queue it
   // Sorted by name with A–Z headers: Cydia's index down the right edge, instead of the scroll indicator.
   if (letters && body.parentElement) createSectionIndex(body, list);
   return list;
@@ -808,7 +810,7 @@ function historyFor(id) {
   return p;
 }
 
-function attachQueueSwipe(listEl, route) {
+function attachQueueSwipe(listEl, route, removeList = null) {
   const kind = queueKind();
   if (!kind) return null; // no queue here: nothing to swipe to
   if (kind === "apps") return attachAppSwipe(listEl, route); // F213
@@ -832,7 +834,11 @@ function attachQueueSwipe(listEl, route) {
       return action && { ...action, item, installed };
     },
     kindOf: (a) => a.kind,
+    // B525: Installed's Delete: a full-row swipe in iOS 7 and later, the red button in the others (Changes only)
+    full: removeList ? (row, a) => a.kind === "remove" && fullSwipeEra() : null,
+    reveal: removeList ? (row, a) => a.kind === "remove" && !fullSwipeEra() : null,
     commit: (row, a) => {
+      if (removeList && a.kind === "remove") removeList.collapseItem(a.item); // the rows under it slide up
       if (a.app) return commitJbAppSwipe(a); // B71a
       const { item, installed } = a;
       const name = item.name || item.id;
