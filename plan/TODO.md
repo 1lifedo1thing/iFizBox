@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B514b** Install offers a choice only when a version has more than one iOS build. Today the first IPA listed for a version is installed with no way to pick another (real source https://fastsign.dev/repo.json, fetched with an AltStore user agent, lists e.g. 4 IPAs of Infuse 8.5.11). tvOS builds are never offered. Same version and build number, different download URL = a choice (a new build number is a newer build, not a choice). Cover Install, Custom Install, Download IPA, Downgrade (version listed once, then asked) and Change Installed Version. An earlier attempt on wip/B514 has this (pickBuild, buildLabels, sameBuilds, appJob url). Check: node --test; Chromium shot of Install. | files: web/app/screens/altstore-actions.js, web/app/screens/altstore.js, web/app/core/appbuilds.js, web/app/core/appbuilds.test.js, web/app/core/appqueue.js | after: B514a
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
