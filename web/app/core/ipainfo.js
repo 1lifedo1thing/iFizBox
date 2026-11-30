@@ -57,7 +57,7 @@ export const needsCheck = (v) => Boolean(v && !str(v.minOSVersion) && httpUrl(v.
 
 export function ipaInfoUrl(url, base = "") {
   const u = httpUrl(url);
-  return u ? `${base}/api/ipainfo?${new URLSearchParams({ url: u })}` : null;
+  return u ? `${base}/api/ipainfo?${new URLSearchParams({ url: u, v: "2" })}` : null; // B517: v2 answers carry the IPA platform: an older cached one is not reused
 }
 
 // The first "needs iOS N" a description states. A bare "iOS 17" (a feature list, "now on iOS 17") says nothing.
