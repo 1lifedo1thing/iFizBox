@@ -132,7 +132,7 @@ function makeRow(st, key) {
     id: st.package, name, short: desc.short, version: st.version ?? "", section: sectionName(st.section),
     icon: st.iconUrl ?? null, key, author: author || maint, paid: tagsOf(st).includes("cydia::commercial"),
     kind: st.kind === "ipa" ? "ipa" : undefined, purpose: purposeOf(st),
-    tvos: st.ipa?.versions?.[0]?.platform === "tvos" ? true : undefined, // F473: the source says tvOS: a badge
+    tvos: st.ipa?.versions?.length && st.ipa.versions.every((v) => v.platform === "tvos") ? true : undefined, // F473: the source says tvOS: a badge
     // search fields, lower-cased once at load; dropped before rows leave the worker
     _hay: [name, st.package, desc.short, desc.long, author, maint].join("\n").toLowerCase(),
     _n: name.toLowerCase(), _id: st.package.toLowerCase(), _a: author.toLowerCase(), _m: maint.toLowerCase(),
