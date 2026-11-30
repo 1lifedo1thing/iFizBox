@@ -238,8 +238,10 @@ function wrap(first, reopen) {
       req = f(tx.objectStore(STORE));
     } catch (e) { reject({ browser: true, error: e }); return; }
     tx.oncomplete = () => resolve(req?.result);
-    tx.onerror = () => reject({ error: tx.error ?? req?.error });
-    tx.onabort = () => reject(tx.error ? { error: tx.error } : { browser: true });
+    // WebKit's UnknownError abort is its IndexedDB server dropping the transaction: the same as no error at all.
+    const fault = (e) => (e && e.name !== "UnknownError" ? { error: e } : { browser: true });
+    tx.onerror = () => reject(fault(tx.error ?? req?.error));
+    tx.onabort = () => reject(fault(tx.error));
   });
   const run = async (mode, f) => {
     for (let n = 0; ; n++) {

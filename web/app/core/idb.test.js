@@ -73,6 +73,18 @@ test("a real error is passed on, with no retry", async () => {
   assert.equal(bad.opens, 1);
 });
 
+test("an UnknownError abort is retried once, then a plain sentence", async () => {
+  const bad = {};
+  const store = await openIndexCache({ indexedDB: endingIndexedDB(bad) });
+  bad.error = Object.assign(new Error("Attempt to delete range from database without an in-progress transaction"), { name: "UnknownError" });
+  const opens = bad.opens;
+  bad.left = 1;
+  await store.put("k", "v");
+  assert.equal(bad.opens, opens + 1);
+  bad.left = 2;
+  await assert.rejects(store.put("k", "v"), { message: INDEX_CACHE_FAILED });
+});
+
 test("calls that find the connection ended all get through", async () => {
   const bad = {};
   const store = await openIndexCache({ indexedDB: endingIndexedDB(bad) });

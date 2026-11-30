@@ -57,8 +57,11 @@ export function idbRunner(first, reopen, failed) {
     try { tx = d.transaction(store, mode); } catch (e) { reject(e?.name === "InvalidStateError" ? { ended: true } : e); return; }
     const req = f(tx.objectStore(store));
     tx.oncomplete = () => resolve(req?.result);
-    tx.onerror = () => reject(tx.error ?? req?.error);
-    tx.onabort = () => reject(tx.error ?? { ended: true });
+    // WebKit reports a transaction its IndexedDB server dropped as an UnknownError ("Attempt to delete range from
+    // database without an in-progress transaction"): that too is a connection that ended, not a fault in the data.
+    const fault = (e) => (e && e.name !== "UnknownError" ? e : { ended: true });
+    tx.onerror = () => reject(fault(tx.error ?? req?.error));
+    tx.onabort = () => reject(fault(tx.error));
   });
   return {
     // `f(objectStore)` returns the request whose result the promise gives. It may run twice.
