@@ -41,23 +41,11 @@ export function compareOS(a, b) {
 }
 
 // B514: a build's platform: "tvos", else null (iOS, the default). A `platform` field (on the version or the app) says
-// it; real sources have none and only write tvOS in the IPA's file name, its folder or the app's name ("tvOS ONLY!! -
-// Infuse Pro"). The first of these that names a platform decides, the build's own before the app's; one that names
-// both is for both, so iOS. No lookbehind: iOS 15 can't parse it.
-const SAYS_TVOS = /tv[-_ ]?os(?![a-z])/i;
-// "iOS" as its own word in any case, or written as iOS inside one (MAME4iOS); not "bios".
-const saysIOS = (s) => /(^|[^a-z])ios(?![a-z])/i.test(s) || /iOS(?![a-z])/.test(s);
-function platformOf(v, downloadURL, app) {
+// it, the build's own before the app's. Names are never read (F473): no field, no platform. The IPA's own
+// DTPlatformName (core/ipainfo.js) can still mark it.
+function platformOf(v, app) {
   const field = str(v.platform) || str(app.platform);
-  if (field) return /^(apple[-_ ]?)?tv([-_ ]?os)?$/i.test(field) ? "tvos" : null;
-  let path = downloadURL.split(/[?#]/)[0].split("/").slice(3);
-  try { path = path.map(decodeURIComponent); } catch { /* keep them encoded */ }
-  for (const text of [path.at(-1), path.at(-2), str(app.name)]) {
-    if (!text) continue;
-    const tv = SAYS_TVOS.test(text), ios = saysIOS(text);
-    if (tv || ios) return tv && !ios ? "tvos" : null;
-  }
-  return null;
+  return field && /^(apple[-_ ]?)?tv([-_ ]?os)?$/i.test(field) ? "tvos" : null;
 }
 
 export function runsOn(version, ios) {
@@ -82,7 +70,7 @@ function parseVersion(v, app, legacy = false) {
   const version = str(v.version) || str(v.marketingVersion);
   const downloadURL = encodeUrl(str(v.downloadURL)); // B149: a raw space in it fails URL(string:) before iOS 17
   if (!version && !downloadURL) return null;
-  const platform = platformOf(v, downloadURL, app);
+  const platform = platformOf(v, app);
   return {
     ...(platform ? { platform } : {}),
     version: version || "0", buildVersion: str(v.buildVersion) || null,

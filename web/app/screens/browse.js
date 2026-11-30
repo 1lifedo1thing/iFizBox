@@ -407,11 +407,13 @@ function createRow() {
   const text = el("span", "pkg-text");
   const top = el("span", "pkg-top");
   const compatEl = el("span", "compat-mark"); // F35: the check, X or ? (F17's text badge is on the package page)
-  top.append(el("span", "pkg-name"), compatEl, el("span", "pkg-version"));
+  const tvEl = el("span", "tv-badge", "tvOS"); // F473: only for an app whose builds are tvOS
+  tvEl.hidden = true;
+  top.append(el("span", "pkg-name"), tvEl, compatEl, el("span", "pkg-version"));
   text.append(top, el("span", "pkg-desc"));
   a.append(art, text);
   row.append(a);
-  row._ = { a, art, icon, img, badge, name: top.firstChild, compat: compatEl, version: top.lastChild, desc: text.lastChild };
+  row._ = { a, art, icon, img, badge, tv: tvEl, name: top.firstChild, compat: compatEl, version: top.lastChild, desc: text.lastChild };
   return row;
 }
 
@@ -429,6 +431,7 @@ function bindRow(row, item, route) {
   r.a.href = deeper(route, token("package", item.id));
   r.name.textContent = item.name;
   r.version.textContent = item.version;
+  r.tv.hidden = !item.tvos;
   if (r.from) r.from.textContent = fromLine(item); // F348
   // Works on my phone (F17): the worker's code for this row, drawn as a mark (F35); rows never judged get none.
   setMark(r.compat, item.compat);

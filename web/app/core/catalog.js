@@ -132,6 +132,7 @@ function makeRow(st, key) {
     id: st.package, name, short: desc.short, version: st.version ?? "", section: sectionName(st.section),
     icon: st.iconUrl ?? null, key, author: author || maint, paid: tagsOf(st).includes("cydia::commercial"),
     kind: st.kind === "ipa" ? "ipa" : undefined, purpose: purposeOf(st),
+    tvos: st.ipa?.versions?.[0]?.platform === "tvos" ? true : undefined, // F473: the source says tvOS: a badge
     // search fields, lower-cased once at load; dropped before rows leave the worker
     _hay: [name, st.package, desc.short, desc.long, author, maint].join("\n").toLowerCase(),
     _n: name.toLowerCase(), _id: st.package.toLowerCase(), _a: author.toLowerCase(), _m: maint.toLowerCase(),
@@ -144,7 +145,8 @@ function makeRow(st, key) {
 const purposeOf = (st) => tagsOf(st).find((t) => t.startsWith("purpose::"))?.slice(9) || null;
 
 // `guess` (B391): the apps a Tweak Source's tweak with no verdict mentions, there only when it mentions one.
-const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+  ...(tvos ? { tvos } : {}), // F473
   ...(_guess?.length ? { guess: _guess } : {}) });
 
 // A section filter value -> a row test: "group:Tweaks" (sectionGroup), a section's name, or null/"*" for any.

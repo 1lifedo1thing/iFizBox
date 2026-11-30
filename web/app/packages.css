@@ -456,6 +456,10 @@ html[data-theme="dark"]:not([data-style="ios7"]):not([data-style="ios13"]):not([
 /* ---- Compatibility marks (F35): a small round mark beside every package, like the old Cydia tweak that drew a
    check or an X: green check works, red X doesn't, grey ? the package doesn't say. Drawn as SVG; Settings > Show
    Compatibility Marks hides them (html[data-compat-marks="off"], browse.js). ---- */
+/* F473: "tvOS" on an app whose builds are tvOS (its look: ios6.css) */
+.tv-badge { flex: none; align-self: center; box-sizing: border-box; border-radius: 8px; padding: 0 6px;
+  font-size: 11px; font-weight: bold; line-height: 14px; text-align: center; }
+.tv-badge[hidden] { display: none; }
 .compat-mark { flex: none; align-self: center; width: 14px; height: 14px; }
 .compat-mark:not([data-mark]) { display: none; }
 html[data-compat-marks="off"] .compat-mark { display: none; }

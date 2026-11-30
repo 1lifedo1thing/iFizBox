@@ -306,7 +306,10 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const tooBig = siteTooBigApp(v); // F257: the website can't sign it (its listed size is over the cap)
   const sourceName = app.sourceName || (source ? displayName(source) : "") || app.sourceUrl;
   // F194: Share sits on the header, where the App Store's install button was (the nav bar keeps Install / Modify).
-  const header = storeHeader({ art: icon, name: app.name, author: app.developerName || null,
+  // F473: a tvOS badge when the source's field or the IPA's own DTPlatformName says so; no data, no badge.
+  const tvBadge = el("span", "tv-badge", "tvOS");
+  tvBadge.hidden = v.platform !== "tvos" && keptAny?.platform !== "tvos";
+  const header = storeHeader({ art: icon, name: app.name, author: app.developerName || null, mark: tvBadge,
     action: headerShareButton(source ?? { key: pkg.key }, { app: true, appId: pkg.row?.id ?? pkg.stanza.package }),
     line: headerLine({ version: `${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`, size, price: "Free" }) });
   page.append(header.head);
@@ -473,6 +476,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
       .then((info) => {
         if (!body.isConnected) return;
         if (!info) { ipaRow = null; drawDetails(); return; }
+        if (info.platform === "tvos") tvBadge.hidden = false;
         ipaRow = ipaCompatText(withIpaInfo(v, info), info);
         drawDetails();
         drawFit(compat(withIpaInfo(st, info), currentDevice()));
@@ -484,6 +488,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
     ipaCheck(v.downloadURL, { store: ipaStore })
       .then((info) => {
         if (!body.isConnected || !ipaOverrides(v, info)) return;
+        if (info.platform === "tvos") tvBadge.hidden = false;
         raised = true;
         ipaRow = ipaCompatText(withIpaInfo(v, info), info);
         drawFit(compat(withIpaInfo(st, info), currentDevice()));
