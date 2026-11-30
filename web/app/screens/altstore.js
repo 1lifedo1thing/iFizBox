@@ -69,6 +69,7 @@ import { coverDark } from "../nav/statusbar.js"; // B401
 import { nativeBridge } from "../native.js";
 
 // C77: the Install / Queue / Modify actions live in altstore-actions.js; re-exported so importers are unchanged.
+import { sameBuilds } from "../core/appbuilds.js"; // B514b
 import { siteInstallVersion, appPageAction, appPageCustom, queueToggleApplies, queueToggle } from "./altstore-actions.js";
 export * from "./altstore-actions.js";
 // C77: the install rows (altstore-install.js) and the marks / held forgets (altstore-marks.js), likewise.
@@ -436,7 +437,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const queued = detectMode() !== "jailbreak"; // the app queue (F80) and Custom Install (F84) aren't in the jailbreak build
   const { rows, options, gated } = installRows(v, app.sourceUrl, undefined, record, queued ? () => appPageAction(pkg, source) : null, app.name,
     { ...(queued ? { customize: (o) => appPageCustom(pkg, source, o) } : {}), appId: pkg.row?.id ?? st.package ?? app.bundleIdentifier,
-      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL });
+      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
   const installGroup = grouped(installSections(rows, { gated, itms: Boolean(options.itms),
     jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download) }));
   const installBox = installGroup.firstElementChild; // grouped() gives a fragment, empty once appended

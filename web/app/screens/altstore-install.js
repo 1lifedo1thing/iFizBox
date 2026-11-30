@@ -6,6 +6,7 @@ import { catalog, ALL } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { mediaUrl } from "./depiction.js";
 import { installOptions } from "../core/altstore.js";
+import { pickBuild } from "../core/appbuilds.js"; // B514b
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
 import { displayName, githubAvatarUrl } from "../core/sources.js";
@@ -87,7 +88,7 @@ import { nativeBridge } from "../native.js";
 export function installRows(version, sourceUrl, opener = (u) => window.open(u, "_blank", "noopener"), onInstall = () => {},
   queue = null, name = "", { custom = localSigning() && !ipaInstallAvailable(), customize = null, jailbreak = ipaInstallAvailable(),
     ipaInstall = openIpaInstall, site = detectMode() === "site", needsCertificate = siteCertificateAlert, appId = null,
-    gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null } = {}) {
+    gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null, builds = [], ask = showActionSheet } = {}) {
   // F452: a successful install counts once for Popular (best effort; the App Store hand-off below isn't counted)
   const counted = onInstall;
   onInstall = () => { try { (getBackend().installs ?? null)?.count(appId || bundleId)?.catch?.(() => {}); } catch { /* best effort */ } counted(); };
@@ -95,32 +96,46 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   // F257: the listed size (and the icon, for Install IPAs' row) go to the website's Install, which checks the size first
   const own = { bundleId: bundleId || null, version: version?.version ?? "", size: Number(version?.size) || null, iconUrl: iconUrl || null };
   const rows = [];
+  // B514b: `run(url, size)` on the version's IPA, or on the build picked first
+  const choosing = builds.length > 1;
+  const withBuild = (run) => (choosing
+    ? async () => {
+      const b = await pickBuild(builds, version, ask);
+      if (b) return run(installOptions(b, sourceUrl).download, Number(b.size) || null);
+    }
+    : () => run(o.download, own.size));
+  const listed = (url, size) => listedOf({ url, version: own.version, size });
+  // B514b: Download IPA names its file, or how many there are to pick from
+  const download = () => {
+    const row = downloadRow(o.download, opener);
+    return choosing ? { ...row, subtitle: `${builds.length} builds`, onClick: withBuild((url) => opener(url)) } : row;
+  };
   if (o.download && jailbreak) {
     // F88: the helper says whether it installed, so the record waits for its success (openIpaInstall's onInstalled)
     rows.push({ label: o.itms ? "Install IPA" : "Install", subtitle: "With the jailbreak",
-      onClick: () => ipaInstall({ url: o.download, name, ...listedOf({ url: o.download, version: own.version, size: own.size }), onInstalled: () => onInstall() }) });
+      onClick: withBuild((url, size) => ipaInstall({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
   } else if (o.itms) {
     rows.push({ label: "Install", subtitle: "Signed by the source", onClick: () => { counted(); location.href = o.itms; } });
   } else if (o.download && site && !isSelfIpa(o.download)) {
     // F96: other apps go to iFizBox first; Install on the Website (F93's browser signing) waits for the warning.
-    const install = () => sign({ url: o.download, name, ...own, onInstalled: () => onInstall() });
-    return { rows: tapOnly(gate({ id: appId, install, download: downloadRow(o.download, opener) })), options: o, gated: true };
+    const install = withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => onInstall() }));
+    return { rows: tapOnly(gate({ id: appId, install, download: download() })), options: o, gated: true };
   } else if (o.download && site) {
     // F93: Install signs in the browser with the certificate in Settings > Signing (signing-client.js
     // signInBrowser). F92: no hand-offs follow it. F96: iFizBox itself always installs from the website.
     rows.push({ label: "Install", subtitle: SITE_INSTALL_SUBTITLE,
-      onClick: () => sign({ url: o.download, name, ...own, onInstalled: () => { markiFizBoxInstalled(); onInstall(); } }) });
+      onClick: withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => { markiFizBoxInstalled(); onInstall(); } })) });
   } else if (o.download) {
-    const direct = () => sign({ url: o.download, name, ...own, onInstalled: () => onInstall() });
+    const direct = withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => onInstall() }));
     rows.push({ label: "Install", subtitle: "Signed with your certificate",
-      onClick: queue ? async () => { if (!(await queue())) direct(); } : direct });
+      onClick: queue ? async () => { if (!(await queue())) await direct(); } : direct });
   }
   if (o.download && custom) {
     const run = customize ?? (async (opts) => (await import("../signing-sheet.js")).customInstall(opts));
     rows.push({ label: "Custom Install", subtitle: "Bundle ID, name, icon, extensions",
-      onClick: () => run({ url: o.download, name, ...listedOf({ url: o.download, version: own.version, size: own.size }), onInstalled: () => onInstall() }) });
+      onClick: withBuild((url, size) => run({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
   }
-  if (o.download) rows.push(downloadRow(o.download, opener));
+  if (o.download) rows.push(download());
   return { rows: tapOnly(rows), options: o };
 }
 

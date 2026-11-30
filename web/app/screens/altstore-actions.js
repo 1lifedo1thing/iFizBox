@@ -9,6 +9,7 @@ import { catalog, ALL } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { mediaUrl } from "./depiction.js";
 import { installOptions } from "../core/altstore.js";
+import { sameBuilds, pickBuild, uniqueVersions } from "../core/appbuilds.js"; // B514b
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
 import { displayName, githubAvatarUrl } from "../core/sources.js";
@@ -147,7 +148,7 @@ export function queueToggle(pkg, source, { queue = appQueue, store = apps, buzz 
 // F94: an installed app's sheet ends with Mark as Not Installed (red), which forgets its record (`forget`); on the
 // website (no queue) the sheet is siteModify's.
 export async function appPageAction(pkg, source, { queue = appQueue, ask = showActionSheet, add = queueApp,
-  mode = detectMode(), ready = async () => true, store = apps, version = null, signedOf = (id) => signedRecordOf(id, { mode }),
+  mode = detectMode(), ready = async () => true, store = apps, version = null, url = null, signedOf = (id) => signedRecordOf(id, { mode }),
   forget = async (id) => removeInstall(await store(), id), siteInstall = siteInstallVersion, warn = originalWarning,
   iv = settings.ignoredVersions,
   forgetSigned = (s) => nativeBridge()?.call?.("signing.forget", { bundleId: s.bundleId }), body = null } = {}) {
@@ -168,11 +169,14 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
     try { records = await (await store()).all(); } catch { /* no store */ }
     ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key));
   }
-  const job = appJob(pkg, { installed: rec ? rec.version || null : null, version, source: source ? displayName(source) : null });
+  const job = appJob(pkg, { installed: rec ? rec.version || null : null, version, url, source: source ? displayName(source) : null });
   if (!job || !(await ready())) return false;
+  const chosen = (j) => (url ? j : buildJob(pkg, j, { ask, source })); // B514b: a row's url names the build already
   // F246: a fresh install (no record) asks F243's once-per-app question before it is queued; Cancel queues nothing.
   const addFresh = async () => {
-    const j = rec ? job : await queueOriginalCheck(job, warn);
+    const picked = await chosen(job);
+    if (!picked) return true;
+    const j = rec ? picked : await queueOriginalCheck(picked, warn);
     if (j && held) cancelHeldForget(app.bundleIdentifier); // B372
     if (j) add(j, { queue });
     return true;
@@ -181,7 +185,7 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
   const newest = app.versions[0]?.version ?? null;
   // B358: signed by iFizBox with no record matching the source's entry: installed all the same
   const installed = rec ? rec.version || "" : signed ? signed.version || "" : null;
-  const older = installed ? app.versions.map((x) => x.version).filter((v) => v && compareVersions(v, installed) < 0) : [];
+  const older = installed ? uniqueVersions(app.versions).map((x) => x.version).filter((v) => compareVersions(v, installed) < 0) : [];
   // F221: marked as installed (no signature of iFizBox's): Re-sign while the source still has the installed version
   const onSource = !signed && Boolean(markedVersionOnSource(pkg, installed));
   // B358: a Re-sign is queued under the installed bundle ID, which a custom one makes another than the source's
@@ -215,9 +219,24 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
   else if (buttons[i] === "Downgrade") {
     const j = await ask({ title: "Downgrade to", buttons: older });
     const pick = j >= 0 ? appJob(pkg, { installed, version: older[j], source: source ? displayName(source) : null }) : null;
-    if (pick) add(pick, { queue });
-  } else add(job, { queue });
+    const build = pick ? await buildJob(pkg, pick, { ask, source }) : null;
+    if (build) add(build, { queue });
+  } else {
+    const build = await chosen(job);
+    if (build) add(build, { queue });
+  }
   return true;
+}
+
+// B514b: the job for the build picked of `job`'s version (core/appbuilds.js): `job` itself when it has one build, null
+// for Cancel.
+async function buildJob(pkg, job, { ask = showActionSheet, source = null } = {}) {
+  const versions = pkg.stanza.ipa.versions;
+  const v = versions.find((x) => x.downloadURL && installOptions(x, null).download === job.url);
+  const b = v ? await pickBuild(versions, v, ask) : null;
+  if (v && !b) return null;
+  if (!b || b === v) return job;
+  return appJob(pkg, { installed: job.installed, url: b.downloadURL, source: source ? displayName(source) : null });
 }
 
 // F246: F243's original-app warning (signing-client.js originalWarning) for a job the app page is about to queue.
@@ -288,7 +307,7 @@ export async function jailbreakModify(pkg, { install, history = null, ask = show
   const installed = rec.version || "";
   const versions = app.versions.filter((x) => x?.version);
   const newest = versions[0]?.version ?? null;
-  const older = installed ? versions.filter((x) => compareVersions(x.version, installed) < 0) : [];
+  const older = installed ? uniqueVersions(versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const held = holds.has(app.bundleIdentifier);
   const ver = versionButtonOf(jailbreakModifyButtons({ installed, newest, held, older: older.length > 0, history: Boolean(history) && versions.length > 1 }),
     { id: app.bundleIdentifier, installed, newest, held, iv });
@@ -327,7 +346,7 @@ async function siteModify(pkg, source, { ask, store, forget, siteInstall, iv = s
   if (!rec) return false;
   const installed = rec.version || "";
   const newest = app.versions[0]?.version ?? null;
-  const older = installed ? app.versions.filter((x) => x.version && compareVersions(x.version, installed) < 0) : [];
+  const older = installed ? uniqueVersions(app.versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const same = markedVersionOnSource(pkg, installed); // F221: Re-sign signs the installed version again in the browser
   const ver = versionButtonOf(modifyActions({ installed, newest, older: older.length > 0, onSource: Boolean(same), build: "site" }),
     { id: app.bundleIdentifier, installed, newest, iv });
@@ -352,7 +371,7 @@ export async function siteInstallVersion(pkg, v, source) {
   const record = () => apps().then((store) => recordInstall(store, { id: app.bundleIdentifier, name: app.name, version: v.version, key: pkg.key,
     source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL })).catch(() => {});
   const { rows, gated } = installRows(v, app.sourceUrl, undefined, record, null, app.name, { appId: pkg.row?.id ?? pkg.stanza.package,
-    bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL });
+    bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
   // F96: once website installs are accepted the downgrade signs here; until then it's Install in iFizBox.
   const first = gated && websiteInstallsOn() ? rows.find((r) => r.label === "Install on the Website") : rows[0];
   if (first && first.label !== "Download IPA") return first.onClick();
@@ -369,7 +388,8 @@ export async function appPageCustom(pkg, source, opts, { queue = appQueue, add =
   if (app && mode === "sideload") {
     let rec = null;
     try { rec = (await (await store()).all()).find((r) => r.id === app.bundleIdentifier) ?? null; } catch { /* no store */ }
-    job = appJob(pkg, { installed: rec ? rec.version || null : null, version, source: source ? displayName(source) : null });
+    // B514b: opts.url is the build the row (or its sheet) picked
+    job = appJob(pkg, { installed: rec ? rec.version || null : null, version, url: opts?.url ?? null, source: source ? displayName(source) : null });
   }
   if (!job) return custom(opts);
   return custom({ url: job.url, name: opts?.name || job.name || "", ...listedOf(job), queue: (options) => add({ ...job, options }, { queue }) });

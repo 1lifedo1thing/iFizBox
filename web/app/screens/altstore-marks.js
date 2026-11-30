@@ -6,6 +6,7 @@ import { catalog, ALL } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { mediaUrl } from "./depiction.js";
 import { installOptions } from "../core/altstore.js";
+import { uniqueVersions } from "../core/appbuilds.js"; // B514b
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
 import { displayName, githubAvatarUrl } from "../core/sources.js";
@@ -76,7 +77,8 @@ export const MARK_WHICH_TITLE = "Which Version Did You Install?";
 // installed one). As Version History greys them, versions that don't run on this iOS (`ios`; null: unknown, all run)
 // or have nothing to install from are left out, and so are numberless ones; the order is newest first.
 export function installWhichButtons(app, installed = "", ios = null) {
-  const list = altVersionList(app, ios).filter((x) => x?.version && ((x.runs && x.installable) || (installed && x.version === installed)));
+  // B514b: a version with several builds is listed once (which build is asked next)
+  const list = uniqueVersions(altVersionList(app, ios).filter((x) => x?.version && ((x.runs && x.installable) || (installed && x.version === installed))));
   const sorted = list.map((x, i) => [x, i]).sort((a, b) => compareVersions(b[0].version, a[0].version) || a[1] - b[1]).map(([x]) => x);
   return {
     buttons: sorted.map((x) => (installed && x.version === installed ? `${x.version} (Installed)` : x.version)),

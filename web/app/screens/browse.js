@@ -89,6 +89,7 @@ import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck } from "./altstore.js";
+import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
@@ -726,7 +727,10 @@ export function jbModifyQueue(pkg, source, { queue = appQueue, ask = showActionS
   let first = true;
   return {
     install: async (v) => {
-      const job = appJob(pkg, { installed: await installedNow(), version: v?.version ?? null, source: sourceName });
+      const of = v ?? app?.versions?.[0];
+      const build = await pickBuild(app?.versions, of, ask); // B514b: several IPAs of that version: which one
+      if (of && !build) return;
+      const job = appJob(pkg, { installed: await installedNow(), version: v?.version ?? null, url: build?.downloadURL ?? null, source: sourceName });
       if (job) queue.add(job);
       else await showAlert({ title: app?.name || id, message: "This version has no IPA to install with the jailbreak.", buttons: ["OK"] });
     },
@@ -1880,7 +1884,7 @@ async function packageActions(route, button) {
     // older versions are on the page, not in a menu in between. On the website the first row is Install (F92: the
     // certificate alert until F93's browser signing).
     const rowsOf = (ver) => installRows(ver, st.ipa.sourceUrl, undefined, recordApp(pkg, source, ver), undefined, st.ipa.name,
-      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL });
+      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL, builds: sameBuilds(st.ipa.versions, ver) });
     // B69: in the jailbreak app Modify (an installed app) opens Cydia's sheet; Install keeps its one tap below.
     // B71a: where the app queue runs through the helper, Modify's Upgrade / Reinstall / Downgrade / Remove queue it (Confirm
     // opens, as a package's Modify), Clear first while it's queued; a queued app not installed gets Clear alone.
@@ -2133,7 +2137,7 @@ async function renderVersions(body, route, key, id) {
           // Where Custom Install is on offer (the sideload app) the sheet comes first so it can be picked; elsewhere a
           // tap queues the version, or (no queue: the jailbreak build, no certificate) does what it did before.
           const queued = detectMode() !== "jailbreak";
-          const queue = queued ? () => appPageAction(pkg, source, { version: v.version }) : null;
+          const queue = queued ? () => appPageAction(pkg, source, { version: v.version, url: v.downloadURL }) : null; // B514b: this row's build
           const customize = queued ? (o) => appPageCustom(pkg, source, o, { version: v.version }) : null;
           const customOffered = localSigning() && !ipaInstallAvailable();
           if (queue && !customOffered && await queue()) return;

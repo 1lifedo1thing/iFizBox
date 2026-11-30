@@ -14,8 +14,9 @@
 //                name, signsAs } (token/at: signing.inspect's look, good for 15 minutes); null for a plain Install
 //   customParams(job, now) -> signing.install's params for a job with options: its token while fresh, else its url,
 //                        with the edits either way (null for a plain job)
-//   appJob(pkg, { installed, version, source })  -> a job for a catalog package whose stanza is an app, or null
-//                                                   (no IPA to sign, or a source-signed itms-services link)
+//   appJob(pkg, { installed, version, source, url })  -> a job for a catalog package whose stanza is an app, or null
+//                                                   (no IPA to sign, or a source-signed itms-services link);
+//                                                   url (B514b): that build of a version with several
 //   job.library (F241): a My IPAs file instead of a url (add({ library: file })), signed from the shell's library
 //   libraryJob(entry, { installed }) -> such a job for a My IPAs entry, its Sign Options as options.edits
 //   appPlan(jobs)     -> core/queue.js parseSimulation's shape: { installs, reinstalls, upgrades, downgrades, removes,
@@ -148,10 +149,12 @@ export function createAppQueue() {
 
 // A catalog package (catalog.package: { key, row, stanza: { kind: "ipa", ipa } }) as a queue job. `version`: one of
 // the app's versions[] (its newest when left out); `installed`: the version on the phone (core/installed.js's record).
-export function appJob(pkg, { installed = null, version = null, source = null } = {}) {
+// B514b: `url`: the build picked (core/appbuilds.js), the entry with that download, where one version has several.
+export function appJob(pkg, { installed = null, version = null, source = null, url = null } = {}) {
   const app = pkg?.stanza?.ipa;
   if (!app) return null;
-  const v = (version && app.versions?.find((x) => x.version === version)) || app.versions?.[0];
+  const build = url && app.versions?.find((x) => x.downloadURL === url || installOptions(x, null).download === url);
+  const v = build || (version && app.versions?.find((x) => x.version === version)) || app.versions?.[0];
   if (!v) return null;
   const o = installOptions(v, app.sourceUrl);
   if (!o.download || o.itms || !signableDownload(v.downloadURL).ok) return null; // B269: the lists' check too
