@@ -588,7 +588,13 @@ export function createCatalog() {
   const olderCopy = (e) => compareVersions(newestCopy.get(e.row.id) ?? e.stanza.version, e.stanza.version) > 0;
 
   // F302: an injectable tweak goes into a signed app, so a phone without a jailbreak takes it.
-  const judge = (e) => { e.row.compat = device && !(e.stanza.injectable && device.jailbreak === "none") ? compatCode(judged(e.stanza), device) : null; };
+  const judge = (e) => {
+    e.row.compat = device && !(e.stanza.injectable && device.jailbreak === "none") ? compatCode(judged(e.stanza), device) : null;
+    // B524: the IPA's own platform (read on this device) wins over the source's platform field, as on the app page.
+    const said = e.stanza.kind === "ipa" && e.stanza.downloadURL ? ipaInfo.get(e.stanza.downloadURL)?.platform : null;
+    if (e.row._tv0 === undefined) e.row._tv0 = e.row.tvos;
+    e.row.tvos = said ? (said === "tvos" ? true : undefined) : e.row._tv0;
+  };
 
   // F302: `opts.tweaks`: a Tweak Source of the sideload build: only what core/tweaks.js injectableFromFields keeps,
   // iphoneos-arm64 and iphoneos-arm alike, each stanza marked `injectable`.

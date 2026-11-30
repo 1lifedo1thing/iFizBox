@@ -237,6 +237,23 @@ test("B514c: the IPA's platform wins over the name or URL mark", () => {
   assert.equal(code(), "unknown");
 });
 
+test("B524: a row shows the tvOS badge once its IPA's saved platform says tvOS, and loses it when the IPA says iOS", () => {
+  const c = createCatalog();
+  c.loadAlt("alt:https://x/big.json", { name: "Big", apps: [
+    { name: "Kodi", bundleIdentifier: "a.kodi", versions: [{ version: "1", downloadURL: "https://x/kodi.ipa" }] },
+    { name: "Plain", bundleIdentifier: "a.plain", versions: [{ version: "1", downloadURL: "https://x/plain.ipa" }] },
+    { name: "Marked", bundleIdentifier: "a.marked", versions: [{ version: "1", platform: "tvos", downloadURL: "https://x/marked.ipa" }] },
+  ] }, null);
+  const tvos = (id) => c.list(ALL, ALL).find((r) => r.id === id).tvos;
+  assert.equal(tvos("a.kodi"), undefined);
+  assert.equal(tvos("a.marked"), true);
+  c.setIpaInfo({ "https://x/kodi.ipa": { platform: "tvos", from: "ipa", at: 1 }, "https://x/plain.ipa": { platform: "ios", from: "ipa", at: 1 },
+    "https://x/marked.ipa": { platform: "ios", from: "ipa", at: 1 } });
+  assert.equal(tvos("a.kodi"), true);
+  assert.equal(tvos("a.plain"), undefined);
+  assert.equal(tvos("a.marked"), undefined, "the IPA's word wins over the source's");
+});
+
 test("B74: an IPA whose own MinimumOSVersion is above the source's is judged by the IPA (rows and setIpaInfo)", () => {
   const read = { minOSVersion: "17.0", deviceFamily: [1, 2], from: "ipa", at: 1 };
   const yt = app({ minOSVersion: "14.0" });
