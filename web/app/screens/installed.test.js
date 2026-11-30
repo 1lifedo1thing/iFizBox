@@ -822,3 +822,8 @@ test("B460: Installed's A–Z index starts below its search bar and kinds row", 
   assert.match(css, /\.search-root:has\(> \.installed-scope\) > \.section-index \{ top: calc\(var\(--nav-h\) \+ var\(--strip-room, 0px\) \+ 88px/);
   assert.match(css, /:has\(> \.installed-search\):not\(:has\(> \.installed-scope\)\) > \.section-index \{ top: calc\([^}]*\+ 44px/);
 });
+
+test("B521: drawApps keeps the list scroll position across a redraw", () => {
+  const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
+  assert.match(src, /const top = scrollerOf\(body\)\?\.scrollTop \?\? 0;[\s\S]*?body\.replaceChildren\(\);[\s\S]*?scroller\.scrollTop = top;/);
+});

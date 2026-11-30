@@ -66,7 +66,7 @@ import { renderRecordApp, signatureRow } from "./altstore.js"; // B417
 import { DETAILS_TITLE } from "./details.js"; // B417
 import { isAltKey } from "../core/altstore.js"; // B417
 import { grouped, plain, placeholder, segments, barButton, note } from "../nav/ui.js";
-import { searchBar, pinned } from "../nav/searchbar.js";
+import { searchBar, pinned, scrollerOf } from "../nav/searchbar.js";
 import { format, mounted, parse } from "../router.js";
 import { catalog, ALL } from "../catalog.js";
 import { showAlert } from "../nav/alert.js";
@@ -778,11 +778,14 @@ function drawApps(appView, listRows, cands, site, hasStatus) {
   // (Home's tile, linked from the list's footer).
   const head = [];
   if (recordsApps() && listRows.length) head.push(...filterControls(appView, { onChange: () => drawAppList(appView) }));
+  const top = scrollerOf(body)?.scrollTop ?? 0; // B521: a redraw (a swipe-removed row's) keeps the scroll position
   body.replaceChildren();
   // C10: the bar stays put and the list scrolls under it (nav/searchbar.js pinned); no bar, the page scrolls.
   appView.results = head.length ? pinned(body, ...head) : body;
   appView.tail = [];
   drawAppList(appView);
+  const scroller = scrollerOf(body);
+  if (top && scroller) scroller.scrollTop = top;
 }
 
 // F127: the mode or the search changed: the list again, under the tile and the field (which keeps its focus).
