@@ -116,6 +116,7 @@ function parse(raw, now) {
   try {
     const v = raw ? JSON.parse(raw) : null;
     if (!v || typeof v !== "object" || typeof v.at !== "number") return null;
+    if (v.pv !== PLATFORM_ASKED) return null; // B517: answered before the IPA's platform was read: ask once more
     if (typeof v.until === "number" && v.until < now) return null;
     return { minOSVersion: osVersion(v.minOSVersion), deviceFamily: families(v.deviceFamily), from: v.from ?? null, at: v.at,
       ...(typeof v.until === "number" ? { until: v.until } : {}), ...platformIn(v.platform) };
@@ -142,8 +143,9 @@ export function allSaved(store, now = Date.now()) {
   return out;
 }
 
+const PLATFORM_ASKED = 1; // B517: marks an answer given when the IPA's platform was asked for
 function save(store, url, info) {
-  try { store?.setItem(PREFIX + url, JSON.stringify(info)); } catch { /* full or private: this visit only */ }
+  try { store?.setItem(PREFIX + url, JSON.stringify({ ...info, pv: PLATFORM_ASKED })); } catch { /* full or private: this visit only */ }
 }
 
 // ---- Asking ----------------------------------------------------------------------------------------------------

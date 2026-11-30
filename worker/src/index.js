@@ -859,7 +859,7 @@ export async function ipaInfo(u, env = {}, { fetcher = fetch, cache = env.LOOKUP
   const target = httpUrl(u.searchParams.get("url") ?? "");
   if (!target) return fail("bad_url", "Send the IPA's http(s) URL as url.");
   if (blockedHost(target.hostname)) return fail("refused", `${target.hostname} is a private or local address; this server only fetches public ones.`, 403); // B190
-  const key = new Request(`https://ipainfo.ifizbox.internal/?${new URLSearchParams({ url: target.href })}`);
+  const key = new Request(`https://ipainfo.ifizbox.internal/?${new URLSearchParams({ url: target.href, v: "2" })}`); // B517: v2 answers carry the IPA's platform; older cached ones do not
   const hit = cache ? await cache.match(key).catch(() => null) : null;
   if (hit) return hit;
   const answer = (body, status, ttl) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json",

@@ -14,13 +14,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { signableDownload } from "./altstore.js";
 import { sizeText } from "./appqueue.js";
+import { savedInfo } from "./ipainfo.js";
 
 export const WHICH_BUILD_TITLE = "Which Build?";
 
 const offered = (x) => x?.platform !== "tvos" && signableDownload(x?.downloadURL).ok;
 
-export function sameBuilds(versions, v) {
+// B517: an IPA's own platform (core/ipainfo.js, kept on the device once checked) wins over the source's: the entries
+// of `versions` with it applied (an entry that does not change stays the same object). `infoOf(url)` -> info | null.
+const deviceInfo = (url) => { try { return savedInfo(globalThis.localStorage, url); } catch { return null; } };
+export function withKnownPlatforms(versions, infoOf = deviceInfo) {
   const list = Array.isArray(versions) ? versions : [];
+  return list.map((x) => {
+    const p = x?.downloadURL ? infoOf(x.downloadURL)?.platform : null;
+    if (p === "tvos" && x.platform !== "tvos") return { ...x, platform: "tvos" };
+    if (p === "ios" && x.platform === "tvos") { const { platform, ...rest } = x; return rest; }
+    return x;
+  });
+}
+
+export function sameBuilds(versions, v, infoOf = deviceInfo) {
+  const list = withKnownPlatforms(versions, infoOf);
+  v = list[(Array.isArray(versions) ? versions : []).indexOf(v)] ?? withKnownPlatforms([v], infoOf)[0];
   // a tvOS entry listed first stands for the version's first iOS build
   const base = v && (offered(v) ? v : v.platform === "tvos" ? list.find((x) => offered(x) && x.version === v.version) : null);
   if (!base) return [];
@@ -62,8 +77,13 @@ export function buildLabels(builds) {
   });
 }
 
-export async function pickBuild(versions, v, ask) {
-  const builds = sameBuilds(versions, v);
+export async function pickBuild(versions, v, ask, infoOf = deviceInfo) {
+  let builds = sameBuilds(versions, v, infoOf);
+  // B517: a tvOS candidate with no iOS build of its version: the newest build that is offered
+  if (!builds.length && withKnownPlatforms([v], infoOf)[0]?.platform === "tvos") {
+    const first = withKnownPlatforms(versions, infoOf).find(offered);
+    if (first) builds = sameBuilds(versions, versions.find((x) => x.downloadURL === first.downloadURL), infoOf);
+  }
   if (builds.length < 2) return builds[0] ?? v;
   const i = await ask({ title: WHICH_BUILD_TITLE, buttons: buildLabels(builds) });
   return i >= 0 ? builds[i] ?? null : null;

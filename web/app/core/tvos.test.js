@@ -77,3 +77,31 @@ test("F473: the list row says tvos only when the source's field does", () => {
   assert.equal(catalog.package("a.tv").row.tvos, true);
   assert.equal(catalog.package("a.ios").row.tvos, undefined);
 });
+
+// B517: the IPA's own platform (kept on the device) decides which build Install gets.
+import { withKnownPlatforms, pickBuild } from "./appbuilds.js";
+import { savedInfo, checkIpa, clearIpaMemory } from "./ipainfo.js";
+
+const ver = (v, file) => ({ version: v, downloadURL: `https://cdn.example/${file}.ipa` });
+const never = () => { throw new Error("no sheet"); };
+
+test("B517: an unmarked tvOS IPA is not the build; a wrongly marked iOS one is", async () => {
+  const list = [ver("2.0", "a"), { ...ver("1.9", "b"), platform: "tvos" }];
+  const info = { "https://cdn.example/a.ipa": { platform: "tvos" }, "https://cdn.example/b.ipa": { platform: "ios" } };
+  const infoOf = (u) => info[u] ?? null;
+  assert.deepEqual(withKnownPlatforms(list, infoOf).map((x) => x.platform ?? "ios"), ["tvos", "ios"]);
+  assert.equal((await pickBuild(list, list[0], never, infoOf)).downloadURL, "https://cdn.example/b.ipa");
+  assert.equal(await pickBuild(list, list[0], never, () => null), list[0]);
+});
+
+test("B517: an answer kept before the platform was asked for is asked again", async () => {
+  const items = new Map();
+  const store = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) };
+  const url = "https://cdn.example/x.ipa";
+  store.setItem("ifizbox.ipainfo." + url, JSON.stringify({ minOSVersion: "15.0", from: "ipa", at: 1 }));
+  assert.equal(savedInfo(store, url, 5), null);
+  clearIpaMemory();
+  const info = await checkIpa(url, { get: async () => ({ minOSVersion: "15.0", platform: "tvos" }), store, queue: (f) => f() });
+  assert.equal(info.platform, "tvos");
+  assert.equal(savedInfo(store, url, 5).platform, "tvos");
+});
