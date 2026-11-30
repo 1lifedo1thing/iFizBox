@@ -11,7 +11,7 @@
 //                                   the source gives none (the source's fields win), and ipaChecked: true; `target`
 //                                   itself when there is no info. B74: a minOSVersion read from the IPA (from: "ipa")
 //                                   above the source's wins over it (ipaFrom: "ipa"). B514c: the IPA's platform wins
-//                                   over the name or URL mark (core/altparse.js): tvOS gets platform: "tvos" and no
+//                                   over the source's platform field (core/altparse.js): tvOS gets platform: "tvos" and no
 //                                   iOS range or deviceFamily (the source's either); iOS loses a "tvos" mark
 //   ipaRaises(target, info)      -> true when that happens: the IPA's own MinimumOSVersion is above the source's
 //   ipaOverrides(target, info)   -> ipaRaises, or the IPA's platform is tvOS, or iOS against a "tvos" mark (B514c)

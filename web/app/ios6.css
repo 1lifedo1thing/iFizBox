@@ -254,6 +254,7 @@ body { color: var(--text); background: #000; }
   --badge-ring: 2px solid #fff;
   --badge: linear-gradient(#f7b3b7, #e92d35 48.8%, #e70f19 50.5%, #c50103);
   --badge-shadow: 0 2px 2.5px rgba(0,0,0,.6);
+  --tv-badge: linear-gradient(#a5b9d9, #4f78b4 48.8%, #3a66a8 50.5%, #28508f); /* F473: the same pill in blue */
   /* Grouped tables: the pinstripe ground (colours above: --pin-*, --table*, --divider*, --head, --emboss, --select) */
   --grouped-ground: repeating-linear-gradient(90deg, var(--pin-dark) 0 2.5px, var(--pin-light) 2.5px 8px) var(--pin-light);
 }
@@ -431,6 +432,13 @@ html[data-theme="dark"] .pair-button.delete-button:is(:active, .is-pressed) {
   border: var(--badge-ring); border-radius: 10px;
   font-size: 13px; font-weight: bold; line-height: 16px; letter-spacing: -.02em; color: #fff; text-align: center;
   background: var(--badge);
+  box-shadow: var(--badge-shadow);
+}
+
+/* F473: "tvOS" on an app row and app page whose builds are tvOS: the same pill as .badge, in the kit's blue gloss. */
+.tv-badge {
+  border: var(--badge-ring); color: #fff;
+  background: var(--tv-badge);
   box-shadow: var(--badge-shadow);
 }
 
