@@ -55,6 +55,23 @@ export async function deviceToken({ storage = globalThis.localStorage, native = 
   return token;
 }
 
+// B518b: an AltStore app's review key: its source's URL and its app id in that source, so two sources (or a mod keeping
+// the original bundle ID) never share reviews. `s<hash of the URL>.<app id>`, a package id the Worker takes (letters,
+// digits . + _ -, at most 128). The App Store tab stays by bundle ID.
+export function sourceReviewKey(sourceUrl, appId) {
+  const url = String(sourceUrl ?? "").trim().replace(/\/+$/, "").toLowerCase();
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57; // cyrb53: two 32-bit halves, enough to tell sources apart
+  for (let i = 0; i < url.length; i++) {
+    const c = url.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hash = (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  const id = String(appId ?? "").replace(/[^A-Za-z0-9.+_-]/g, "_");
+  return `s${hash}.${id}`.slice(0, 128);
+}
+
 export const reviewsBase = (mode) => (mode === "site" ? "" : ACCOUNT_BASE);
 
 export class ReviewError extends Error {

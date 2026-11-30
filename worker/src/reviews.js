@@ -19,6 +19,10 @@
 //   DELETE /reviews/<package id>                 X-Review-Token: this device's own review there -> {ok, id}; 404
 //                                                when it has none. Token deletes count as writes (rate limits)
 //
+// <package id>: a package's id, or (B518b) an AltStore app's `s<hash of its source URL>.<app id>` (web/app/core/reviews.js
+// sourceReviewKey): reviews, ratings and malicious reports are per source's app, never per bundle ID. Reviews kept under
+// a bare bundle ID before that are no longer read.
+//
 // review: { id, stars, title, name, text, version, date (ms), updated (ms) }. Everything is plain text: control
 // characters go, the length caps hold, and the clients draw it as text (textContent), never as HTML.
 // Abuse: each address gets REVIEW_WRITES writes (posts and reports) a minute and each token 4 (Cloudflare's Rate
