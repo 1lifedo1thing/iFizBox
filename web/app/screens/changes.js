@@ -90,7 +90,10 @@ function redrawForQueue() {
   for (const v of views.all()) {
     // B525: a row is sliding out (the swipe's collapse already took it from the list): draw only if nothing is left
     const busy = v.list?.busy;
-    if (busy) { busy.then(() => { if (!v.list?.size) draw(v); }); continue; }
+    if (busy) { // an Undo meanwhile changed the queue again: draw once it has ended
+      busy.then(() => { if (!v.list?.size || state.removedKey !== now) draw(v); });
+      continue;
+    }
     const scroller = v.body ? scrollerOf(v.body) : null;
     const top = scroller?.scrollTop ?? 0;
     draw(v);
