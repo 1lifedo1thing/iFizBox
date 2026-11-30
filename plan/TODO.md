@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B525** (follow-up, high) Changes page swipe-to-remove (F474, in 1.0.9) gives no feedback; user: it must work exactly like Installed's. Today Changes rows use browse.js's queue swipe and the row just vanishes on the next redraw (virtualised list, no slide). Make it match Installed (screens/installed.js attachDeleteSwipe / attachRowGestures, nav/rowswipe.js): iOS 6 swipe reveals the red Remove button; full-swipe eras drag the row off with red behind it; on commit the row collapses and the rows below slide up (collapse, as Installed), scroll kept; the queued-Remove feedback (badge/undo) Installed shows. F474's journal admits it was never run in Chromium: this time verify in Chromium with the fake bridge (capture.mjs route), a shot burst mid-swipe, revealed Remove, and after commit, iOS 6 and iOS 7 styles, compared side by side with Installed's same gesture. | files: web/app/screens/changes.js, web/app/screens/changes.test.js, web/app/nav/vlist.js
 - [ ] **K14** tvOS badge look: the current blue pill (web/app/ios6.css .tv-badge, F473) looks bad to the user. Show 3-4 iOS 6 options on the real web/app (list row, search result, app page header): e.g. a grey kit pill like the Cydia section counts, small 'Apple TV' text under the name, a glyph, plain grey 'tvOS' after the version. Concept skill. | files: web/app/ios6.css, web/app/screens/browse.js, web/app/screens/altstore.js
 ### Research (any time, parallel)
 

@@ -243,3 +243,14 @@ test("the row swipe's look per era: pinstripes in iOS 6, a flat colour per kind 
   // Installed's rows show the strip too.
   assert.ok(rule(".pkg-row.swiping > .row-swipe, .installed-app.swiping > .row-swipe"));
 });
+
+// B525: iOS 6's red-button delete: the finger drags 1:1 to the button's width plus a little, letting go past
+// REVEAL_ARM leaves the button shown (the row stays open), before it the row springs back.
+import { swipeOffsetReveal, swipeArmedReveal, REVEAL_W, REVEAL_ARM } from "./rowswipe.js";
+test("reveal swipe: 1:1 up to the button's width plus a little; armed from REVEAL_ARM", () => {
+  assert.equal(swipeOffsetReveal(-30), -30);
+  assert.equal(swipeOffsetReveal(10), -0);
+  assert.equal(swipeOffsetReveal(-1000), -(REVEAL_W + 24));
+  assert.equal(swipeArmedReveal(-REVEAL_ARM + 1), false);
+  assert.equal(swipeArmedReveal(-REVEAL_ARM), true);
+});

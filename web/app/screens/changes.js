@@ -88,6 +88,12 @@ function redrawForQueue() {
   if (now === state.removedKey) return;
   state.removedKey = now;
   for (const v of views.all()) {
+    // B525: a row is sliding out (the swipe's collapse already took it from the list): draw only if nothing is left
+    const busy = v.list?.busy;
+    if (busy) { // an Undo meanwhile changed the queue again: draw once it has ended
+      busy.then(() => { if (!v.list?.size || state.removedKey !== now) draw(v); });
+      continue;
+    }
     const scroller = v.body ? scrollerOf(v.body) : null;
     const top = scroller?.scrollTop ?? 0;
     draw(v);
@@ -532,7 +538,7 @@ function draw(view) {
   view.note.textContent = items.length ? "" : emptyText({ query: view.query, scope });
   if (!view.list) {
     const results = view.results ?? body;
-    view.list = browse.packageList(results, view.route, items, { letters: false, decorate,
+    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, // B525
       moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
     results.append(view.list.el);
   } else {
