@@ -11,7 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **V39** (follow-up, critical) Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag
+- [ ] **V39** (follow-up, critical) Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag — User asked: simplify the release notes. Merge the 10 waiting release-notes/*.md into a few short lines grouped by what users notice (the three Apple TV notes become one line, the Reviews/website fixes one or two). Also add a line for B514b (Install asks which build when a version has several IPAs), which landed without a note.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
