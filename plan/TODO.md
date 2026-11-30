@@ -21,7 +21,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **B517** (follow-up, normal) AltStore sources: once an IPA's own platform is known (core/ipainfo.js info.platform, B514c), use it when choosing the build Install gets. core/altparse.js still decides tvOS from the name or URL at parse time, so an unmarked tvOS IPA stays the candidate over an iOS build, and a wrongly marked iOS IPA stays skipped. Also, answers saved on a device before B514c have no platform and are never read again (and the Worker's edge cache holds old ones 30 days): ask those IPAs once more. Check: node --test. | files: web/app/core/altparse.js, web/app/core/ipainfo.js, web/app/core/tvos.test.js, worker/src/index.js | after: B514b
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js | held: yes — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
