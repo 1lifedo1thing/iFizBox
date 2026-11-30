@@ -9,6 +9,8 @@
 // action). This reads it there: a file URL the delegate doesn't deliver within `grace` goes to Incoming.receive as if
 // it had. A file in iFizBox's own Documents (On My iPhone > iFizBox) needs no bookmark to read and opens its page; an
 // .ipa elsewhere, which iOS gives no access to without the bookmark, becomes the page's "Choose" alert (pickLink).
+// B523: no way to read it without the second pick exists (tried on the 15 Pro: the action's URL is not security-scoped
+// and a coordinated read gets "Operation not permitted"; opening by copy loses the tap-to-open from Files).
 // Sideload build only: the jailbreak build copies opened files into Documents/Inbox (no in-place opening, no bookmark).
 import Foundation
 import ObjectiveC
