@@ -440,6 +440,7 @@ html[data-theme="dark"] .pair-button.delete-button:is(:active, .is-pressed) {
   border: var(--badge-ring); color: #fff;
   background: var(--tv-badge);
   box-shadow: var(--badge-shadow);
+  text-shadow: none; /* F476: crisp white "tvOS" */
 }
 
 /* ---- Grouped tables: "Grouped Tables" ---- */
