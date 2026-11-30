@@ -39,3 +39,21 @@ test("B82: the page's stars: a 50M App Store count never moves ours; with none h
     { average: 4.8, count: 3, noun: "Ratings", histogram: [3, 0, 0, 0, 0] });
   assert.equal(pageRating({ ours: { enabled: true, average: null, count: 0 }, appStore: store }).onAppStore, true);
 });
+
+test("B518b: two sources with the same bundle ID see separate reviews; the key fits the Worker's package id", async () => {
+  const { sourceReviewKey } = await import("../core/reviews.js");
+  const a = sourceReviewKey("https://a.example/apps.json", "com.x.app"), b = sourceReviewKey("https://b.example/apps.json", "com.x.app");
+  assert.notEqual(a, b);
+  assert.equal(a, sourceReviewKey("https://A.example/apps.json/", "com.x.app"), "same source, same key");
+  assert.notEqual(a, sourceReviewKey("https://a.example/apps.json", "com.x.app~mod"), "a mod in the same source");
+  for (const k of [a, b, sourceReviewKey("https://a.example/", "com.x.app~mod")]) assert.match(k, /^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$/);
+  const { reviews } = await import("../../../worker/src/reviews.js");
+  const { d1 } = await import("../../../worker/src/d1-sqlite.js");
+  const db = d1();
+  const post = (key, token) => reviews(new Request(`https://x/reviews/${encodeURIComponent(key)}`, { method: "POST",
+    headers: { "X-Review-Token": token, "CF-Connecting-IP": "1.1.1.1" }, body: JSON.stringify({ stars: 5, title: "Great" }) }), { REVIEWS: db });
+  assert.equal((await post(a, "t".repeat(40))).status, 200);
+  const get = async (key) => (await reviews(new Request(`https://x/reviews/${encodeURIComponent(key)}`), { REVIEWS: db })).json();
+  assert.equal((await get(a)).count, 1);
+  assert.equal((await get(b)).count, 0, "the other source's app has none");
+});

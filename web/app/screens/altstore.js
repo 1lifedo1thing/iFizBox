@@ -48,7 +48,7 @@ import { appRows, moreInfoShown, detailRows, descGroup, tileCells, footerGroup, 
   PREVIEW_HEADER } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
 import { reviewsTab } from "./reviews.js";
-import { reviewsApi, reviewsBase, pageRating } from "../core/reviews.js";
+import { reviewsApi, reviewsBase, pageRating, sourceReviewKey } from "../core/reviews.js"; // B518b: sourceReviewKey
 import { needsCheck, savedInfo, withIpaInfo, checkIpa, ipaInfoUrl, ipaOverrides } from "../core/ipainfo.js";
 import { PUBLIC_SITE } from "../core/handoff.js";
 import { lookupApp, lookupNeed, mergeDetails, pageLinks, lookupUrl, workerLookupUrl, regionOf, ownPageLinks,
@@ -315,7 +315,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   page.append(header.head);
 
   const reviewApi = getBackend().reviews ?? reviewsApi({ base: reviewsBase(detectMode()) }); // F182
-  const reviewId = appBundleId(app, pkg.row?.id);
+  const reviewId = sourceReviewKey(app.sourceUrl ?? pkg.key, pkg.row?.id ?? app.bundleIdentifier); // B518b: per source, not per bundle ID
   const oursFirst = reviewApi.list(reviewId, 0).catch(() => null);
   let storeRating = null; // F161: the App Store's average and count (core/applookup.js), once looked up
   let ratingKnown;
