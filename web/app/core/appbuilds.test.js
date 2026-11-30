@@ -31,7 +31,7 @@ test("builds: same version and build number, another download URL; never tvOS", 
   assert.deepEqual(sameBuilds(numbered, numbered[0]), [numbered[0]]);
   const twice = [v("1", "a.ipa"), v("1", "a.ipa")];
   assert.equal(sameBuilds(twice, twice[0]).length, 1);
-  assert.deepEqual(sameBuilds(VERSIONS, VERSIONS[2]), []);
+  assert.deepEqual(sameBuilds(VERSIONS, VERSIONS[2]), sameBuilds(VERSIONS, VERSIONS[0])); // tvOS entry stands for the first iOS build
 });
 
 test("labels: file names, told apart by size, folder, server, else a number", () => {

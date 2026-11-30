@@ -154,7 +154,8 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
   const app = pkg?.stanza?.ipa;
   if (!app) return null;
   const build = url && app.versions?.find((x) => x.downloadURL === url || installOptions(x, null).download === url);
-  const v = build || (version && app.versions?.find((x) => x.version === version)) || app.versions?.[0];
+  const iosFirst = (list) => list?.find((x) => x.platform !== "tvos") ?? list?.[0]; // B514b: never a tvOS build by default
+  const v = build || (version && iosFirst(app.versions?.filter((x) => x.version === version))) || iosFirst(app.versions?.filter((x) => x.version === app.versions[0]?.version));
   if (!v) return null;
   const o = installOptions(v, app.sourceUrl);
   if (!o.download || o.itms || !signableDownload(v.downloadURL).ok) return null; // B269: the lists' check too

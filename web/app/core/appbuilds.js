@@ -20,10 +20,13 @@ export const WHICH_BUILD_TITLE = "Which Build?";
 const offered = (x) => x?.platform !== "tvos" && signableDownload(x?.downloadURL).ok;
 
 export function sameBuilds(versions, v) {
-  if (!v || !offered(v)) return [];
+  const list = Array.isArray(versions) ? versions : [];
+  // a tvOS entry listed first stands for the version's first iOS build
+  const base = v && (offered(v) ? v : v.platform === "tvos" ? list.find((x) => offered(x) && x.version === v.version) : null);
+  if (!base) return [];
   const seen = new Set();
-  return (Array.isArray(versions) ? versions : []).filter((x) => {
-    if (!offered(x) || x.version !== v.version || (x.buildVersion || null) !== (v.buildVersion || null)) return false;
+  return list.filter((x) => {
+    if (!offered(x) || x.version !== base.version || (x.buildVersion || null) !== (base.buildVersion || null)) return false;
     if (seen.has(x.downloadURL)) return false;
     seen.add(x.downloadURL);
     return true;
@@ -61,7 +64,7 @@ export function buildLabels(builds) {
 
 export async function pickBuild(versions, v, ask) {
   const builds = sameBuilds(versions, v);
-  if (builds.length < 2) return v;
+  if (builds.length < 2) return builds[0] ?? v;
   const i = await ask({ title: WHICH_BUILD_TITLE, buttons: buildLabels(builds) });
   return i >= 0 ? builds[i] ?? null : null;
 }
