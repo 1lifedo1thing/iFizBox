@@ -21,8 +21,7 @@
 // "resign" jobs (core/appqueue.js resignJob): Cydia's queue does both. An app with an upgrade is left to the upgrade,
 // which signs it anew.
 import { placeholder, el, segments, note } from "../nav/ui.js";
-import { searchBar, pinned, scrollerOf } from "../nav/searchbar.js";
-import { installQueue } from "../queue.js"; // F474: a queued Remove takes its row out of the list
+import { searchBar, pinned } from "../nav/searchbar.js";
 import { pullToRefresh } from "../nav/pullrefresh.js";
 import * as browse from "./browse.js";
 import { catalog } from "../catalog.js";
@@ -72,43 +71,11 @@ export const SCOPES = [["all", "All"], ["installed", "Installed"]];
 // The scope shown: the user's pick this session, else Installed when anything is installed.
 export const scopeOf = (picked, installed) => picked ?? defaultScope(installed.size);
 
-// F474: the ids a queued Remove (the row's left swipe, as Installed's Delete swipe) takes out of the list: the apt queue's
-// and the app queue's remove jobs (an app row's id may carry "~name": the queue holds the bundle ID).
-export function removedIds(queues = [installQueue, appQueue]) {
-  const ids = new Set();
-  for (const q of queues) for (const j of q?.list?.() ?? []) if (j.op === "remove" && j.id) ids.add(j.id);
-  return ids;
-}
-export const withoutRemoved = (items, removed) =>
-  removed?.size ? items.filter((r) => !r.id || !(removed.has(r.id) || removed.has(String(r.id).replace(/~.*$/, "")))) : items;
-
 // B534: the ids a Remove from List (the sideload build's swipe) forgot this session: no scope lists them.
 const forgotten = new Set();
 
-// The queue changed (a swipe's Remove, its Undo): draw again where a row went or came back, keeping the scroll position.
-function redrawForQueue() {
-  const now = [...removedIds()].sort().join("\n");
-  if (now === state.removedKey) return;
-  state.removedKey = now;
-  for (const v of views.all()) {
-    // B525: a row is sliding out (the swipe's collapse already took it from the list): draw only if nothing is left
-    const busy = v.list?.busy;
-    if (busy) { // an Undo meanwhile changed the queue again: draw once it has ended
-      busy.then(() => { if (!v.list?.size || state.removedKey !== now) draw(v); });
-      continue;
-    }
-    const scroller = v.body ? scrollerOf(v.body) : null;
-    const top = scroller?.scrollTop ?? 0;
-    draw(v);
-    if (scroller && top) scroller.scrollTop = top;
-  }
-}
-
 export function init(ctx) {
   state.ctx = ctx;
-  state.removedKey = "";
-  installQueue.subscribe(redrawForQueue);
-  appQueue.subscribe(redrawForQueue);
   catalog.onChange(() => { if (shown()) load(); else badge(); });
   onAppsChange(() => { if (shown()) load(); else badge(); }); // I3: a recorded install can end an upgrade
   // iFizBox's own source read (essential-ui.js readSelfInfo): its upgrade row and the badge count again.
@@ -527,6 +494,12 @@ async function load() {
   drawAll();
 }
 
+// B535: closes every armed Remove from List button (installed.js attachArmedDelete) at once.
+function disarmRows(el) {
+  for (const row of el.querySelectorAll(".armed")) row.classList.remove("armed", "source-row", "installed-app");
+  for (const b of el.querySelectorAll(".del-confirm")) b.remove();
+}
+
 // Draws a copy's list from the last load with its search and the scope (no reload: typing stays fast).
 function draw(view) {
   const body = view?.body;
@@ -537,7 +510,7 @@ function draw(view) {
   drawUpgradeButton(view, canUpgrade() ? jailbreakUpgradeCount(upgrades.available, vendorSold) : upgrades.available.length + resign.length); // B68: apt's and the apps'; F91: re-signs too
   const scope = scopeOf(state.scope, installed);
   drawScope(view, scope);
-  const items = withoutRemoved(itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }), new Set([...removedIds(), ...forgotten]));
+  const items = itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }).filter((r) => !r.id || !forgotten.has(r.id));
   view.note.hidden = items.length > 0;
   view.note.textContent = items.length ? "" : emptyText({ query: view.query, scope });
   if (!view.list) {
@@ -550,6 +523,7 @@ function draw(view) {
     view.list.isInstalled = (item) => isInstalledRow(state.data?.installed ?? new Set(), item);
     results.append(view.list.el);
   } else {
+    disarmRows(view.list.el); // B535: rows are reused: a red Remove from List button must not follow into the new list
     browse.rememberNames(items.filter((r) => r.id));
     view.list.setItems(items);
   }

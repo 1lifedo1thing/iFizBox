@@ -836,7 +836,6 @@ function attachQueueSwipe(listEl, route, removeList = null) {
     kindOf: (a) => a.kind,
     // B534: the jailbreak build keeps the queue swipe (minus icon, queues the uninstall as you swipe): no red button
     commit: (row, a) => {
-      if (removeList && a.kind === "remove") removeList.collapseItem(a.item); // the rows under it slide up
       if (a.app) return commitJbAppSwipe(a); // B71a
       const { item, installed } = a;
       const name = item.name || item.id;

@@ -185,12 +185,3 @@ test("Changes (B462): Refresh runs under the reload bar, no Reloading Data HUD; 
   assert.equal(await refreshInBar(ctx, { background: async () => {}, settled: async () => {}, reload: async () => {} }), true);
 });
 
-test("Changes (F474): a queued Remove takes its row out of the list; the app queue's id may carry ~name", async () => {
-  const { removedIds, withoutRemoved } = await import("./changes.js");
-  const q = (jobs) => ({ list: () => jobs });
-  const removed = removedIds([q([{ op: "remove", id: "a.b" }, { op: "install", id: "keep" }]), q([{ op: "remove", id: "com.x" }])]);
-  assert.deepEqual([...removed].sort(), ["a.b", "com.x"]);
-  const rows = [{ id: "a.b" }, { id: "keep" }, { id: "com.x~Name" }, { header: "Today" }];
-  assert.deepEqual(withoutRemoved(rows, removed), [{ id: "keep" }, { header: "Today" }]);
-  assert.equal(withoutRemoved(rows, new Set()), rows); // nothing queued: the same list
-});
