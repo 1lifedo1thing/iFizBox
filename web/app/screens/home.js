@@ -332,7 +332,7 @@ function homeNav(ctx) {
     title: NAME,
     back: "Home", // the back button above it reads Home, as Cydia's
     left: { label: "About", onClick: () => showAbout(ctx) },
-    // F82 Reload, as Cydia's: the button turns into the small white spinner in its own spot while the sources and
+    // F82 Reload, as Cydia's: F478: the button turns into the blue Cancel in its own spot while the sources and
     // Home's content reload, then back to Reload. The page keeps its content and swaps the new in place: no Loading
     // screen, no flash (it used to be location.reload()).
     right: { label: "Reload", onClick: (e) => reloadHome(e?.currentTarget, ctx), ref: (b) => { state.reloadButton = b; bindRunCancel(b); } },
@@ -847,7 +847,7 @@ function renderRoot(body) {
     } });
   // Cydia's line at the bottom of Home (and of Settings' root, F183): device, iOS, version, language, and the build.
   home.append(...versionLines());
-  // F270: pull Home down past its top: Reload, as the nav button (its spinner and all; a tap on it while it spins
+  // F270: pull Home down past its top: Reload, as the nav button (its Cancel and all; a tap on it while it spins
   // does nothing, and neither does a pull).
   pullToRefresh(body, { onRefresh: () => state.reloadButton?.click(), busy: () => Boolean(state.reloadButton?.disabled || state.reloadButton?.classList.contains("done") || state.reloadButton?.getAttribute("aria-busy")), settings });
   // F82: Reload's redraw. Everything stays on screen; each part is updated where it is: the hint, the Install

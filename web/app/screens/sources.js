@@ -539,7 +539,7 @@ export function startRun(ctx, keys) {
     clearRunCancel(cancel);
     state.rows = null; // F233: cancelled: no rows or failure count from a run that didn't finish
     clearLoading(ctx);
-    bar?.hide();
+    (bar?.dismiss ?? bar?.hide)?.call(bar); // F478: the bar leaves at once, as its own Cancel did
     stop();
   };
   const steps = reloadSteps(keys.map((k) => byKey.get(k) ?? { key: k }), {
