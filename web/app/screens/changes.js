@@ -540,6 +540,8 @@ function draw(view) {
     const results = view.results ?? body;
     view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, // B525
       moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
+    // B528: the sideload build's Remove (Installed's Remove from List) is for the Installed scope, where the row leaves
+    view.list.canRemove = () => scopeOf(state.scope, state.data?.installed ?? new Set()) === "installed";
     results.append(view.list.el);
   } else {
     browse.rememberNames(items.filter((r) => r.id));
