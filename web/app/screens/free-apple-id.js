@@ -45,7 +45,6 @@ import { storedZip } from "../core/freecert.js";
 import { parseProfile } from "../core/signing.js";
 import { storedUdid, udidPending, watchUdid, canFindUdid, FIND_UDID, UDID_PAGE, UDID_WAITING } from "./signing.js";
 import { format, settingsRoute } from "../router.js";
-import { MERGED_PAGE } from "../core/signingpage.js";
 import { computerInstallBlock, resetComputerInstall, finishSetupSection } from "./computer-install.js"; // F436
 import { loadStyle } from "../nav/motion.js";
 import { go, back } from "../nav/go.js"; // F479
@@ -423,15 +422,13 @@ function bringToTop(box, win = globalThis) {
 // F317: the route's hints in the iOS 6 hint style (AGENTS.md, Hints): each under the group it explains, one or two
 // short sentences, never joined. Entry: under Use a Free Apple ID. Sign-in: the spare-ID advice under the Apple ID
 // fields, the password note under Sign In (or, while Apple makes us wait, the wait in its place: the fix). Ready: the
-// zip under Save for the App, the weekly sign-in under Sign In Again / Refresh Profile.
+// the weekly sign-in under Sign In Again / Refresh Profile.
 export const FREE_ENTRY_FOOTER = "Signs up to 3 apps for 7 days at a time, no certificate needed. "
   + `They install from the ${NAME} app, not this website.`;
 export const FREE_FIELDS_FOOTER = "Use a spare Apple ID if you have one: Apple can lock one that signs in from too many places.";
 export const FREE_PASSWORD_FOOTER = `Your password is checked in this browser and never sent anywhere. ${NAME}'s server only passes messages to Apple.`;
 export const freeWaitFooter = (wait) =>
   `Apple refused the last try: wait until ${wait.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
-export const FREE_ZIP_FOOTER = `Holds the certificate, its password and the 7-day profile, for the ${NAME} app's `
-  + `${MERGED_PAGE} > Select All Files.`; // C15: the app it names is the sideload build
 export const FREE_RENEW_FOOTER = "Sign in again for a new profile each week. The certificate is kept for its year.";
 // The sideload app's own words where the website's name the website or the browser.
 export const APP_FOOTERS = {
@@ -818,7 +815,6 @@ function readyView(ctx, saved) {
         "Puts the certificate and profile into this iPhone's Keychain, for signing apps here."));
     }
   } else {
-    out.push(button("Save for the App", () => download(handoffZip(saved), `${NAME} Free Apple ID.zip`), "free-primary", FREE_ZIP_FOOTER));
     out.push(computerInstallBlock({ id: saved, record: freeRecord(saved), // B474: the app takes it (adoptBundledFreeId)
       expired: !prof || exp.state === "expired", ask: ctx.ask, save: download, store: ctx.store, // F436
       fix: { label: renewLabel, onClick: renew } }));

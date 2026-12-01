@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { helpSections, softwareSections, HELP_NOT_JAILBROKEN_FOOTER, HELP_KINDS_FOOTER, HELP_CHANGES_FOOTER, HELP_REFRESH_FOOTER,
   ELLEKIT_FOOTER, CANISTER_FOOTER } from "./home.js";
-import { readySections, FREE_ENTRY_FOOTER, FREE_FIELDS_FOOTER, FREE_PASSWORD_FOOTER, freeWaitFooter, FREE_ZIP_FOOTER,
+import { readySections, FREE_ENTRY_FOOTER, FREE_FIELDS_FOOTER, FREE_PASSWORD_FOOTER, freeWaitFooter,
   FREE_RENEW_FOOTER } from "./free-apple-id.js";
 import { FOOTER as TWEAKS_FOOTER, WITH_ELLEKIT } from "./tweaks.js";
 import { ROULETTE_INTRO } from "./roulette.js";
@@ -30,7 +30,7 @@ const short = (f, max = 140) => {
 test("every new footer is one or two short sentences", () => {
   for (const f of [...Object.values(HELP_NOT_JAILBROKEN_FOOTER), ...Object.values(HELP_KINDS_FOOTER), HELP_CHANGES_FOOTER,
     HELP_REFRESH_FOOTER, ELLEKIT_FOOTER, CANISTER_FOOTER, FREE_ENTRY_FOOTER, FREE_FIELDS_FOOTER, FREE_PASSWORD_FOOTER,
-    freeWaitFooter(new Date(2026, 10, 20, 14, 5)), FREE_ZIP_FOOTER, FREE_RENEW_FOOTER, TWEAKS_FOOTER, WITH_ELLEKIT,
+    freeWaitFooter(new Date(2026, 10, 20, 14, 5)),FREE_RENEW_FOOTER, TWEAKS_FOOTER, WITH_ELLEKIT,
     ROULETTE_INTRO, IMPORT_FOOTER, SITE_IPA_INSTALL_FOOTER, SITE_KEPT_FOOTER]) short(f);
   short(NO_VPN.message, 180); // two sentences naming the cause and both ways out
   for (const s of PAIR_STEPS.file) short(s);
