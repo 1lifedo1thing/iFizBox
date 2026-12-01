@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **V40** (follow-up, critical) Release now. Keep the notes simple: the Changes swipe-to-remove (release-notes/B525.md), plus one plain line that apps for Apple TV now show a tvOS badge in their rows
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
