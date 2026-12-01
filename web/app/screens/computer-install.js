@@ -186,9 +186,23 @@ export async function makeCode(signed, deps = {}) {
   return { code: body.code, until: now() + Number(body.expiresIn) * 1000 };
 }
 
+// B537: before the computer's IPA is made, the saved certificate must be on the team's list. Revoked: setup runs again
+// (redo: new certificate + profile, saved) and the new identity signs. No session to check or redo with: ask to sign in.
+export const SIGN_IN_AGAIN = "Apple may have revoked the saved certificate, and there's no sign-in to check it. Tap Sign In Again, then make the code.";
+export async function ensureCertificate({ session, saved, listed, redo, load, toRecord = (x) => x }) {
+  if (!session) throw new Error(SIGN_IN_AGAIN);
+  if (await listed({ portal: session.portal, teamId: session.teamId, saved })) return null;
+  await redo();
+  const fresh = load();
+  if (!fresh || fresh.serial === saved?.serial) throw new Error("The certificate was revoked and a new one couldn't be made. Try Refresh Profile.");
+  return { id: fresh, record: toRecord(fresh) };
+}
+
 // One run on the progress page: sign (unless it's signed already), then upload and ask for a code. A code that failed
 // leaves the signed IPA, which can still be saved.
-async function run(id, ask, record = null, store = undefined) {
+// B537: ensure() runs first when nothing is signed yet: it answers { id, record } to sign with (the certificate checked
+// against Apple's list, made again if it was revoked) or throws what to tell the person.
+async function run(id, ask, record = null, store = undefined, ensure = null) {
   if (busy) return;
   busy = true;
   const { progressHUD } = await import("../nav/progress.js");
@@ -196,6 +210,11 @@ async function run(id, ask, record = null, store = undefined) {
   const h = progressHUD(state.signed ? "Uploading" : "Downloading");
   const deps = { set: (t) => h.set(t), signal: h.signal, record };
   try {
+    if (!state.signed && ensure) {
+      h.set("Checking the certificate");
+      const fresh = await untilCancel(h, ensure());
+      if (fresh) { id = fresh.id ?? id; deps.record = fresh.record ?? record; }
+    }
     if (!state.signed) state.signed = await untilCancel(h, signForComputer(id, { ...deps, sealKey: recordKey(store) }));
     Object.assign(state, { code: null, until: 0 });
     Object.assign(state, await untilCancel(h, makeCode(state.signed, deps)));
@@ -239,14 +258,14 @@ async function savePlain(id, ask, record, save) {
   }
 }
 
-export function computerInstallBlock({ id, record = null, expired = false, fix, ask, save, store,
+export function computerInstallBlock({ id, record = null, expired = false, fix, ask, save, store, ensure = null,
   ios = iosFromUserAgent(globalThis.navigator?.userAgent), fetcher = globalThis.fetch, onStore = OPEN_MINIS_ON_STORE }) {
   const box = el("div", "free-computer");
   let timer = 0, phone = false;
   const draw = () => {
     clearTimeout(timer);
     const s = computerSections({ ...state, expired });
-    const start = (label) => ({ label, cls: "free-primary", onClick: () => run(id, ask, record, store) });
+    const start = (label) => ({ label, cls: "free-primary", onClick: () => run(id, ask, record, store, ensure) });
     const parts = [];
     if (s.stage === "off") parts.push(grouped([{ header: "Computer Install", rows: [{ ...fix, cls: "free-button" }], footer: s.footer }]));
     else if (s.stage === "start") parts.push(grouped([{ header: "Computer Install", rows: [start(COMPUTER_LABEL)],
