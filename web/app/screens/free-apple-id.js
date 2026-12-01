@@ -48,6 +48,7 @@ import { format, settingsRoute } from "../router.js";
 import { MERGED_PAGE } from "../core/signingpage.js";
 import { computerInstallBlock, resetComputerInstall, finishSetupSection } from "./computer-install.js"; // F436
 import { loadStyle } from "../nav/motion.js";
+import { go, back } from "../nav/go.js"; // F479
 import { easeOut, TOP_MS } from "../nav/tabbar.js";
 import { KEYS } from "../core/storagekeys.js";
 
@@ -228,7 +229,7 @@ export function signInFailure(e, now = new Date()) {
 const AGREEMENT_URL = "https://developer.apple.com/account";
 
 // ---- the flow's state (kept across redraws of the Signing page) ----
-const flow = { open: false, view: "signin", email: "", busy: false, steps: {}, session: null, portal: null, team: null, phone: null, sms: null,
+const flow = { view: "signin", email: "", busy: false, steps: {}, session: null, portal: null, team: null, phone: null, sms: null,
   kept: null, // the app: true once Ready's signing.import worked, false when it failed (Use for Signing tries again)
   auth: null, running: false }; // B473: the portal's token for keepFreeSession; setup is running
 
@@ -456,13 +457,41 @@ export function readySections(rows, steps = {}) {
   return out.filter((g) => g.rows.length);
 }
 
-export function freeRouteBlock({ alert, store, onChange = () => {}, native = null } = {}) {
+// F479: the flow (Sign In, code, setup checklist, Ready) is a page of its own, Settings > Signing > Free Apple ID; the
+// Signing page keeps only the entry row, a link that pushes it. settings.js repeats the two names (it loads this
+// module lazily; free-apple-id.test.js checks they agree).
+export const FREE_PAGE = "free-id";
+export const FREE_PAGE_TITLE = "Free Apple ID";
+export const freePageHref = () => format(settingsRoute(["signing", FREE_PAGE]));
+
+// Every block on screen (the entry row on Signing, the flow on its page) shows the one `flow`, so a step finishing
+// redraws them all, not only the block that started it.
+const blocks = new Set();
+const redrawBlocks = () => {
+  for (const b of [...blocks]) {
+    if (b.box.isConnected) b.seen = true;
+    else if (b.seen) { blocks.delete(b); continue; } // left the page (not yet attached is not that)
+    b.draw();
+  }
+};
+
+// page: the flow's own page (settings.js drawFreePage); without it, the entry row.
+export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false } = {}) {
   const box = el("div", "free-route");
   box.hidden = true;
   const ask = async (opts) => (alert ?? (await import("../nav/alert.js")).showAlert)(opts);
-  const ctx = { ask, store, onChange, native };
+  const ctx = { ask, store, onChange, native, page };
   const draw = () => render(box, ctx);
-  ctx.redraw = draw;
+  blocks.add({ box, draw });
+  ctx.redraw = redrawBlocks;
+  if (page) {
+    // as the row's tap did before: a saved Free Apple ID opens on Ready, unless a sign-in is going on
+    if (loadFreeIdentity(store) && !flow.session) flow.view = "ready";
+    box.hidden = false;
+    if (!native?.call && resumeKept(ctx)) return box;
+    draw();
+    return box;
+  }
   // the app needs no relay: it asks Apple itself (nativeTransport)
   if (native?.call) { box.hidden = false; draw(); }
   else relayAvailable().then((on) => { if (on) { box.hidden = false; if (!resumeKept(ctx)) draw(); } });
@@ -474,19 +503,13 @@ function render(box, ctx) {
   const { store } = ctx;
   const saved = loadFreeIdentity(store);
   const parts = [];
-  if (!(flow.open && (flow.view === "signin" || flow.view === "code"))) dropRoom(box); // B369: bringToTop's room
-  if (!flow.open) {
+  if (!ctx.page) {
     const has = saved ? "Set Up" : null;
-    // F460: the app sends the user here after a computer install, so Finish Setup shows without opening the group
+    // F460: the app sends the user here after a computer install, so Finish Setup shows without opening the page
     const finish = ctx.native || !saved ? null : finishSetupSection(store);
     if (finish) parts.push(grouped([finish]));
     parts.push(grouped([{ header: "Free Apple ID",
-      rows: [{ label: "Use a Free Apple ID", detail: has, onClick: () => {
-        flow.open = true;
-        if (saved && !flow.session) flow.view = "ready";
-        ctx.redraw();
-        if (flow.view === "signin") bringToTop(box); // B369: after the redraw, the Sign In group at the top
-      }, chevron: true }],
+      rows: [{ label: "Use a Free Apple ID", detail: has, href: freePageHref(), chevron: true }],
       footer: ctx.native ? APP_FOOTERS.entry : FREE_ENTRY_FOOTER }]));
   } else if (flow.view === "signin") parts.push(...signInView(ctx));
   else if (flow.view === "code") parts.push(...codeView(ctx));
@@ -511,8 +534,8 @@ function signInView(ctx) {
   const fields = table("Sign In With a Free Apple ID", email.li, pw.li);
   fields.append(el("p", "group-footer", FREE_FIELDS_FOOTER));
   const out = [fields, splitButtons(signInButtons({ busy: flow.busy, wait, app: Boolean(ctx.native), onSignIn: go,
-    onCancel: () => { flow.open = false; ctx.redraw(); } }))];
-  // B369: no scroll of the focus's own: the page puts the group at the top (bringToTop)
+    onCancel: () => back() }))];
+  // B369: no scroll of the focus's own (the group is at the top of its page)
   queueMicrotask(() => (flow.email ? pw.input : email.input).focus?.({ preventScroll: true }));
   return out;
 }
@@ -645,8 +668,8 @@ function resumeKept(ctx) {
   flow.auth = { token: s.token, adsid: s.adsid, expiry: s.until };
   flow.team = s.team;
   flow.email = s.email || flow.email;
-  flow.open = true;
   setup(ctx);
+  if (!ctx.page) go(freePageHref()); // back from the detour: the checklist goes on in its page
   return true;
 }
 
@@ -816,11 +839,10 @@ function readyView(ctx, saved) {
     forgetFreeIdentity(ctx.store);
     resetComputerInstall(); // F436: the signed IPA holds the identity
     signOut(ctx);
-    flow.open = false;
-    ctx.redraw();
+    back();
     ctx.onChange();
   }, "free-danger"));
-  out.push(button("Done", () => { flow.open = false; ctx.redraw(); }));
+  out.push(button("Done", () => back()));
   return out;
 }
 

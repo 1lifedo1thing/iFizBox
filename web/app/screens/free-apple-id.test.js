@@ -255,6 +255,31 @@ test("F444: settings.js reads the Free Apple ID under free-apple-id.js's key", a
   assert.equal(FREE_ID_KEY, FREE_KEY);
 });
 
+test("F479: the Free Apple ID flow has its own page; Signing keeps a link row", async () => {
+  const { fakeDocument, memStorage } = await import("../fakes.test-helper.js");
+  const { freeRouteBlock, FREE_PAGE, freePageHref } = await import("./free-apple-id.js");
+  const settings = await import("./settings.js");
+  assert.equal(settings.FREE_PAGE, FREE_PAGE);
+  assert.equal(settings.nav({ tab: "settings", path: ["signing", FREE_PAGE] }).title, "Free Apple ID");
+  assert.match(freePageHref(), /signing\/free-id$/);
+  const saved = { document: globalThis.document, localStorage: globalThis.localStorage };
+  globalThis.document = fakeDocument();
+  globalThis.localStorage = memStorage();
+  try {
+    const native = { call: async () => ({}) };
+    const row = freeRouteBlock({ native });
+    assert.equal(row.hidden, false);
+    const link = row.querySelectorAll("a").find((a) => a.textContent.includes("Use a Free Apple ID"));
+    assert.ok(link, "the entry row is a link");
+    assert.match(link.href, /signing\/free-id$/);
+    assert.doesNotMatch(row.textContent, /Sign In With a Free Apple ID/, "the sign-in is not inline");
+    const page = freeRouteBlock({ native, page: true });
+    assert.match(page.textContent, /Sign In With a Free Apple ID/);
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
 test("B473: the sign-in is kept across the Find UDID detour for 30 minutes at most, never past the token", async () => {
   const { keepFreeSession, keptFreeSession, dropFreeSession, FREE_SESSION_KEY } = await import("./free-apple-id.js");
   const store = memStore();
@@ -316,7 +341,7 @@ test("B473: after a reload the kept sign-in comes back; with the UDID here Regis
   try {
     resetRelayAnswer();
     keepFreeSession({ token: "tok", adsid: "000-1", team: { teamId: "T1", name: "Me" }, email: "a@b.c" }, ls);
-    const box = freeRouteBlock({ alert: async (o) => { asked.push(o); return { index: 0 }; } });
+    const box = freeRouteBlock({ page: true, alert: async (o) => { asked.push(o); return { index: 0 }; } }); // F479: its page
     doc.body.append(box);
     await wait();
     // no UDID yet: back on the checklist, Register This iPhone red, the row offers Find This iPhone's UDID, no alert
@@ -331,7 +356,7 @@ test("B473: after a reload the kept sign-in comes back; with the UDID here Regis
     assert.equal(relayed.length, 0, "nothing asked of Apple without a UDID");
     // the UDID arrives (Find This iPhone's UDID saved it): the next draw goes on with the kept sign-in, no new sign-in
     ls.setItem(UDID_KEY, JSON.stringify({ udid: "00008030001A2B3C4D5E6F70", product: "iPhone16,1" }));
-    const again = freeRouteBlock({ alert: async (o) => { asked.push(o); return { index: 0 }; } }); // back on Signing
+    const again = freeRouteBlock({ page: true, alert: async (o) => { asked.push(o); return { index: 0 }; } }); // back on Signing
     await wait();
     assert.ok(relayed.length > 0, "setup asked Apple again");
     assert.ok(again.querySelectorAll("li.free-step")[0].classList.contains("is-running"), "Register This iPhone is running");
@@ -340,7 +365,7 @@ test("B473: after a reload the kept sign-in comes back; with the UDID here Regis
     // a real reload after the UDID was found: a fresh module (no sign-in in memory) picks the kept one up
     relayed.length = 0;
     const fresh = await import("./free-apple-id.js?reload");
-    const reloaded = fresh.freeRouteBlock({ alert: async (o) => { asked.push(o); return { index: 0 }; } });
+    const reloaded = fresh.freeRouteBlock({ page: true, alert: async (o) => { asked.push(o); return { index: 0 }; } });
     await wait();
     assert.match(reloaded.textContent, /Setting Up Me/);
     assert.ok(reloaded.querySelectorAll("li.free-step")[0].classList.contains("is-running"), "Register This iPhone goes on");

@@ -124,6 +124,16 @@ export const THEME_COLORS = { classic: "#4f698b", oled: "#000", gunmetal: "#5f65
 const defOf = (key) => SETTINGS.find((d) => d.key === key);
 const optionLabel = (d, v) => d.options.find((o) => o.value === v)?.label ?? String(v);
 
+// F479: the Free Apple ID's own page (free-apple-id.js FREE_PAGE: that module loads lazily, so the name is repeated).
+export const FREE_PAGE = "free-id";
+const FREE_PAGE_TITLE = "Free Apple ID";
+// The block draws itself from the flow's state (every redraw of the pages must not rebuild it: a half-typed password
+// would go), so a page that has it keeps it.
+function drawFreePage(el) {
+  if (el.querySelector(".free-route")) return;
+  el.replaceChildren(freeRouteBlock({ native: nativeBridge(), onChange: () => redrawAll(), page: true }));
+}
+
 const TITLES = { holds: "Ignored Upgrades", blocked: "Blocked", signing: "Signing", account: `${NAME} Account` };
 // F205: pages that were renamed, old id -> new, so a saved link still lands (Display became Theme).
 const OLD_PAGES = { display: "theme" };
@@ -136,6 +146,7 @@ export function nav(route) {
   if (opensSigningSub([first, second], merged())) return { title: SIGNING_SUBS[second] }; // F284
   if (first === "signing" && second === HELP) return { title: HELP_TITLE }; // F134: the walkthrough
   if (first === "signing" && second === UDID_PAGE) return { title: UDID_PAGE_TITLE }; // F316: Find UDID's steps
+  if (first === "signing" && second === FREE_PAGE) return { title: FREE_PAGE_TITLE }; // F479
   if (first === INSTALLATION && INSTALLATION_TITLES[second]) return { title: INSTALLATION_TITLES[second] };
   const key = second ?? first;
   if (key && TITLES[key]) return { title: TITLES[key] };
@@ -182,6 +193,7 @@ function draw({ el, route }) {
   else if ((second ?? first) === "blocked") el.replaceChildren(blockedPage()); // F226
   else if (first === "signing" && second === HELP) drawSigningHelp(el); // F134
   else if (first === "signing" && second === UDID_PAGE) drawUdidPage(el); // F316
+  else if (first === "signing" && second === FREE_PAGE) drawFreePage(el); // F479
   else if (opensMerged([first, second], merged())) drawSigning(el); // F271: Installation & Signing
   else if (opensSigningSub([first, second], merged())) drawSigningSub(el, second); // F284
   else if (first === INSTALLATION && settings.isShown("installRoute")) drawInstallation(el, second, { store: settings, server: () => serverSections(el, { footer: true }) }); // sideload
