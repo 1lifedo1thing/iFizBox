@@ -1,0 +1,8 @@
+{
+  "name": "Slow Source",
+  "identifier": "test.smoke.slow",
+  "apps": [
+    { "name": "Slowpoke", "bundleIdentifier": "test.smoke.slowpoke", "developerName": "Slow", "versions": [
+      { "version": "1.0", "date": "{{days:1}}", "downloadURL": "https://example.test/slow.ipa", "size": 1000000, "minOSVersion": "13.0" } ] }
+  ]
+}
