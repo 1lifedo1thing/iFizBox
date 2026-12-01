@@ -73,8 +73,55 @@ fn lookup() -> Lookup {
         name: "LiveContainer".into(),
         version: "3.4".into(),
         pairing: Some(PairingTarget { bundle_id: "com.kdt.livecontainer.TEAM".into(), path: "Documents/pairingFile.plist".into() }),
+        record_key: None,
         expires_in: 500,
     }
+}
+
+fn keyed() -> Lookup {
+    Lookup {
+        record_key: Some(RecordKey { bundle_id: "com.a.b".into(), path: "Documents/finish-key.txt".into(), key: "k".repeat(43) }),
+        ..lookup()
+    }
+}
+
+#[test]
+fn record_key_is_checked_and_not_printed() {
+    let s = "https://boxy.example";
+    assert!(check_lookup(&keyed(), s).is_ok());
+    let mut bad = keyed();
+    bad.record_key.as_mut().unwrap().key = "short".into();
+    assert!(check_lookup(&bad, s).is_err());
+    let mut bad = keyed();
+    bad.record_key.as_mut().unwrap().path = "../x".into();
+    assert!(check_lookup(&bad, s).is_err());
+    assert!(!format!("{:?}", keyed()).contains(&"k".repeat(43)));
+}
+
+#[test]
+fn leaves_the_key_and_says_when_it_could_not() {
+    struct Say(Vec<String>);
+    impl Ui for Say {
+        fn say(&mut self, l: &str) {
+            self.0.push(l.into());
+        }
+        fn ask(&mut self, _: &str) -> Option<String> {
+            None
+        }
+        fn progress(&mut self, _: &str, _: u64, _: u64) {}
+    }
+    let r = keyed().record_key.unwrap();
+    let mut ui = Say(vec![]);
+    let mut wrote = vec![];
+    leave_key(&r, &mut ui, &mut |b, d, p, bytes| {
+        wrote.push(format!("{b} {d:?} {p} {}", bytes.len()));
+        Ok(())
+    });
+    assert_eq!(wrote, vec!["com.a.b [\"Documents\"] Documents/finish-key.txt 43".to_string()]);
+    assert!(ui.0[0].contains("finishes setup by itself"));
+    let mut ui = Say(vec![]);
+    leave_key(&r, &mut ui, &mut |_, _, _, _| Err("denied".into()));
+    assert!(ui.0[0].contains("denied") && ui.0[0].contains("website"));
 }
 
 #[test]

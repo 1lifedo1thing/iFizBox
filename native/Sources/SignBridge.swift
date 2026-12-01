@@ -58,6 +58,7 @@ enum SignBridge {
                 return status()
             }
         }
+        FinishKey.register(b) // F483: the key the setup command left for the sealed Free Apple ID record
         b.on("signing.export") { c in run(c) { export() } } // F73
         b.on("signing.remove") { c in run(c) { SignStore.removeIdentity(); return status() } }
         b.on("signing.install") { c in Sideload.install(c) } // F14: with the user's edits, keep-alive and a record
