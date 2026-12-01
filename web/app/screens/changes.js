@@ -542,6 +542,8 @@ function draw(view) {
       moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
     // B528: the sideload build's Remove (Installed's Remove from List) is for the Installed scope, where the row leaves
     view.list.canRemove = () => scopeOf(state.scope, state.data?.installed ?? new Set()) === "installed";
+    // B532: a row Changes lists as installed (its record) swipes to Remove even when iOS's own app list doesn't show it
+    view.list.isInstalled = (item) => isInstalledRow(state.data?.installed ?? new Set(), item);
     results.append(view.list.el);
   } else {
     browse.rememberNames(items.filter((r) => r.id));

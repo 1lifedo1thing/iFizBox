@@ -870,7 +870,14 @@ function attachAppSwipe(listEl, route, removeList = null) {
     prepare: async (row) => {
       const item = row._item;
       const st = await appRowState(item);
-      const action = rowSwipeAction(item, { apps: true, ...st, listKey });
+      let action = rowSwipeAction(item, { apps: true, ...st, listKey });
+      // B532: iOS's app list may not show an app Changes lists as installed (installed == null, so the swipe would queue
+      // an Install): Installed's Remove from List instead, unless the row has an update to queue.
+      if (action?.label === "Install" && st.installed == null && removeList?.isInstalled?.(item) && removeList.canRemove?.(item) !== false
+        && item.change !== "upgrade" && item.change !== "resign" && item.id !== PACKAGE) {
+        action = null;
+        st.installed = "";
+      }
       if (!action && removeList && removeList.canRemove?.(item) !== false && st.installed != null && item.id !== PACKAGE) return { kind: "remove", label: "Remove", item, id: st.id, installed: st.installed, forget: true }; // B528
       return action && { ...action, item, id: st.id, installed: st.installed };
     },
