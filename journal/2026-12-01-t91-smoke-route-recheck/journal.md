@@ -1,6 +1,6 @@
 # T91 Smoke route recheck
 
-Result: fixed (every item below passed, no B filed).
+Result: partial. Every item checked below passed and no B was filed; the items under Not verified were not run. Note: `/slowon` stays on for the rest of a run, and the slow source file must also be passed with `--serve`.
 
 ## What was done
 
