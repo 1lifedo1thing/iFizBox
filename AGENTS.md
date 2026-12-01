@@ -88,7 +88,7 @@ UI concepts (a screen proposed before it's built) go through the concept skill, 
   are checked in Chromium (the `tools/readme_shots.py` / `capture.mjs` route with the fake bridge) and with
   `node --test`. Take a phone's lock only for what needs the real device: the native shell, signing and installing,
   iOS-only WebKit bugs, Home Screen icons, notifications. `node tools/smoke/open.mjs <route> [--tap CSS | --text T |
-  --swipe CSS | --edge-back] --out FILE` opens any route with the fake bridge (`/apple/status` on, so the free Apple ID
+  --swipe CSS | --edge-back] [--mode sideload] --out FILE` (sideload-only pages such as free Apple ID need `--mode sideload`) opens any route with the fake bridge (`/apple/status` on, so the free Apple ID
   pages are reachable) and saves a 3x shot (`tools/smoke/README.md`). A task may skip the Chromium check only when this
   tool can't do it, and says in the journal why. Give the
   lock back as soon as you're done (`trap 'tools/ui-15.sh unlock ME' EXIT` in a script); when a session ends or is

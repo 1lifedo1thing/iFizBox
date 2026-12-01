@@ -62,8 +62,8 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 const prof = await mkdtemp(join(tmpdir(), "ifizbox-open-"));
-const port = 9400 + Math.floor(Math.random() * 500);
-const chrome = spawn(CHROME, ["--headless", "--hide-scrollbars", "--no-first-run", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore" });
+let port = 0; // Chromium picks a free port and writes it to <profile>/DevToolsActivePort (no clash with another slot's browser)
+const chrome = spawn(CHROME, ["--headless", "--hide-scrollbars", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore" });
 let chromeFailed = null;
 chrome.on("error", (e) => { chromeFailed = e; });
 const cleanup = async () => { try { chrome.kill(); } catch {} server.close(); await rm(prof, { recursive: true, force: true }).catch(() => {}); };
@@ -73,6 +73,7 @@ const bail = async (code, msg) => { if (msg) console.error(msg); await cleanup()
 let ws;
 for (let i = 0; i < 75 && !ws && !chromeFailed; i++) {
   try {
+    if (!port) port = Number((await readFile(join(prof, "DevToolsActivePort"), "utf8")).split("\n")[0]);
     const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     const p = list.find((t) => t.type === "page");
     if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); }
@@ -156,7 +157,8 @@ try {
       if (!at) { miss(`--swipe ${m[1]}: nothing visible`); continue; }
       const half = Math.min(at[2] / 2 - 4, 150);
       if (m[2] === "right") await drag(at[0] - half, at[1], at[0] + half); else await drag(at[0] + half, at[1], at[0] - half);
-      await sleep(400);
+      await sleep(300);
+      await settle();
     }
     else if (s.edge) { await drag(4, 420, 280); await settle(); }
     else if ("wait" in s) await sleep(Number(s.wait));
