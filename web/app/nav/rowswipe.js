@@ -152,6 +152,10 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
     tt.pending = Promise.resolve(prepare(row)).catch(() => null).then((a) => {
       tt.action = a ?? null;
       if (t === tt && tt.state === "drag") paint(tt);
+      else if (t === tt && tt.swiped) { // B536: the finger passed the slop while we waited
+        if (tt.action === null) t = null;
+        else { beginDrag(tt, tt.lastX); }
+      }
       return tt.action;
     });
   });
@@ -163,19 +167,29 @@ export function attachRowSwipe(listEl, { rowSelector = ".pkg-row", canStart = ()
       const d = swipeDecide(dx, dy);
       if (d === "wait") return;
       if (d !== "swipe" || t.action === null) { t = null; return; } // a scroll, the back side, or nothing to do
-      t.state = "drag";
-      t.width = t.row.clientWidth || listEl.clientWidth || 320;
-      t.x0 = e.clientX; // start from here, so the row doesn't jump by the slop
-      const inner = innerOf(t.row);
-      if (inner) { inner.style.transition = "none"; inner.classList.remove("is-pressed"); } // a swipe isn't a tap: no blue
-      show(t.row, kindFor(t), fullFor(t), revealFor(t));
+      t.lastX = e.clientX;
+      // B536: prepare hasn't answered yet: stay in wait (nothing painted, row still) and start once it does.
+      if (t.action === undefined) { t.swiped = true; return; }
+      beginDrag(t, e.clientX);
     }
-    t.dx = Math.min(0, e.clientX - t.x0);
-    if (!t.frame) {
-      const tt = t;
+    moveTo(t, e.clientX);
+  });
+
+  function beginDrag(tt, x) {
+    tt.state = "drag";
+    tt.width = tt.row.clientWidth || listEl.clientWidth || 320;
+    tt.x0 = x; // start from here, so the row doesn't jump by the slop
+    const inner = innerOf(tt.row);
+    if (inner) { inner.style.transition = "none"; inner.classList.remove("is-pressed"); } // a swipe isn't a tap: no blue
+    show(tt.row, kindFor(tt), fullFor(tt), revealFor(tt));
+  }
+
+  function moveTo(tt, x) {
+    tt.dx = Math.min(0, x - tt.x0);
+    if (!tt.frame) {
       tt.frame = requestAnimationFrame(() => { tt.frame = 0; if (t === tt) paint(tt); });
     }
-  });
+  }
 
   function paint(tt) {
     const inner = innerOf(tt.row);
