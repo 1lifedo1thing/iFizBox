@@ -483,3 +483,10 @@ fn download_only_needs_no_iphone() {
     net.got = Some(Ok(Downloaded { path: "/tmp/x.ipa".into(), size: 6, sha256: "cd".repeat(32) }));
     assert_eq!(download_only(&a, &brand(), &mut FakeUi::default(), &mut net).unwrap_err().exit, EXIT_DOWNLOAD);
 }
+
+#[test]
+fn revoked_certificate_install_error_is_in_words() {
+    let m = install_failed("ApplicationVerificationFailed: 0xe8008018 The identity used to sign the executable is no longer valid", "App");
+    assert!(m.contains("certificate is revoked") && m.contains("website"), "{m}");
+    assert_eq!(install_failed("disk full", "App"), "Install failed: disk full");
+}

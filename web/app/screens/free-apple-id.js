@@ -38,14 +38,14 @@ import { NAME, BUNDLE_ID, DOMAIN } from "../brand.js";
 import { openRecord } from "../core/websign.js"; // F460b
 import { showAlert } from "../nav/alert.js";
 import { relayTransport, relayWsUrl, anisetteV3, AppleIdSession, DevPortal, signInAlert, b64encode, b64decode } from "../core/gsa.js";
-import { runSetup, refreshApps, pickTeam, setupError, SETUP_STEPS, otherTool, freeExpiry } from "../core/freeroute.js";
+import { runSetup, refreshApps, pickTeam, setupError, SETUP_STEPS, otherTool, freeExpiry, savedCertListed } from "../core/freeroute.js";
 import { progressHUD } from "../nav/progress.js"; // F458
 import { appIdsGroup, forgetDeletedApps } from "./app-ids.js"; // F463d
 import { storedZip } from "../core/freecert.js";
 import { parseProfile } from "../core/signing.js";
 import { storedUdid, udidPending, watchUdid, canFindUdid, FIND_UDID, UDID_PAGE, UDID_WAITING } from "./signing.js";
 import { format, settingsRoute } from "../router.js";
-import { computerInstallBlock, resetComputerInstall, finishSetupSection } from "./computer-install.js"; // F436
+import { computerInstallBlock, resetComputerInstall, finishSetupSection, ensureCertificate } from "./computer-install.js"; // F436
 import { loadStyle } from "../nav/motion.js";
 import { go, back } from "../nav/go.js"; // F479
 import { easeOut, TOP_MS } from "../nav/tabbar.js";
@@ -817,6 +817,8 @@ function readyView(ctx, saved) {
   } else {
     out.push(computerInstallBlock({ id: saved, record: freeRecord(saved), // B474: the app takes it (adoptBundledFreeId)
       expired: !prof || exp.state === "expired", ask: ctx.ask, save: download, store: ctx.store, // F436
+      ensure: () => ensureCertificate({ session: freeSession(), saved, listed: savedCertListed, redo: () => setup(ctx), // B537
+        load: () => loadFreeIdentity(ctx.store), toRecord: freeRecord }),
       fix: { label: renewLabel, onClick: renew } }));
   }
   // F254i: the Developer Mode + Trust steps, a page of their own; gone once an app on this route installed fine

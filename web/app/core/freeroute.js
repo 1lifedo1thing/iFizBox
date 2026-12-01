@@ -75,6 +75,15 @@ export const atAppIdLimit = (e) => Number(e?.code) === 9401 || /maximum.*app id|
 // The reuse summary: the website keeps the record in the browser; the app's may come from the app or a computer install.
 export const reusedSummary = (app) => (app ? "Reused the saved certificate" : "Reused this browser's certificate");
 
+// B537: is the saved certificate still on the team's list? Apple revokes it when another sign-in or the 3-certificate
+// limit replaces it, and an IPA signed with it fails on the computer (0xe8008018). Gone, revoked or expired: false.
+export async function savedCertListed({ portal, teamId, saved }) {
+  const serial = String(saved?.serial ?? "").toUpperCase();
+  if (!serial || saved.teamId !== teamId) return false;
+  const certs = await portal.listCerts(teamId);
+  return certs.some((c) => String(c.serialNumber ?? "").toUpperCase() === serial && issued(c));
+}
+
 async function certificate({ portal, teamId, saved, askRevoke, make, name, app }) {
   let certs = await portal.listCerts(teamId);
   const mine = saved && saved.teamId === teamId && saved.p12 && saved.serial

@@ -219,3 +219,26 @@ test("F465b: the block shows Install Without a Computer beside the code, with Co
     globalThis.document = saved;
   }
 });
+
+test("B537: the saved certificate must be on the team's list; revoked → setup again, no session → sign in", async () => {
+  const { ensureCertificate: ensure, SIGN_IN_AGAIN } = await import("./computer-install.js");
+  const { savedCertListed } = await import("../core/freeroute.js");
+  const saved = { teamId: "T", serial: "AA11" };
+  const portal = (certs) => ({ listCerts: async () => certs });
+  const session = (certs) => ({ portal: portal(certs), teamId: "T" });
+  const unused = () => assert.fail("not needed");
+  // listed and issued: nothing to redo
+  assert.equal(await ensure({ session: session([{ serialNumber: "aa11", status: "Issued" }]), saved, listed: savedCertListed, redo: unused, load: unused }), null);
+  // revoked, or gone from the list: redo, then the new identity signs
+  for (const certs of [[{ serialNumber: "AA11", status: "Revoked" }], []]) {
+    let redone = 0, kept = saved;
+    const r = await ensure({ session: session(certs), saved, listed: savedCertListed, toRecord: (x) => ({ rec: x.serial }),
+      redo: async () => { redone++; kept = { teamId: "T", serial: "BB22" }; }, load: () => kept });
+    assert.equal(redone, 1);
+    assert.deepEqual(r, { id: { teamId: "T", serial: "BB22" }, record: { rec: "BB22" } });
+  }
+  // setup that made nothing new stops the run instead of handing out a dead IPA
+  await assert.rejects(ensure({ session: session([]), saved, listed: savedCertListed, redo: async () => {}, load: () => saved }), /revoked/);
+  // no session: ask to sign in again
+  await assert.rejects(ensure({ session: null, saved, listed: unused, redo: unused, load: unused }), (e) => e.message === SIGN_IN_AGAIN);
+});

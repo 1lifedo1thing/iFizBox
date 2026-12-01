@@ -368,6 +368,14 @@ fn fail(exit: i32, message: impl Into<String>) -> Failure {
     Failure { message: message.into(), exit }
 }
 
+/// The install's error in words: 0xe8008018 is the certificate the website signed with, revoked on Apple's side.
+pub fn install_failed(e: &str, app: &str) -> String {
+    if e.to_lowercase().contains("e8008018") {
+        return format!("Install failed: the certificate is revoked. Open the {app} website on the iPhone to refresh it, make a new code and run this again. ({e})");
+    }
+    format!("Install failed: {e}")
+}
+
 pub const EXIT_USAGE: i32 = 2;
 pub const EXIT_DEVICE: i32 = 3;
 pub const EXIT_CODE: i32 = 4;
@@ -502,7 +510,7 @@ pub fn run(args: &Args, brand: &Brand, os: Os, ui: &mut dyn Ui, net: &mut dyn Ne
 
     // 5. install
     ui.say(&format!("Installing {} on {}…", l.name, d.name));
-    dev.install(&got.path, ui).map_err(|e| fail(EXIT_INSTALL, format!("Install failed: {e}")))?;
+    dev.install(&got.path, ui).map_err(|e| fail(EXIT_INSTALL, install_failed(&e, &brand.name)))?;
     ui.say(&format!("Installed {}.", l.name));
 
     // 6. before iOS 27, the pairing file, for the app to reach the iPhone without a computer. It's a full lockdown
