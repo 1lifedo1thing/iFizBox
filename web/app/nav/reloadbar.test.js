@@ -94,6 +94,7 @@ test("F150: the bar drops down with the text, changes it, and slides back up; on
   assert.equal(el.querySelector(".reload-text").textContent, "Updating Sources");
   assert.equal(cancelButton(el).textContent, "Cancel");
   assert.ok(cancelButton(el).classList.contains("done"), "the blue bar button");
+  assert.equal(cancelButton(el).hidden, true, "F478: no Cancel on the bar while the run goes: the nav bar's Cancel stops it");
   assert.ok(doc.documentElement.classList.contains("has-reload"), "the scrollers get room for the strip");
   clock.advance(MIN_STEP_MS);
   bar.set("Loading Data");

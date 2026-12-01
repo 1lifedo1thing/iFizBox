@@ -42,6 +42,7 @@ import { dayOf, dayTitle } from "../core/changes.js";
 import { isAltKey } from "../core/altstore.js";
 import { homeOffer, debUrl, debAlert, REPO_URL, DISCORD_URL, APP_IPA_URL, APP_NAME, ownBuilds, APP_APT_REPO } from "../core/appoffer.js";
 import { fetchRelease, debFor } from "../core/selfupdate.js";
+import { bindRunCancel } from "../nav/cancelbutton.js"; // F478
 const refreshInBackground = (ctx) => load("sources").then((m) => m.refreshInBackground(ctx)); // F313: Sources loads after Home
 import { markiFizBoxInstalled, browsingLocked, askToBrowse } from "../websign-gate.js";
 // C32: Home's root needs only the guide list (guide-index.js); the guides load at #/home/guides (lazy.js).
@@ -331,10 +332,10 @@ function homeNav(ctx) {
     title: NAME,
     back: "Home", // the back button above it reads Home, as Cydia's
     left: { label: "About", onClick: () => showAbout(ctx) },
-    // F82 Reload, as Cydia's: the button turns into the small white spinner in its own spot while the sources and
+    // F82 Reload, as Cydia's: F478: the button turns into the blue Cancel in its own spot while the sources and
     // Home's content reload, then back to Reload. The page keeps its content and swaps the new in place: no Loading
     // screen, no flash (it used to be location.reload()).
-    right: { label: "Reload", onClick: (e) => reloadHome(e?.currentTarget, ctx), ref: (b) => { state.reloadButton = b; } },
+    right: { label: "Reload", onClick: (e) => reloadHome(e?.currentTarget, ctx), ref: (b) => { state.reloadButton = b; bindRunCancel(b); } },
   };
 }
 
@@ -353,25 +354,23 @@ async function showAbout(ctx) {
 
 // ---- Reload (F82) -----------------------------------------------------------------------------------------
 
-// The nav button while `work` runs: Cydia's small white spinner in the button's spot (home.css .is-reloading), not
-// tappable; then the button again, whether `work` ended well or not. A tap while it spins does nothing (false).
-export async function withReloadSpinner(button, work) {
-  if (!button || button.classList.contains("is-reloading")) return false;
-  const label = button.getAttribute("aria-label");
-  button.classList.add("is-reloading");
-  button.disabled = true;
+// F478: while `work` runs the button is guarded, not drawn differently: a tap does nothing (false). During the sources'
+// refresh the button reads Cancel (nav/cancelbutton.js, bound where the nav bar makes it). Only the website's Reload,
+// which has nothing to stop, is disabled while it runs.
+const reloading = new WeakSet();
+export async function withReloadSpinner(button, work, { disable = false } = {}) {
+  if (!button || reloading.has(button)) return false;
+  reloading.add(button);
   button.setAttribute("aria-busy", "true");
-  button.setAttribute("aria-label", "Reloading");
+  if (disable) button.disabled = true;
   try {
     await work();
   } catch {
     // a source that failed shows on Sources and in the tile; the button still comes back
   } finally {
-    button.classList.remove("is-reloading");
+    reloading.delete(button);
     button.disabled = false;
     button.removeAttribute("aria-busy");
-    if (label == null) button.removeAttribute("aria-label");
-    else button.setAttribute("aria-label", label);
   }
   return true;
 }
@@ -446,7 +445,7 @@ async function checkBuildOnce({ info = buildInfo, store = globalThis.localStorag
 
 export function reloadHome(button, ctx, { refresh = () => refreshInBackground(ctx), settled = untilRefreshed, reload = loadNew, redraw = () => state.redraw?.(),
   web = !nativeBridge() } = {}) {
-  if (web) return withReloadSpinner(button, async () => { if (!(await refreshWebFiles())) location.reload(); });
+  if (web) return withReloadSpinner(button, async () => { if (!(await refreshWebFiles())) location.reload(); }, { disable: true });
   return withReloadSpinner(button, async () => {
     if ((await refresh()) === "cancelled") return; // F150: the reload bar's Cancel stops the whole Reload
     await settled();
@@ -848,9 +847,9 @@ function renderRoot(body) {
     } });
   // Cydia's line at the bottom of Home (and of Settings' root, F183): device, iOS, version, language, and the build.
   home.append(...versionLines());
-  // F270: pull Home down past its top: Reload, as the nav button (its spinner and all; a tap on it while it spins
+  // F270: pull Home down past its top: Reload, as the nav button (its Cancel and all; a tap on it while it spins
   // does nothing, and neither does a pull).
-  pullToRefresh(body, { onRefresh: () => state.reloadButton?.click(), busy: () => Boolean(state.reloadButton?.disabled), settings });
+  pullToRefresh(body, { onRefresh: () => state.reloadButton?.click(), busy: () => Boolean(state.reloadButton?.disabled || state.reloadButton?.classList.contains("done") || state.reloadButton?.getAttribute("aria-busy")), settings });
   // F82: Reload's redraw. Everything stays on screen; each part is updated where it is: the hint, the Install
   // iFizBox App offer and the signing row at once.
   state.redraw = async () => {

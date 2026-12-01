@@ -18,7 +18,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 // F382: core/sourcefilters.js, which the worker's catalog and the settings store both need at startup: 118.
 // F417: core/cellular.js and signing/cellular.js, with signing/route.js: 120.
 // C31: core/storagekeys.js, the storage keys' one module (no imports, a list): 121.
-const MAX_MODULES = 121;
+// F478: nav/cancelbutton.js, Home's Reload turning into Cancel (about 60 lines, no imports): 122.
+const MAX_MODULES = 122;
 
 // Static imports only: `import x from "…"`, `import "…"`, `export … from "…"` at the start of a line (multi-line
 // lists included). import() calls are not matched.

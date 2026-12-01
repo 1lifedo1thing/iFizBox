@@ -246,7 +246,7 @@ test("Sources, Changes and Home pull to refresh into their nav button's own refr
   assert.match(src("sources.js"), /pullToRefresh\(view\.box\.parentNode, \{ onRefresh: \(\) => refresh\(state\.ctx\)/);
   assert.match(src("changes.js"), /pullToRefresh\(view\.results, \{ onRefresh: \(\) => refresh\(ctx\)/);
   assert.match(src("home.js"), /pullToRefresh\(body, \{ onRefresh: \(\) => state\.reloadButton\?\.click\(\)/);
-  assert.match(src("home.js"), /label: "Reload", onClick: .*ref: \(b\) => \{ state\.reloadButton = b; \}/);
+  assert.match(src("home.js"), /label: "Reload", onClick: .*ref: \(b\) => \{ state\.reloadButton = b; bindRunCancel\(b\); \}/);
 });
 
 test("the pull is drawn with transform and opacity only, its listeners passive", () => {

@@ -45,6 +45,7 @@ import * as more from "./moresources.js"; // F327: #/sources/more, More Sources
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { setSourceErrorHooks } from "./sourceerror.js"; // B177
 import { nativeBridge } from "../native.js";
+import { setRunCancel, clearRunCancel, bindRunCancel } from "../nav/cancelbutton.js"; // F478
 import { attachRowSwipe, fullSwipeEra } from "../nav/rowswipe.js"; // B356
 
 export const title = "Sources";
@@ -144,7 +145,7 @@ export function nav(route, ctx) {
     title: "Sources", style: "plain",
     // B176: pushed on Home (green tile, Help's Refresh Sources) Back takes the left: Refresh goes right, and Add
     // stays out of that copy's bar so the three fit (Manage has its own Add).
-    left: { label: "Refresh", onClick: () => refresh(ctx), pushed: "right" },
+    left: { label: "Refresh", onClick: () => refresh(ctx), pushed: "right", ref: (b) => bindRunCancel(b) },
     right: [
       // Add: the Enter APT URL alert at once; its Paste button fills it (in the app, offered only for a copied URL).
       { label: "Add", onClick: (e) => addFromClipboard(ctx, e.currentTarget), pushed: false },
@@ -530,14 +531,15 @@ export function startRun(ctx, keys) {
       await ctx?.buildCache?.();
     },
     // F456: with failures, the bar turns into the failure line instead of leaving.
-    end(failures = []) { if (failures.length) bar?.add?.(failures); bar?.hide(); },
+    end(failures = []) { clearRunCancel(cancel); if (failures.length) bar?.add?.(failures); bar?.hide(); },
   };
   const cancel = () => {
     if (ac.signal.aborted) return;
     ac.abort();
+    clearRunCancel(cancel);
     state.rows = null; // F233: cancelled: no rows or failure count from a run that didn't finish
     clearLoading(ctx);
-    bar?.hide();
+    (bar?.dismiss ?? bar?.hide)?.call(bar); // F478: the bar leaves at once, as its own Cancel did
     stop();
   };
   const steps = reloadSteps(keys.map((k) => byKey.get(k) ?? { key: k }), {
@@ -546,6 +548,7 @@ export function startRun(ctx, keys) {
     onText: (t) => bar?.set(t),
   });
   bar = ctx?.reloadBar?.(steps.text(), { onCancel: cancel }) ?? null;
+  if (bar) setRunCancel(cancel); // F478: the Refresh/Reload buttons turn into Cancel
   return run;
 }
 

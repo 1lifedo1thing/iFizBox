@@ -51,6 +51,7 @@ import { MARK_NOT_INSTALLED } from "../core/appqueue.js"; // B358
 import { signedIndex } from "../core/signing.js"; // B358
 import { NAME } from "../brand.js"; // B358
 import { IdSet } from "../core/apt.js"; // B411
+import { bindRunCancel } from "../nav/cancelbutton.js"; // F478
 import { load as loadLazy } from "../lazy.js"; // B462: Sources' refreshInBackground for Refresh
 import { showReloadFailure } from "../nav/reloadbar.js"; // F456
 import { refreshFailures } from "../core/refreshfailures.js"; // F456
@@ -168,7 +169,7 @@ export function recountBadge() {
 export function nav(route, ctx) {
   if (route.path.length) return browse.nav(route);
   // B176: pushed on Home (What's New, Check for Changes) Back takes the left: Refresh goes to the right end.
-  const info = { title: "Changes", style: "plain", left: { label: "Refresh", onClick: () => refresh(ctx), pushed: "right" } };
+  const info = { title: "Changes", style: "plain", left: { label: "Refresh", onClick: () => refresh(ctx), pushed: "right", ref: (b) => bindRunCancel(b) } };
   if (canUpgrade()) info.right = { label: upgradeLabel(0), onClick: () => upgradeAllJailbreak(state.data?.upgrades.available, state.data?.vendorSold) };
   // The sideload app: Upgrade (N) queues each app's new IPA and opens Confirm (F80), signed on the phone in turn.
   else if (detectMode() === "sideload") info.right = { label: upgradeLabel(0), onClick: () => queueAll(state.data?.upgrades.available, state.data?.resign) };
