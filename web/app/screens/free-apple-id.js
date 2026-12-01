@@ -47,6 +47,7 @@ import { storedUdid, udidPending, watchUdid, canFindUdid, FIND_UDID, UDID_PAGE, 
 import { format, settingsRoute } from "../router.js";
 import { computerInstallBlock, resetComputerInstall, finishSetupSection, ensureCertificate } from "./computer-install.js"; // F436
 import { loadStyle } from "../nav/motion.js";
+import { nextSteps, nextStepsGroups } from "./free-next.js"; // F481
 import { go, back } from "../nav/go.js"; // F479
 import { easeOut, TOP_MS } from "../nav/tabbar.js";
 import { KEYS } from "../core/storagekeys.js";
@@ -229,6 +230,7 @@ const AGREEMENT_URL = "https://developer.apple.com/account";
 
 // ---- the flow's state (kept across redraws of the Signing page) ----
 const flow = { view: "signin", email: "", busy: false, steps: {}, session: null, portal: null, team: null, phone: null, sms: null,
+  details: false, // F481: Ready's Details open
   kept: null, // the app: true once Ready's signing.import worked, false when it failed (Use for Signing tries again)
   auth: null, running: false }; // B473: the portal's token for keepFreeSession; setup is running
 
@@ -618,7 +620,12 @@ function codeView(ctx) {
   code.input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
   queueMicrotask(() => code.input.focus?.());
   // F317: the hint under the field it explains, not a footer-only group after Verify
-  const fields = table("Two-Factor Authentication", code.li);
+  // F481: one page with Sign In: the Apple ID and password stay (locked), the code row slides in under them
+  const email = field({ type: "email", value: flow.email, label: "Apple ID" });
+  const pw = field({ type: "password", value: "••••••••", label: "Password" });
+  for (const f of [email, pw]) { f.input.disabled = true; f.li.classList.add("is-locked"); }
+  code.li.classList.add("free-code-in");
+  const fields = table("Sign In With a Free Apple ID", email.li, pw.li, code.li);
   fields.append(el("p", "group-footer", flow.sms ? `Enter the code Apple texted to ${flow.sms.number}.` : "Enter the code shown on your other Apple devices."));
   return [fields, splitButtons(codeButtons({ onVerify: go,
     onCancel: () => { flow.view = "signin"; flow.session = null; ctx.redraw(); } }))];
@@ -799,36 +806,54 @@ function readyView(ctx, saved) {
     { label: "Profile Until", detail: exp.state === "expired" ? "Expired" : day(prof?.expires) },
   ];
   const setupDone = checklist(flow.steps).every((s) => s.state === "done");
-  const out = [grouped(readySections(rows, setupDone ? flow.steps : {}))];
-  // F463d: the account's App IDs, asked once per page; apps deleted from the phone are forgotten then too
-  if (!ctx.appIds) {
-    ctx.appIds = appIdsGroup({ session: freeSession(), onSignedOut: () => { endFreeSession(); ctx.redraw(); } });
-    if (ctx.native) forgetDeletedApps({ native: ctx.native }).then((gone) => { if (gone.length) ctx.onChange(); });
-  }
-  out.push(ctx.appIds);
   const renew = () => (flow.portal ? setup(ctx) : signOut(ctx));
   const renewLabel = flow.portal ? "Refresh Profile" : "Sign In Again";
+  // F481: the next step, open with its one button; the technical rows wait under Details
+  const body = [];
   if (ctx.native) {
     // the app keeps it as its signing identity (keepInApp); a failed import gets its button back
     if (flow.kept === false) {
-      out.push(button("Use for Signing", async () => { if (await keepInApp(ctx, saved)) { ctx.redraw(); ctx.onChange(); } }, "free-primary",
+      body.push(button("Use for Signing", async () => { if (await keepInApp(ctx, saved)) { ctx.redraw(); ctx.onChange(); } }, "free-primary",
         "Puts the certificate and profile into this iPhone's Keychain, for signing apps here."));
     }
   } else {
-    out.push(computerInstallBlock({ id: saved, record: freeRecord(saved), // B474: the app takes it (adoptBundledFreeId)
+    body.push(computerInstallBlock({ id: saved, record: freeRecord(saved), // B474: the app takes it (adoptBundledFreeId)
       expired: !prof || exp.state === "expired", ask: ctx.ask, save: download, store: ctx.store, // F436
       ensure: () => ensureCertificate({ session: freeSession(), saved, listed: savedCertListed, redo: () => setup(ctx), // B537
         load: () => loadFreeIdentity(ctx.store), toRecord: freeRecord }),
       fix: { label: renewLabel, onClick: renew } }));
   }
-  // F254i: the Developer Mode + Trust steps, a page of their own; gone once an app on this route installed fine
-  if (!freeInstalled(ctx.store)) {
-    out.push(grouped([{ header: "Before the First Install",
-      rows: [{ label: "Developer Mode and Trust", onClick: () => { flow.view = "devmode"; ctx.redraw(); }, chevron: true }],
-      footer: "iOS 16 and later: a few steps in Settings on the iPhone, once." }]));
+  // F254i: the Developer Mode + Trust steps, a page of their own (the list's later steps open it)
+  const steps = nextSteps({ native: Boolean(ctx.native), installed: freeInstalled(ctx.store) });
+  const out = [...nextStepsGroups({ steps, body, native: Boolean(ctx.native),
+    onDevMode: () => { flow.view = "devmode"; ctx.redraw(); }, details: flow.details,
+    onDetails: () => { flow.details = !flow.details; ctx.redraw(); } })];
+  // an expired profile's fix stays on the page itself (the website's computer install block carries its own)
+  if (ctx.native && (!prof || exp.state === "expired") && !flow.details) {
+    out.push(button(renewLabel, renew, "free-primary", APP_FOOTERS.renew));
   }
-  out.push(button(renewLabel, renew, "", ctx.native ? APP_FOOTERS.renew : FREE_RENEW_FOOTER));
-  out.push(button("Forget Free Apple ID", async () => {
+  if (flow.details) {
+    const det = []; // F481: the Details groups arrive in one box that fades and slides in (transform and opacity only)
+    det.push(grouped(readySections(rows, setupDone ? flow.steps : {})));
+    // F463d: the account's App IDs, asked once per page; apps deleted from the phone are forgotten then too
+    if (!ctx.appIds) {
+      ctx.appIds = appIdsGroup({ session: freeSession(), onSignedOut: () => { endFreeSession(); ctx.redraw(); } });
+      if (ctx.native) forgetDeletedApps({ native: ctx.native }).then((gone) => { if (gone.length) ctx.onChange(); });
+    }
+    det.push(ctx.appIds);
+    if (!steps.some((s) => s.state === "current")) det.push(...body); // every step done: the code and Save the IPA stay reachable
+    det.push(button(renewLabel, renew, "", ctx.native ? APP_FOOTERS.renew : FREE_RENEW_FOOTER));
+    det.push(forgetButton(ctx, saved));
+    const box = el("div", "free-details-in");
+    box.append(...det);
+    out.push(box);
+  }
+  out.push(button("Done", () => back()));
+  return out;
+}
+
+function forgetButton(ctx, saved) {
+  return button("Forget Free Apple ID", async () => {
     const { index } = await ctx.ask({ title: "Forget Free Apple ID?",
       message: ctx.native ? APP_FOOTERS.forget : "This removes the certificate and key from this browser. Apple keeps the certificate (it isn't revoked); a new one "
         + "can be made next time.", buttons: ["Cancel", "Forget"], cancel: 0, colors: { 1: "red" } });
@@ -839,16 +864,14 @@ function readyView(ctx, saved) {
     signOut(ctx);
     back();
     ctx.onChange();
-  }, "free-danger"));
-  out.push(button("Done", () => back()));
-  return out;
+  }, "free-danger");
 }
 
 // The stylesheet, once (the checklist's spinner and ticks), from this module's own folder.
 function style() { loadStyle("freeid.css"); }
 
 // ---- F254i: Developer Mode and Trust, step by step ----
-// The Ready page's "Before the First Install" opens this page; it goes away once an app on this route installed fine
+// The Ready page's waiting steps (Turn on Developer Mode, Trust the developer; free-next.js) open this page; they tick once an app on this route installed fine
 // (markFreeInstalled: the app's install route calls it, or the page's own "An App Installed Fine"). Each step has a
 // picture of the Settings screen it means, redrawn here in today's iOS Settings look (not an iOS 6 screen: the user's
 // iPhone shows today's; F75) and following the page's light or dark theme. No Apple artwork, no copied images.

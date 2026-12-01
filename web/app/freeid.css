@@ -121,3 +121,12 @@ html[data-theme="dark"] .dm-shot {
 .dm-alert-button + .dm-alert-button { box-shadow: inset .5px 0 0 var(--dm-sep); }
 .dm-alert-button.is-bold { font-weight: 600; }
 /* ==== } look-only ==== */
+
+/* F481: the code row slides in under the locked Apple ID and password (transform and opacity only); Ready's Next Step list */
+@keyframes free-code-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+.free-code-in, .free-details-in { animation: free-code-in .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .free-code-in, .free-details-in { animation: none; } }
+.free-done .cell-label { opacity: .8; }
+.free-field.is-locked .free-input { opacity: .55; }
+.free-next-current .cell-label { font-weight: 700; }
+.free-later .cell-label { opacity: .55; }
