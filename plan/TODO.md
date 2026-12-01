@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B533** (follow-up, high) Changes swipe, sideload build, follow-up to B532 (its Chromium check was skipped): the red button on an up-to-date installed app must read exactly like the Installed page's (installed.js REMOVE 'Remove from List', via deleteAction), not 'Remove'. Then run the real touch-swipe check yourself in Chromium (tools/concept/check.mjs route or capture.mjs with the fake bridge; seed as the user's concept does: sources SideStore Team Picks, Feather, StikDebug, UTM; Countdown and PPSSPP recorded at their source version, StikDebug recorded at 1.0 so it has an update): Countdown in Changes > Installed shows the red Remove from List button and tapping it takes the row out; StikDebug (update) queues the Upgrade; UTM in All (not installed) queues the Install. Save shots of each in the journal; fix whatever fails. Never hand the check to the person. | files: web/app/screens/browse.js, web/app/screens/changes.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
