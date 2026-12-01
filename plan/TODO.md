@@ -21,7 +21,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [~] **F477** (follow-up, normal) Control session 6 asked the person: "Should iFizBox queue a task to put a normal build back on the iPhone 15 Pro? B523 left a 1.0.8 experiment build on it that can't open files in place. [Yes, queue the reinstall / No, the next phone task will notice]" Carry on from their answer (the session, closed while it waited: resume it with `claude --resume a69daafd-4e63-4f3d-85ef-4649172089eb`). When the answer is to queue work in another project the question names, run `plan add` in that project's own checkout: the answer allows that one command there BLOCKED: DECIDE: Should iFizBox queue a task to put a normal build back on the iPhone 15 Pro? B523 left a 1.0.8 experiment build on it that can't open files in place. [Yes, queue the reinstall / No, the next phone task will notice] (asked 2026-11-30 20:19)
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js | held: yes — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
