@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B538** Self-hosted server (worker/node.mjs) can't run the free Apple ID sign-in: it doesn't pass APPLE_RELAY into env, has no WebSocket upgrade for the anisette /apple/<host>/v3/provisioning_session relay, and Node's CA list lacks Apple's root so gsa.apple.com fails SELF_SIGNED_CERT_IN_CHAIN. Fix all three (pass APPLE_RELAY; server.on('upgrade') forwarding only ANISETTE_HOSTS + that path over TLS; bundle or load Apple Root CA for the relay's fetches only). A working local patch for the first two was used for a 15 Pro test on 2026-12-01. Check: a test opening the WebSocket through node.mjs gets GiveIdentifier; worker/README.md. | files: worker/node.mjs, worker/README.md, worker/test.mjs
 - [~] **F481** Build the option a person approves on concept K15's page: Make the free Apple ID walkthrough easier (website and app): walk the whole route as a new user (sign in, 2FA code, setup checklist, computer install, Developer Mode + Trust steps), count taps and pages, and propose 2-3 simpler flows (fewer steps, one clear next button per page, steps merged or done automatically). Builds on F479 (own page) and F480 (no Save for the App). BLOCKED: waiting for your OK on https://claude.ai/artifact/K5ecRjWW7bJSLoQTiMfNv4 (asked 2026-12-01 11:15)
 ### Research (any time, parallel)
 
