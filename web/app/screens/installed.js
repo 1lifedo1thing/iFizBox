@@ -1060,6 +1060,64 @@ function attachRowGestures(ul, appView) {
   ul.addEventListener("pointercancel", stop);
 }
 
+// B533: Installed's iOS 6 swipe for rows drawn elsewhere (Changes in the sideload build): the same .armed red button
+// over the row's right end (decorateApp's del-confirm, sources.css), the same left swipe (attachRowGestures), the same
+// tap (confirmDelete). `resolve(li)` -> the app's record (with `installed`) when the row's swipe is Remove from List,
+// else null (the row's own swipe handles it). Nothing here runs under fullSwipeEra (the full-row swipe does).
+export function attachArmedDelete(ul, { rowSelector, resolve }) {
+  let start = null;
+  let swiped = false;
+  const unarm = (li) => {
+    li.classList.remove("armed");
+    setTimeout(() => { // the button closes first; then the row is a plain row again (rows are reused)
+      if (li.classList.contains("armed")) return;
+      li.querySelector(":scope > .del-confirm")?.remove();
+      li.classList.remove("source-row", "installed-app");
+    }, 350);
+  };
+  const open = async (li) => {
+    const r = await resolve(li);
+    if (!r || !canDelete(r)) return;
+    for (const other of ul.querySelectorAll(`${rowSelector}.armed`)) if (other !== li) unarm(other);
+    if (!li.querySelector(":scope > .del-confirm")) {
+      li.classList.add("source-row", "installed-app");
+      const confirm = Object.assign(document.createElement("button"), { type: "button", className: "del-confirm",
+        textContent: deleteAction(r)?.label ?? DELETE });
+      confirm.addEventListener("click", guarded(async () => { await confirmDelete(r, { li }); if (!li.classList.contains("removing")) unarm(li); }));
+      li.append(confirm);
+      void li.offsetWidth; // the button is drawn closed first, so it opens with the transition
+    }
+    li.classList.add("armed");
+  };
+  ul.addEventListener("click", (e) => {
+    if (e.target.closest(".del-confirm")) return;
+    const armed = ul.querySelector(`${rowSelector}.armed`);
+    if (!armed && !swiped) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (armed && !swiped) unarm(armed);
+    swiped = false;
+  }, true);
+  ul.addEventListener("pointerdown", (e) => {
+    const li = e.target.closest(rowSelector);
+    swiped = false;
+    start = li && !fullSwipeEra() && !e.target.closest(".del-confirm") ? { li, x: e.clientX, y: e.clientY } : null;
+  });
+  ul.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { start = null; return; }
+    if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const li = start.li;
+    start = null;
+    if (dx < 0) { swiped = true; open(li).then(() => { if (!li.classList.contains("armed")) swiped = false; }); } else if (li.classList.contains("armed")) { unarm(li); swiped = true; }
+  });
+  const stop = () => { start = null; };
+  ul.addEventListener("pointerup", stop);
+  ul.addEventListener("pointercancel", stop);
+}
+
 // B332: under iOS 7, 13 and 26 (fullSwipeEra) a row's Delete or Remove from List is a full-row swipe, as deleting in
 // Mail: drag the row off its left edge and it goes (nav/rowswipe.js, the swipe Browse's rows queue with), red behind
 // it. iOS 6 keeps the swipe that shows the red Delete (attachRowGestures). A Delete that uninstalls still asks with its
