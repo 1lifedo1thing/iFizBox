@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **T91** Run the new tools/smoke route check (T90) for the waiting skipped checks: B531 tvOS pill, B532/B534/B536 Changes swipe, F478 refresh Cancel, F479 free Apple ID page slide, F481 Ready Next Step list. Settle each outcome item with its shots; file a B for anything wrong. Phone-only parts (B534 iOS 13/26 eras on a real phone, B537 real revocation) stay with the person. | after: T90 | test: smoke-route-recheck
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)

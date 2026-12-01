@@ -1,0 +1,16 @@
+{
+  "name": "Smoke Source",
+  "identifier": "test.smoke.source",
+  "apps": [
+    { "name": "Countdown", "bundleIdentifier": "com.neo.countdown", "developerName": "Neo", "versions": [
+      { "version": "1.6", "date": "{{days:1}}", "downloadURL": "https://example.test/countdown.ipa", "size": 1000000, "minOSVersion": "13.0" } ] },
+    { "name": "PPSSPP", "bundleIdentifier": "org.ppsspp.ppsspp", "developerName": "Henrik", "versions": [
+      { "version": "1.13.2", "date": "{{days:2}}", "downloadURL": "https://example.test/ppsspp.ipa", "size": 14000000, "minOSVersion": "13.0" } ] },
+    { "name": "StikDebug", "bundleIdentifier": "com.stik.stikdebug", "developerName": "Stik", "versions": [
+      { "version": "1.1", "date": "{{days:1}}", "downloadURL": "https://example.test/stik.ipa", "size": 3000000, "minOSVersion": "13.0" } ] },
+    { "name": "UTM", "bundleIdentifier": "com.utmapp.UTM", "developerName": "UTM", "versions": [
+      { "version": "5.0.9", "date": "{{days:3}}", "downloadURL": "https://example.test/utm.ipa", "size": 90000000, "minOSVersion": "13.0" } ] },
+    { "name": "Apple TV Thing", "bundleIdentifier": "test.smoke.tvapp", "developerName": "TV", "versions": [
+      { "version": "2.0", "date": "{{days:1}}", "platform": "tvos", "downloadURL": "https://example.test/tv.ipa", "size": 5000000 } ] }
+  ]
+}
