@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F483** Free Apple ID: option B of concept K15 (https://claude.ai/artifact/K5ecRjWW7bJSLoQTiMfNv4): the computer setup command puts the free ID record and its key into the app's container, so the app opens with 'Setup Finished' and the Finish Setup trip back to Safari goes away; the key gets the code's protection (short life, one use). Check the iOS 27 path on the 15 Pro. | files: tools/setup/cli, web/app/screens/free-apple-id.js, worker/src/setup.js, docs/sideload.md | after: F481
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
