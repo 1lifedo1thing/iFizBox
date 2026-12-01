@@ -492,6 +492,9 @@ export function onAppsChange(f) {
   return () => appListeners.delete(f);
 }
 
+// B528: lists draw again from the store (a swipe's Remove failed: the row comes back).
+export const notifyAppsChange = () => { for (const f of appListeners) f(); };
+
 // F51: the ids of everything the user has installed, for the Changes tab's Installed scope: dpkg's packages
 // (parseStatus rows, or null without a status file) and the apps recorded on the device (appRecord records).
 // B477: an app counts only on the source it was installed from (ownKey), so it's kept as key + id: another source

@@ -56,7 +56,7 @@ import { installOptions } from "../core/altstore.js";
 import { ipaInstallAvailable } from "../ipa-install.js";
 import { IPA_FOOTER } from "../core/ipainstall.js";
 import { detectMode } from "../core/settings.js";
-import { apps, recordInstall } from "../core/installed.js";
+import { apps, recordInstall, notifyAppsChange } from "../core/installed.js";
 import { rememberedApps } from "../app-updates.js";
 import { ignoreVersionLabel, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
 import { openInGroup, setSourceShare, shareHeadButton } from "./handoff.js";
@@ -813,7 +813,7 @@ function historyFor(id) {
 function attachQueueSwipe(listEl, route, removeList = null) {
   const kind = queueKind();
   if (!kind) return null; // no queue here: nothing to swipe to
-  if (kind === "apps") return attachAppSwipe(listEl, route); // F213
+  if (kind === "apps") return attachAppSwipe(listEl, route, removeList); // F213; B528: Changes' Remove too
   const listKey = route.tab === "sources" ? route.path[0] ?? null : null;
   const swipe = attachRowSwipe(listEl, {
     rowSelector: ".pkg-row",
@@ -862,7 +862,7 @@ const canSwipeRow = (row) => !!row._item?.id && !!row._.a.getAttribute("href") &
 // app page's job to the app queue quietly (no Confirm sheet, as F193), Cancel takes a queued one out; the undo bar
 // puts back what was there.
 appQueue.subscribe((e) => { if (e.type === "add" && globalThis.document) markHintSeen(); });
-function attachAppSwipe(listEl, route) {
+function attachAppSwipe(listEl, route, removeList = null) {
   const listKey = route.tab === "sources" ? route.path[0] ?? null : null;
   const swipe = attachRowSwipe(listEl, {
     rowSelector: ".pkg-row",
@@ -871,10 +871,15 @@ function attachAppSwipe(listEl, route) {
       const item = row._item;
       const st = await appRowState(item);
       const action = rowSwipeAction(item, { apps: true, ...st, listKey });
+      if (!action && removeList && removeList.canRemove?.(item) !== false && st.installed != null && item.id !== PACKAGE) return { kind: "remove", label: "Remove", item, id: st.id, installed: st.installed, forget: true }; // B528
       return action && { ...action, item, id: st.id, installed: st.installed };
     },
     kindOf: (a) => a.kind,
+    // B528: Changes' installed apps swipe away as Installed's do (a full swipe, or iOS 6's red Remove button)
+    full: removeList ? (row, a) => !!a.forget && fullSwipeEra() : null,
+    reveal: removeList ? (row, a) => !!a.forget && !fullSwipeEra() : null,
     commit: async (row, a) => {
+      if (a.forget) return forgetAppRow(removeList, a);
       const { item, id } = a;
       const name = a.job?.name || item.name || item.id;
       // F249: a fresh install asks the original-app question first; Cancel queues nothing and shows no undo bar.
@@ -897,6 +902,24 @@ function attachAppSwipe(listEl, route) {
   };
   maybeHint(listEl, () => appQueue.size, true, hintAction);
   return swipe;
+}
+
+// B528: a Changes row's Remove in the sideload build is Installed's Delete: Remove from List drops iFizBox's record (the
+// rows under it slide up); an app iOS still has only explains itself, and the row springs back (false).
+async function forgetAppRow(list, a) {
+  const inst = await import("./installed.js");
+  const rec = (await apps().then((s) => s.all()).catch(() => [])).find((r) => r.id === a.id || r.id === a.item.id);
+  if (!rec) return false;
+  const [r] = await inst.withInstalled([rec]);
+  const del = inst.deleteAction(r);
+  if (!del) return false;
+  if (del.kind === "installed") { await showAlert({ title: "Still Installed", message: del.note, buttons: ["OK"] }); return false; }
+  await list.collapseItem(a.item); // the slide ends before the record goes (a redraw would cut it short)
+  try { await inst.forgetApp(r); } catch (e) {
+    await showAlert({ title: "Error", message: e.message, buttons: ["OK"] });
+    notifyAppsChange(); // drawn again with the row back
+  }
+  return true;
 }
 
 // Undo: the queue as it was for that app (the job it held, or none). B71a: `quiet` in the jailbreak app (no Confirm).
