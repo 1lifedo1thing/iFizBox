@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **V41** (follow-up, critical) Release 1.1.0 (user asked for this version). Keep the notes simple and plain: swiping a row in Changes now works like the Installed page (Remove from List for an installed app; in the jailbreak app the swipe queues the uninstall and the row stays marked queued); the tvOS badge no longer shows in Search or Changes. Merge and shorten the waiting release-notes/*.md into that.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
