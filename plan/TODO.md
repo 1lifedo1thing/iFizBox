@@ -11,7 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B529** Search: stop showing the tvOS badge on search result rows (user: it only shows on some Apple TV apps, so leave it out of search entirely). Keep it elsewhere as is. Badge rows: web/app/screens/browse.js:411 (and altstore.js:311 if that renders search rows). Check in Chromium that a search for an Apple TV app shows no tvOS pill, and the app's own page still does. | files: web/app/screens/browse.js, web/app/screens/altstore.js
+- [ ] **B529** Search: stop showing the tvOS badge on search result rows (user: it only shows on some Apple TV apps, so leave it out of search entirely). Keep it elsewhere as is. Badge rows: web/app/screens/browse.js:411 (and altstore.js:311 if that renders search rows). Check in Chromium that a search for an Apple TV app shows no tvOS pill, and the app's own page still does. | files: web/app/screens/browse.js, web/app/screens/altstore.js | model: sonnet
 - [ ] **B528** (follow-up, high) Changes page: swiping left on a row in its Installed list does nothing (user, on 1.0.10, after B525). It must work exactly like the Installed page: iOS 6 shows the red Remove button to remove it from the list, later looks drag the row away, rows below slide up. Find why B525's swipe doesn't fire on the real page (wrong rows wired, gesture not attached, scroller eating it), fix, and check it in Chromium with a real horizontal touch swipe on the Changes page's Installed rows next to the Installed page's. Release note: one plain line. | files: web/app/screens/changes.js, web/app/nav/rowswipe.js, web/app/nav/rowswipe.test.js, web/app/screens/browse.js
 ### Research (any time, parallel)
 
