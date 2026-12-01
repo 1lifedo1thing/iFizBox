@@ -50,7 +50,7 @@ export function nextStepsGroups({ steps, body = [], onDevMode = () => {}, detail
     const dev = current.id === "devmode";
     out.push(grouped([{ header: "Next Step", rows: [{ label: label(current), cls: "free-next-current",
       ...(dev ? { onClick: onDevMode, chevron: true } : {}) }], footer: dev ? NEXT_FOOTER_DEV : null }]));
-    if (!dev) out.push(...body);
+    out.push(...body); // the app's body is only a failed import's Use for Signing: it must stay reachable
   }
   if (later.length) {
     out.push(grouped([{ rows: later.map((s) => ({ label: label(s), cls: "free-later", onClick: onDevMode, chevron: true })) }]));

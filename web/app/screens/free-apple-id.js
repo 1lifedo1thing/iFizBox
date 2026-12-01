@@ -828,17 +828,25 @@ function readyView(ctx, saved) {
   const out = [...nextStepsGroups({ steps, body, native: Boolean(ctx.native),
     onDevMode: () => { flow.view = "devmode"; ctx.redraw(); }, details: flow.details,
     onDetails: () => { flow.details = !flow.details; ctx.redraw(); } })];
+  // an expired profile's fix stays on the page itself (the website's computer install block carries its own)
+  if (ctx.native && (!prof || exp.state === "expired") && !flow.details) {
+    out.push(button(renewLabel, renew, "free-primary", APP_FOOTERS.renew));
+  }
   if (flow.details) {
-    out.push(grouped(readySections(rows, setupDone ? flow.steps : {})));
+    const det = []; // F481: the Details groups arrive in one box that fades and slides in (transform and opacity only)
+    det.push(grouped(readySections(rows, setupDone ? flow.steps : {})));
     // F463d: the account's App IDs, asked once per page; apps deleted from the phone are forgotten then too
     if (!ctx.appIds) {
       ctx.appIds = appIdsGroup({ session: freeSession(), onSignedOut: () => { endFreeSession(); ctx.redraw(); } });
       if (ctx.native) forgetDeletedApps({ native: ctx.native }).then((gone) => { if (gone.length) ctx.onChange(); });
     }
-    out.push(ctx.appIds);
-    if (!steps.some((s) => s.state === "current")) out.push(...body); // every step done: the code and Save the IPA stay reachable
-    out.push(button(renewLabel, renew, "", ctx.native ? APP_FOOTERS.renew : FREE_RENEW_FOOTER));
-    out.push(forgetButton(ctx, saved));
+    det.push(ctx.appIds);
+    if (!steps.some((s) => s.state === "current")) det.push(...body); // every step done: the code and Save the IPA stay reachable
+    det.push(button(renewLabel, renew, "", ctx.native ? APP_FOOTERS.renew : FREE_RENEW_FOOTER));
+    det.push(forgetButton(ctx, saved));
+    const box = el("div", "free-details-in");
+    box.append(...det);
+    out.push(box);
   }
   out.push(button("Done", () => back()));
   return out;

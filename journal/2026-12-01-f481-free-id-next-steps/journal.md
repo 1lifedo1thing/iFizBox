@@ -20,3 +20,5 @@ Not in this entry:
 
 - Option B (the key travels with the app) is F483.
 - A duplicate B task, F484, was filed by mistake and dropped.
+
+Review fixes: the app's failed-import "Use for Signing" stays on the page while Developer Mode is the open step; an expired profile's Refresh/Sign In Again shows on the page in the app; Details slide in (opacity/transform); done rows get a style. Refresh Profile also lives under Details, a small step past the brief's list. Trust opens the whole Developer Mode and Trust page (one page for both steps).
