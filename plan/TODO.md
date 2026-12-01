@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F481** Build the option a person approves on concept K15's page: Make the free Apple ID walkthrough easier (website and app): walk the whole route as a new user (sign in, 2FA code, setup checklist, computer install, Developer Mode + Trust steps), count taps and pages, and propose 2-3 simpler flows (fewer steps, one clear next button per page, steps merged or done automatically). Builds on F479 (own page) and F480 (no Save for the App). — approved (https://claude.ai/artifact/K5ecRjWW7bJSLoQTiMfNv4): Recommendation
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
