@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B531** (follow-up, high) Changes: stop showing the tvOS badge on app rows (user: it is unreliable; the concept with the sample sources showed it on iPhone apps like PPSSPP, Countdown, Feather, UTM). Same as B529 did for Search. Check in Chromium that Changes' All and Installed rows show no tvOS pill and an Apple TV app's own page still does. | files: web/app/screens/changes.js, web/app/screens/browse.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
