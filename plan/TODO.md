@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B534** (follow-up, high) Changes swipe, two fixes (user, testing the concept). (1) Jailbreak build: an installed package's swipe goes back to the old queue swipe with the minus icon that queues the uninstall as you swipe, no tap (Browse's rowswipe queue swipe as before B525). No red Remove button in the jailbreak build, iOS 6 included (B525 added one; take it out there). (2) Changes > All: an installed app with nothing to queue still swipes to add to the queue. It must act as it does in Changes > Installed and on the Installed page: sideload build = the Installed page's red Remove from List button (attachArmedDelete in iOS 6, its full swipe in iOS 7+), jailbreak build = the minus swipe from (1). Only rows with an update, or apps not installed, queue an install/upgrade. Drop the Installed-scope-only limit (changes.js canRemove); after a Remove from List in All the row goes from All too. Check in Chromium yourself with real touch swipes, both builds, iOS 6 and iOS 7, seeded like the concept (Countdown, PPSSPP at source version, StikDebug at 1.0, UTM not installed; jailbreak: an installed package, one with an upgrade, one not installed), in All and in Installed. Shots in the journal. Never hand the check to the person. | files: web/app/screens/browse.js, web/app/screens/changes.js, web/app/nav/rowswipe.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
