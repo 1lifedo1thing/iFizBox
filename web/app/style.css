@@ -490,6 +490,7 @@ input.sign-pw-input:read-only { cursor: default; }
 .reload-spinner { flex: none; width: 20px; height: 20px; animation: hud-spin .96s linear infinite; }
 .reload-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .reload-bar .reload-cancel { flex: none; margin-left: auto; }
+.reload-bar .reload-cancel[hidden] { display: none; } /* F478: the nav bar's Cancel stops a refresh */
 html.has-reload :is(.page-body, .sheet-scroll, .search-results, .progress-scroll, .filter-drop-inner)::after {
   display: block; flex: none; clear: both; height: 44px;
 }

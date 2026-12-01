@@ -1,5 +1,6 @@
 // F150: Cydia's reload bar. While sources refresh, a dark translucent strip shows, with a small white spinner at its
-// left, a line saying what is happening (core/reloadsteps.js) and a blue Cancel at its right. It blocks nothing:
+// left, a line saying what is happening (core/reloadsteps.js). F478: no Cancel on it; the nav bar's Refresh/Reload turns
+// into the blue Cancel (nav/cancelbutton.js), and the failure line's Show Info sits at its right. It blocks nothing:
 // there is no scrim, only the strip itself takes touches. F204: it sits on top of the tab bar and slides up from
 // behind it; nothing on the page moves. B154: a modal sheet covers it, as on iOS 6 (ios6.css), and it shows again
 // when the sheet closes. html.has-reload only gives every
@@ -76,6 +77,7 @@ export function showReloadBar(text = "", { onCancel = null, doc = globalThis.doc
   cancel.type = "button";
   cancel.className = "bar-button done reload-cancel";
   cancel.textContent = "Cancel";
+  cancel.hidden = true; // F478: while the run goes the nav bar's Cancel stops it; this button comes back as Show Info on a failure line
   bar.append(cancel);
 
   let hidden = false;   // hide() was asked: the run is over, set() changes nothing more
@@ -115,6 +117,7 @@ export function showReloadBar(text = "", { onCancel = null, doc = globalThis.doc
     bar.querySelector?.(".reload-spinner")?.remove();
     if (label) label.textContent = said.text ?? FAILED_TEXT;
     cancel.textContent = INFO_LABEL;
+    cancel.hidden = false;
     linger();
   };
   const finish = () => (failures.length ? turn() : slide());
