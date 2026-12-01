@@ -834,9 +834,7 @@ function attachQueueSwipe(listEl, route, removeList = null) {
       return action && { ...action, item, installed };
     },
     kindOf: (a) => a.kind,
-    // B525: Installed's Delete: a full-row swipe in iOS 7 and later, the red button in the others (Changes only)
-    full: removeList ? (row, a) => a.kind === "remove" && fullSwipeEra() : null,
-    reveal: removeList ? (row, a) => a.kind === "remove" && !fullSwipeEra() : null,
+    // B534: the jailbreak build keeps the queue swipe (minus icon, queues the uninstall as you swipe): no red button
     commit: (row, a) => {
       if (removeList && a.kind === "remove") removeList.collapseItem(a.item); // the rows under it slide up
       if (a.app) return commitJbAppSwipe(a); // B71a
@@ -905,7 +903,7 @@ function attachAppSwipe(listEl, route, removeList = null) {
   });
   listEl.addEventListener("pointermove", () => { if (swipe.active) markHintSeen(); }, { passive: true });
   if (removeList) { // B533: iOS 6's Remove from List is Installed's, shared (installed.js imports this file: loaded on use)
-    import("./installed.js").then((inst) => inst.attachArmedDelete(listEl, { rowSelector: ".pkg-row", resolve: async (row) => {
+    import("./installed.js").then((inst) => inst.attachArmedDelete(listEl, { rowSelector: ".pkg-row", onRemoved: (row) => removeList.onForgot?.(row._item), resolve: async (row) => {
       if (!canSwipeRow(row) || row._item.kind !== "ipa") return null;
       const a = await rowAction(row);
       if (!a?.forget) return null;
@@ -934,6 +932,7 @@ async function forgetAppRow(list, a) {
   const del = inst.deleteAction(r);
   if (!del) return false;
   if (del.kind === "installed") { await showAlert({ title: "Still Installed", message: del.note, buttons: ["OK"] }); return false; }
+  list.onForgot?.(a.item); // B534: Changes lists it in no scope now
   await list.collapseItem(a.item); // the slide ends before the record goes (a redraw would cut it short)
   try { await inst.forgetApp(r); } catch (e) {
     await showAlert({ title: "Error", message: e.message, buttons: ["OK"] });

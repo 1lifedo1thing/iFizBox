@@ -82,6 +82,9 @@ export function removedIds(queues = [installQueue, appQueue]) {
 export const withoutRemoved = (items, removed) =>
   removed?.size ? items.filter((r) => !r.id || !(removed.has(r.id) || removed.has(String(r.id).replace(/~.*$/, "")))) : items;
 
+// B534: the ids a Remove from List (the sideload build's swipe) forgot this session: no scope lists them.
+const forgotten = new Set();
+
 // The queue changed (a swipe's Remove, its Undo): draw again where a row went or came back, keeping the scroll position.
 function redrawForQueue() {
   const now = [...removedIds()].sort().join("\n");
@@ -519,6 +522,7 @@ async function load() {
   }
   if (seq !== state.seq) return;
   badge(upgrades, resign);
+  for (const id of forgotten) if (installed.has(id)) forgotten.delete(id); // installed again: listed again
   state.data = { groups, upgrades, installed, resign, vendorSold, autoHttp };
   drawAll();
 }
@@ -533,15 +537,15 @@ function draw(view) {
   drawUpgradeButton(view, canUpgrade() ? jailbreakUpgradeCount(upgrades.available, vendorSold) : upgrades.available.length + resign.length); // B68: apt's and the apps'; F91: re-signs too
   const scope = scopeOf(state.scope, installed);
   drawScope(view, scope);
-  const items = withoutRemoved(itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }), removedIds());
+  const items = withoutRemoved(itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }), new Set([...removedIds(), ...forgotten]));
   view.note.hidden = items.length > 0;
   view.note.textContent = items.length ? "" : emptyText({ query: view.query, scope });
   if (!view.list) {
     const results = view.results ?? body;
     view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true, // B525; B531: no tvOS pill in Changes
       moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
-    // B528: the sideload build's Remove (Installed's Remove from List) is for the Installed scope, where the row leaves
-    view.list.canRemove = () => scopeOf(state.scope, state.data?.installed ?? new Set()) === "installed";
+    // B534: a Remove from List takes the row from every scope (All too) until it is installed again
+    view.list.onForgot = (item) => { if (item?.id) forgotten.add(item.id); };
     // B532: a row Changes lists as installed (its record) swipes to Remove even when iOS's own app list doesn't show it
     view.list.isInstalled = (item) => isInstalledRow(state.data?.installed ?? new Set(), item);
     results.append(view.list.el);

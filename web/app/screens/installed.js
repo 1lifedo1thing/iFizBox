@@ -1064,7 +1064,7 @@ function attachRowGestures(ul, appView) {
 // over the row's right end (decorateApp's del-confirm, sources.css), the same left swipe (attachRowGestures), the same
 // tap (confirmDelete). `resolve(li)` -> the app's record (with `installed`) when the row's swipe is Remove from List,
 // else null (the row's own swipe handles it). Nothing here runs under fullSwipeEra (the full-row swipe does).
-export function attachArmedDelete(ul, { rowSelector, resolve }) {
+export function attachArmedDelete(ul, { rowSelector, resolve, onRemoved = null }) {
   let start = null;
   let swiped = false;
   const unarm = (li) => {
@@ -1083,7 +1083,10 @@ export function attachArmedDelete(ul, { rowSelector, resolve }) {
       li.classList.add("source-row", "installed-app");
       const confirm = Object.assign(document.createElement("button"), { type: "button", className: "del-confirm",
         textContent: deleteAction(r)?.label ?? DELETE });
-      confirm.addEventListener("click", guarded(async () => { await confirmDelete(r, { li }); if (!li.classList.contains("removing")) unarm(li); }));
+      confirm.addEventListener("click", guarded(async () => {
+        await confirmDelete(r, { li });
+        if (!li.classList.contains("removing")) unarm(li); else onRemoved?.(li); // B534: Changes forgets the row in every scope
+      }));
       li.append(confirm);
       void li.offsetWidth; // the button is drawn closed first, so it opens with the transition
     }
