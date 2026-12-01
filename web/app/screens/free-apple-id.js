@@ -535,7 +535,7 @@ function signInView(ctx) {
   fields.append(el("p", "group-footer", FREE_FIELDS_FOOTER));
   const out = [fields, splitButtons(signInButtons({ busy: flow.busy, wait, app: Boolean(ctx.native), onSignIn: go,
     onCancel: () => back() }))];
-  // B369: no scroll of the focus's own: the page puts the group at the top (bringToTop)
+  // B369: no scroll of the focus's own (the group is at the top of its page)
   queueMicrotask(() => (flow.email ? pw.input : email.input).focus?.({ preventScroll: true }));
   return out;
 }
