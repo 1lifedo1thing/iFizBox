@@ -72,14 +72,15 @@ setInterval(() => { const now = Date.now(); for (const [k, e] of looked) if (e.u
 // the SSRF guard Cloudflare gives the Worker for free: hosts resolved and checked, redirects followed by hand.
 // B538: Node's CA list lacks Apple's root, so gsa.apple.com failed SELF_SIGNED_CERT_IN_CHAIN: worker/apple-root-ca.pem
 // (Apple Root CA, apple.com/certificateauthority) is trusted for Apple's own hosts only, besides Node's list there.
-// APPLE_CA=<file> uses another bundle; APPLE_CA=off none (NODE_EXTRA_CA_CERTS still works).
+// APPLE_CA=<file> uses another bundle; APPLE_CA=off none (then Node's own list, plus NODE_EXTRA_CA_CERTS).
 const appleCa = await (async () => {
   if (process.env.APPLE_CA === "off") return undefined;
   try { return [...tls.rootCertificates, await readFile(process.env.APPLE_CA || join(here, "apple-root-ca.pem"), "utf8")]; }
   catch (e) { console.warn(`Apple Root CA not loaded: ${e?.message ?? e}`); return undefined; }
 })();
 const caFor = (h) => (/(^|\.)apple\.com$/.test(h) ? appleCa : undefined);
-const env = { FETCH: guardedFetch({ caFor }), HOSTED, ASSETS, LOOKUP_CACHE, HOST_IDS: process.env.HOST_IDS ?? "*", TTL: process.env.TTL ?? "600", MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB };
+// RELAY_FETCH: only the Apple relay (/apple/*) uses the fetch that trusts that root; /api/fetch and the lookups keep Node's list
+const env = { FETCH: guardedFetch(), RELAY_FETCH: guardedFetch({ caFor }), HOSTED, ASSETS, LOOKUP_CACHE, HOST_IDS: process.env.HOST_IDS ?? "*", TTL: process.env.TTL ?? "600", MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB };
 // F312: the Worker's per-address limits (src/limits.js), counted in memory; FETCH_RATE, HOST_RATE, UPLOAD_RATE as its [vars].
 for (const k of ["FETCH_RATE", "HOST_RATE", "UPLOAD_RATE", "APPLE_RELAY"]) if (process.env[k] !== undefined) env[k] = process.env[k];
 
@@ -134,7 +135,7 @@ server.on("upgrade", (inc, socket, head) => {
   let target = null;
   try { target = new URL(inc.url, "http://relay.invalid"); } catch { return refuse(400, "Bad Request"); }
   const origin = inc.headers.origin;
-  if (origin) { let same = false; try { same = new URL(origin).host === inc.headers.host; } catch { /* bad Origin */ } if (!same) return refuse(403, "Forbidden"); }
+  if (origin) { let same = false; try { same = new URL(origin).host === ((TRUST_PROXY && inc.headers["x-forwarded-host"]) || inc.headers.host); } catch { /* bad Origin */ } if (!same) return refuse(403, "Forbidden"); }
   if (inc.method !== "GET" || String(inc.headers.upgrade ?? "").toLowerCase() !== "websocket" || !inc.headers["sec-websocket-key"]) return refuse(400, "Bad Request");
   target = relayTarget(target, { ws: true });
   if (!target) return refuse(403, "Forbidden");
