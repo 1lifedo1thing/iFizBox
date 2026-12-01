@@ -19,3 +19,16 @@ It is not in `tools/check.sh`: it needs Chromium (a run takes about 10 seconds).
 
 `CHROMIUM=<path>` picks the browser (default `chromium` on PATH). Exit codes: 0 passed, 1 a check failed, 2
 Chromium didn't start.
+
+## open.mjs: one route, a few taps, a shot
+
+    node tools/smoke/open.mjs '#/settings/signing/free-id' --mode sideload --out free-id.png
+    node tools/smoke/open.mjs '#/settings/signing/free-id' --mode sideload --text Cancel --shot before.png --out after.png
+    node tools/smoke/open.mjs '#/changes' --swipe '.page.is-top .cell:left' --out swiped.png
+
+Opens the route at 390x844, 3x, with the fake bridge and does the steps in the order given: `--tap CSS` and `--text T`
+(real mouse events), `--swipe CSS[:left|:right]` (a touch drag across the element), `--edge-back`, `--wait MS`,
+`--shot FILE`, `--eval JS`, `--answer METHOD=JSON` (what the fake bridge answers for a native call, default null).
+`--mode` is `jailbreak` (default), `sideload` or `site`. `GET /apple/status` answers `{"on":true}`. The last shot is `--out`.
+Exit 1 if a step found nothing or the page threw. A page whose rows come from native data (Changes) is empty until you
+give it `--answer` rows.
