@@ -538,7 +538,7 @@ function draw(view) {
   view.note.textContent = items.length ? "" : emptyText({ query: view.query, scope });
   if (!view.list) {
     const results = view.results ?? body;
-    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, // B525
+    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true, // B525; B531: no tvOS pill in Changes
       moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
     // B528: the sideload build's Remove (Installed's Remove from List) is for the Installed scope, where the row leaves
     view.list.canRemove = () => scopeOf(state.scope, state.data?.installed ?? new Set()) === "installed";
