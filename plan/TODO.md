@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B530** (follow-up, high) Run B529's skipped check (it was handed to the person, it shouldn't be): in Chromium (tools/readme_shots.py / capture.mjs route with the fake bridge, a local source with an Apple TV app), search for the Apple TV app and confirm the result row shows no tvOS pill; open the app and confirm its page still shows the pill. Save both shots in the journal. If Chromium won't start, fix that (another slot's browser on the CDP port) rather than skipping; fix browse.js if the check fails. | files: web/app/screens/browse.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
