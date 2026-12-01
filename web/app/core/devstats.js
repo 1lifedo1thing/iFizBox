@@ -1,9 +1,9 @@
 // Written by tools/dev_stats.py. Do not edit.
 export const DEV_STATS = {
-  "prompts": 1638,
-  "tokens": 9101558642,
-  "sessions": 2998,
-  "commits": 6616,
+  "prompts": 1661,
+  "tokens": 9128947234,
+  "sessions": 3019,
+  "commits": 6657,
   "since": "2026-11-17",
-  "updated": "2026-11-30"
+  "updated": "2026-12-01"
 };
