@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F478** Refresh/Reload nav buttons turn into Cancel while they run, instead of a header spinner. Today Home's Reload (screens/home.js withReloadSpinner, .is-reloading) shows a spinner in the nav bar; Sources' and Changes' Refresh start the reload bar without changing the button. New: tapping Refresh/Reload on Home, Sources and Changes swaps that button's label to Cancel (same bar-button style, same place) for as long as the refresh runs; tapping Cancel stops it exactly like the reload bar's Cancel (sources.js startRun's cancel / refreshInBackground returning 'cancelled'); the button goes back to Refresh/Reload when the run ends or is cancelled. Drop the header spinner (withReloadSpinner's spinner CSS). A refresh started elsewhere (launch, another tab's button) shows Cancel on the visible button too. Web site Reload (refreshWebFiles path) also shows Cancel if it can be stopped, else stays as is. Check: node --test for home/sources/changes (homereload.test.js updated), Chromium shot of each page mid-refresh showing Cancel, tap Cancel stops the bar. Add release-notes/<ID>.md. | files: web/app/screens/home.js, web/app/screens/sources.js, web/app/screens/changes.js, web/app/ios6.css, web/app/screens/homereload.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
