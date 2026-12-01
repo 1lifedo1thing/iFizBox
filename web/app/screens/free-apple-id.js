@@ -179,7 +179,7 @@ export const FINISH_FAILED = { title: "Setup Not Finished",
 // F483: the setup command left the record's key in the app's container (the shell's signing.finishKey): the record is
 // opened here and "Setup Finished" says so, with no trip to Safari. The key is forgotten once the record is taken. When
 // it can't be (a wrong key, the Keychain), the launch goes on to the Finish Setup alert as before. True: taken.
-async function takeHandedKey({ native, store, fetcher, alert }) {
+async function takeHandedKey({ native, store, fetcher, alert, file }) {
   let key;
   try { key = (await native.call("signing.finishKey", {}))?.key; } catch { return false; } // an app without it
   if (!key) return false;
@@ -187,7 +187,7 @@ async function takeHandedKey({ native, store, fetcher, alert }) {
   try { done = await adoptBundledFreeId({ native, store, fetcher, key }); } catch { done = false; }
   if (done) {
     await native.call("signing.finishKey", { forget: true }).catch(() => {});
-    writeJson(store, KEYS.freeidAsked, sealedMark(JSON.parse(await bundledText(fetcher))));
+    writeJson(store, KEYS.freeidAsked, sealedMark(file));
     await alert({ ...FINISH_DONE, buttons: ["OK"], cancel: 0 });
   }
   return done;
@@ -200,7 +200,7 @@ export async function freeIdAtLaunch({ native, store, fetcher = globalThis.fetch
   if (await adoptBundledFreeId({ native, store, fetcher }) || !sideload) return;
   const file = await waitingSealed({ store, fetcher });
   if (!file) return;
-  if (await takeHandedKey({ native, store, fetcher, alert })) return; // F483: the setup command left the key here
+  if (await takeHandedKey({ native, store, fetcher, alert, file })) return; // F483: the setup command left the key here
   if (readJson(store, KEYS.freeidAsked) === sealedMark(file)) return;
   writeJson(store, KEYS.freeidAsked, sealedMark(file));
   const { index } = await alert({ ...FINISH_ASK, buttons: ["Not Now", `Open ${DOMAIN}`], cancel: 0 });

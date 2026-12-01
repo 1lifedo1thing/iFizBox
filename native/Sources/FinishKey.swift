@@ -3,8 +3,8 @@
 // Safari goes away. The page asks for it with signing.finishKey and, once the record is taken, tells us to forget it.
 //   signing.finishKey {}                   -> { key: "<43 base64url characters>" | null }
 //   signing.finishKey { forget: true }     -> { key: null }, the file deleted
-// A file that holds no key is deleted at once. The key is only worth anything beside the sealed record, but it is
-// still not left in Documents, which file sharing shows.
+// A file that holds no key is deleted at once. A well-formed key stays until the page forgets it (the record is taken);
+// it is only worth anything beside this copy's sealed record.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
