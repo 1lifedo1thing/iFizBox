@@ -3,6 +3,7 @@
 //   node worker/node.mjs            PORT (8787), HOST (0.0.0.0), WEB (../web/app), HOST_IDS, TTL as in wrangler.toml
 //   F187: reviews (/reviews/*) in SQLite at REVIEWS_DB (reviews.db, "off" for none); REVIEWS_ADMIN, REVIEWS_SALT,
 //   REVIEW_DAILY, REPORT_HIDE as the Worker's. F312: FETCH_RATE, HOST_RATE, UPLOAD_RATE as the Worker's (src/limits.js).
+//   B538: APPLE_RELAY=1 turns on the free Apple ID relay (/apple/*, with the anisette WebSocket); APPLE_CA as below.
 //   TRUST_PROXY=1: take the host from X-Forwarded-Host (only behind a proxy that sets it).
 // iOS takes the install manifest only over HTTPS with a trusted certificate: put it behind Tailscale
 // (`tailscale serve --bg 8787`), a Cloudflare Tunnel or Caddy with a domain (worker/README.md).
@@ -12,6 +13,8 @@ import { extname, join, normalize, resolve, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import worker from "./src/index.js";
 import { guardedFetch } from "./src/ssrf-node.js";
+import { relayOn, relayTarget } from "./src/apple-relay.js";
+import tls from "node:tls";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(process.env.WEB ?? join(here, "../web/app"));
@@ -67,9 +70,18 @@ setInterval(() => { const now = Date.now(); for (const [k, e] of looked) if (e.u
 
 // B190: every fetch the proxy routes make (/api/fetch, /api/ipainfo, /api/applookup, /api/appreviews) goes through
 // the SSRF guard Cloudflare gives the Worker for free: hosts resolved and checked, redirects followed by hand.
-const env = { FETCH: guardedFetch(), HOSTED, ASSETS, LOOKUP_CACHE, HOST_IDS: process.env.HOST_IDS ?? "*", TTL: process.env.TTL ?? "600", MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB };
+// B538: Node's CA list lacks Apple's root, so gsa.apple.com failed SELF_SIGNED_CERT_IN_CHAIN: worker/apple-root-ca.pem
+// (Apple Root CA, apple.com/certificateauthority) is trusted for Apple's own hosts only, besides Node's list there.
+// APPLE_CA=<file> uses another bundle; APPLE_CA=off none (NODE_EXTRA_CA_CERTS still works).
+const appleCa = await (async () => {
+  if (process.env.APPLE_CA === "off") return undefined;
+  try { return [...tls.rootCertificates, await readFile(process.env.APPLE_CA || join(here, "apple-root-ca.pem"), "utf8")]; }
+  catch (e) { console.warn(`Apple Root CA not loaded: ${e?.message ?? e}`); return undefined; }
+})();
+const caFor = (h) => (/(^|\.)apple\.com$/.test(h) ? appleCa : undefined);
+const env = { FETCH: guardedFetch({ caFor }), HOSTED, ASSETS, LOOKUP_CACHE, HOST_IDS: process.env.HOST_IDS ?? "*", TTL: process.env.TTL ?? "600", MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB };
 // F312: the Worker's per-address limits (src/limits.js), counted in memory; FETCH_RATE, HOST_RATE, UPLOAD_RATE as its [vars].
-for (const k of ["FETCH_RATE", "HOST_RATE", "UPLOAD_RATE"]) if (process.env[k] !== undefined) env[k] = process.env[k];
+for (const k of ["FETCH_RATE", "HOST_RATE", "UPLOAD_RATE", "APPLE_RELAY"]) if (process.env[k] !== undefined) env[k] = process.env[k];
 
 // F312: the address every limit counts, as CF-Connecting-IP (a visitor's own copy of that header is dropped, or it
 // could pick its own bucket): the socket's, or, from a proxy on this machine (tailscale serve, Caddy, a Cloudflare
@@ -111,6 +123,34 @@ const server = http.createServer(async (inc, out) => {
     if (out.headersSent) { out.destroy(); return; }
     out.writeHead(500, { "Content-Type": "text/plain" }); out.end(String(e?.message ?? e));
   }
+});
+// B538: the anisette WebSocket (/apple/<anisette host>/v3/provisioning_session), which the Worker holds in
+// src/apple-relay.js. Here the upgrade is forwarded as bytes over TLS, only to ANISETTE_HOSTS and only that path
+// (relayTarget with ws), only with APPLE_RELAY on and from this site's own pages.
+server.on("upgrade", (inc, socket, head) => {
+  const refuse = (status, text) => { socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
+  socket.on("error", () => socket.destroy());
+  if (!relayOn(env)) return refuse(404, "Not Found");
+  let target = null;
+  try { target = new URL(inc.url, "http://relay.invalid"); } catch { return refuse(400, "Bad Request"); }
+  const origin = inc.headers.origin;
+  if (origin) { let same = false; try { same = new URL(origin).host === inc.headers.host; } catch { /* bad Origin */ } if (!same) return refuse(403, "Forbidden"); }
+  if (inc.method !== "GET" || String(inc.headers.upgrade ?? "").toLowerCase() !== "websocket" || !inc.headers["sec-websocket-key"]) return refuse(400, "Bad Request");
+  target = relayTarget(target, { ws: true });
+  if (!target) return refuse(403, "Forbidden");
+  const up = tls.connect({ host: target.hostname, port: 443, servername: target.hostname });
+  const end = () => { socket.destroy(); up.destroy(); };
+  up.setTimeout(20000, end);
+  up.on("error", () => { if (socket.writable) refuse(502, "Bad Gateway"); up.destroy(); });
+  up.on("close", () => socket.end());
+  socket.on("close", () => up.destroy());
+  up.on("secureConnect", () => {
+    up.setTimeout(0);
+    up.write(`GET ${target.pathname}${target.search} HTTP/1.1\r\nHost: ${target.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+      `Sec-WebSocket-Key: ${inc.headers["sec-websocket-key"]}\r\nSec-WebSocket-Version: ${inc.headers["sec-websocket-version"] ?? "13"}\r\n\r\n`);
+    if (head?.length) up.write(head);
+    up.pipe(socket); socket.pipe(up);
+  });
 });
 const port = Number(process.env.PORT ?? 8787);
 server.listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`ifizbox: http://${process.env.HOST ?? "0.0.0.0"}:${port} (web: ${WEB}${env.REVIEWS ? `, reviews: ${REVIEWS_DB}` : ""})`));

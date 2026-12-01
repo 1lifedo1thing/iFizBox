@@ -17,7 +17,7 @@ const bare = (h) => h.replace(/^\[|\]$/g, "");
 // redirected like fetch's. Options (for tests): lookup(host) → [{ address, family }], blocked(ip, host) → bool,
 // headersTimeout (ms until the answer's headers), maxRedirects.
 export function guardedFetch({ lookup = (h) => dnsLookup(h, { all: true, verbatim: true }), blocked = (ip) => blockedIp(ip),
-  headersTimeout = 30000, maxRedirects = 10 } = {}) {
+  headersTimeout = 30000, maxRedirects = 10, caFor = () => undefined } = {}) {
   async function pin(url) {
     const host = bare(url.hostname);
     if (isIp(host)) {
@@ -36,6 +36,8 @@ export function guardedFetch({ lookup = (h) => dnsLookup(h, { all: true, verbati
       const mod = url.protocol === "https:" ? https : http;
       const opts = { method, hostname: bare(url.hostname), port: url.port || undefined, path: url.pathname + url.search,
         headers, agent: false };
+      const ca = url.protocol === "https:" ? caFor(url.hostname) : undefined; // B538: extra roots for named hosts only
+      if (ca) opts.ca = ca;
       if (at) opts.lookup = (_h, o, cb) => (o?.all ? cb(null, [at]) : cb(null, at.address, at.family));
       const req = mod.request(opts, (res) => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); ok(res); });
       const fail = (e) => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); no(e); };

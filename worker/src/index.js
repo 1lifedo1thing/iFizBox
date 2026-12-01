@@ -895,7 +895,7 @@ export default {
     if (isInstallsPath(u.pathname)) return installs(req, env); // F452: install counts for Popular (src/installs.js)
     if (isReportsPath(u.pathname)) return reports(req, env); // F291: Report as Malicious (src/reports.js)
     if (isUdidPath(u.pathname)) return udid(req, env); // F253: this iPhone's UDID via a profile (src/udid.js)
-    if (isApplePath(u.pathname)) return appleRelay(req, env); // F251: Apple sign-in relay (src/apple-relay.js)
+    if (isApplePath(u.pathname)) return appleRelay(req, env, env.FETCH ? { fetcher: env.FETCH } : {}); // B538: node.mjs's guarded fetch, with Apple's root // F251: Apple sign-in relay (src/apple-relay.js)
     if (isPushPath(u.pathname)) return push(req, env); // F280: push notifications (src/push.js)
     if (isTweakIndexPath(u.pathname)) return tweakIndex(req, env, ctx); // F344: the tweak index (src/tweakindex.js)
     if (isTweakIndexFilePath(u.pathname)) return tweakIndexFile(req, env, ctx); // F398: the same as one file
