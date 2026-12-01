@@ -1111,7 +1111,7 @@ export function attachArmedDelete(ul, { rowSelector, resolve }) {
     if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy) * 2) return;
     const li = start.li;
     start = null;
-    if (dx < 0) { open(li).then(() => { if (li.classList.contains("armed")) swiped = true; }); } else if (li.classList.contains("armed")) { unarm(li); swiped = true; }
+    if (dx < 0) { swiped = true; open(li).then(() => { if (!li.classList.contains("armed")) swiped = false; }); } else if (li.classList.contains("armed")) { unarm(li); swiped = true; }
   });
   const stop = () => { start = null; };
   ul.addEventListener("pointerup", stop);
