@@ -12,7 +12,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 ### Web: browse and upgrade (in order)
 
 - [ ] **B529** tvOS badge is unreliable (user): Apple TV apps don't always show it, or the wrong rows do. B524 takes it from the IPA's saved platform in core/catalog.js. Find which rows miss it or get it wrongly (source apps with and without a saved IPA, installed apps, search results), make the rule one place that every list uses, and cover each case in a test. | files: web/app/core/catalog.js, web/app/core/ipainfo.test.js
-- [ ] **B528** (follow-up, high) Changes page: swiping left on a row in its Installed list does nothing (user, on 1.0.10, after B525). It must work exactly like the Installed page: iOS 6 shows the red Remove button to remove it from the list, later looks drag the row away, rows below slide up. Find why B525's swipe doesn't fire on the real page (wrong rows wired, gesture not attached, scroller eating it), fix, and check it in Chromium with a real horizontal touch swipe on the Changes page's Installed rows next to the Installed page's. Release note: one plain line. | files: web/app/screens/changes.js, web/app/nav/rowswipe.js, web/app/nav/rowswipe.test.js, web/app/screens/browse.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
