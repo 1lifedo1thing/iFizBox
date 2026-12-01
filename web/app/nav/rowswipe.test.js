@@ -254,3 +254,26 @@ test("reveal swipe: 1:1 up to the button's width plus a little; armed from REVEA
   assert.equal(swipeArmedReveal(-REVEAL_ARM + 1), false);
   assert.equal(swipeArmedReveal(-REVEAL_ARM), true);
 });
+
+// B536: a swipe that passes the slop before prepare answers paints nothing until it does; a null answer drops it.
+test("a slow prepare: no strip while undecided; starts once answered; null answer never paints", async () => {
+  for (const answer of [{ kind: "remove" }, null]) {
+    const t = setup();
+    let resolve;
+    const slow = fakeEl("vlist");
+    slow.append(t.row);
+    attachRowSwipe(slow, { prepare: () => new Promise((r) => { resolve = r; }), commit() {}, kindOf: (a) => a.kind });
+    slow.fire("pointerdown", t.ev(300));
+    slow.fire("pointermove", t.ev(285));
+    slow.fire("pointermove", t.ev(200));
+    await tick();
+    assert.equal(t.row.classList.contains("swiping"), false, "nothing painted while prepare is pending");
+    assert.equal(t.row._swipeBack, undefined);
+    resolve(answer);
+    await tick();
+    if (answer) {
+      assert.equal(t.row._swipeBack.dataset.kind, "remove");
+      slow.fire("pointerup", t.ev(200));
+    } else assert.equal(t.row._swipeBack, undefined);
+  }
+});
