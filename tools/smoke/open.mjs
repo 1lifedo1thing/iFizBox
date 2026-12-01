@@ -20,14 +20,17 @@
 // its Apple relay on), so the free Apple ID pages are reachable; every other /apple/ and /api/ path answers 404.
 // Exit 0 done, 1 a step found nothing or the page threw, 2 Chromium didn't start. CHROMIUM=<path> picks the browser.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, normalize, extname, resolve, dirname } from "node:path";
+import { join, normalize, extname, resolve, dirname, basename } from "node:path";
 
 const argv = process.argv.slice(2);
 const steps = [];
 const answers = {};
+let slowOn = false;
+const serve = []; // --serve FILE: the file at /fx/<its name>, "{{days:N}}" in it = N days ago (an ISO date)
 let route = null, out = "smoke-open.png", mode = "jailbreak", dir = "web/app";
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -35,6 +38,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--mode") mode = argv[++i];
   else if (a === "--dir") dir = argv[++i];
   else if (a === "--answer") { const [m, ...j] = argv[++i].split("="); answers[m] = JSON.parse(j.join("=")); }
+  else if (a === "--eval-file") steps.push({ eval: readFileSync(argv[++i], "utf8") });
+  else if (a === "--serve") serve.push(argv[++i]);
   else if (a === "--edge-back") steps.push({ edge: true });
   else if (["--tap", "--text", "--swipe", "--wait", "--shot", "--eval"].includes(a)) steps.push({ [a.slice(2)]: argv[++i] });
   else if (!route && !a.startsWith("--")) route = a;
@@ -51,6 +56,15 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/apple/status") { res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ on: true })); return; }
+  // /slow/<name>: the same file as /fx/<name>, after 8 s once /slowon was asked (to hold a refresh open for a shot)
+  if (url.pathname === "/slowon") { slowOn = true; res.writeHead(200).end("on"); return; }
+  if (url.pathname.startsWith("/slow/")) { if (slowOn) await new Promise((r) => setTimeout(r, 8000)); url.pathname = "/fx/" + url.pathname.slice(6); }
+  const fx = url.pathname.startsWith("/fx/") && serve.find((f) => basename(f) === url.pathname.slice(4));
+  if (fx) {
+    const text = (await readFile(fx, "utf8")).replace(/\{\{days:(\d+)\}\}/g, (_, n) => new Date(Date.now() - Number(n) * 864e5).toISOString());
+    res.writeHead(200, { "Content-Type": "application/json" }).end(text);
+    return;
+  }
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/apple/")) { res.writeHead(404).end(); return; }
   const path = normalize(join(ROOT, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
   if (!path.startsWith(ROOT)) { res.writeHead(403).end(); return; }
@@ -98,7 +112,9 @@ const ev = async (expr) => {
 };
 
 const BRIDGE = mode === "site" ? `try { localStorage.setItem("ifizbox.firstVisit", "later"); } catch {}`
-  : `window.ifizboxNative = { jailbreak: ${mode === "jailbreak" ? '"rootless"' : "null"}, mode: ${JSON.stringify(mode)}, call: async (m) => (${JSON.stringify(answers)})[m] ?? null };`;
+  : `window.ifizboxNative = { jailbreak: ${mode === "jailbreak" ? '"rootless"' : "null"}, mode: ${JSON.stringify(mode)}, call: async (m, p) => { const a = (${JSON.stringify(answers)})[m]; if (a !== undefined) return a;
+    if (m === "net.fetch") { if (new URL(p.url).origin !== location.origin) return { status: 404, headers: {}, body: "" }; const r = await fetch(p.url); const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (const c of b) s += String.fromCharCode(c); return { status: r.status, headers: {}, body: btoa(s) }; }
+    return null; } };`;
 
 await send("Page.enable");
 await send("Runtime.enable");

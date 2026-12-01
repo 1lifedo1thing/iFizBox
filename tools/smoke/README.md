@@ -30,5 +30,27 @@ Opens the route at 390x844, 3x, with the fake bridge and does the steps in the o
 (real mouse events), `--swipe CSS[:left|:right]` (a touch drag across the element), `--edge-back`, `--wait MS`,
 `--shot FILE`, `--eval JS`, `--answer METHOD=JSON` (what the fake bridge answers for a native call, default null).
 `--mode` is `jailbreak` (default), `sideload` or `site`. `GET /apple/status` answers `{"on":true}`. The last shot is `--out`.
-Exit 1 if a step found nothing or the page threw. A page whose rows come from native data (Changes) is empty until you
-give it `--answer` rows.
+Exit 1 if a step found nothing or the page threw.
+
+`--serve FILE` serves FILE at `/fx/<its name>`; `{{days:N}}` in it becomes the ISO date N days ago. `/slow/<name>`
+answers the same file after 8 s once `/slowon` was fetched, to hold a refresh open. `--eval-file FILE` is `--eval`
+with the JS read from a file. In sideload and jailbreak mode the fake bridge answers `net.fetch` for URLs on the
+page's own origin (others get 404), so a source served with `--serve` can be added and refreshed.
+
+### Changes recipe
+
+A page whose rows come from native data (Changes) is empty until it has rows. The recipe in `tools/smoke/`:
+
+- `changes-source.json` + `changes-seed.js`: serve the source and run the seed. The seed adds the source through
+  `backend.addSource` and records Countdown 1.6, PPSSPP 1.13.2 and StikDebug 1.0 as installed.
+- `changes-slow-source.json` + `changes-seed-slow.js`: a second, slow source, served at `/slow/`. `GET /slowon`
+  holds its refresh open for 8 s.
+- `changes-kinds.js`: run it first to record each row-swipe strip kind (`data-kind`) in `window.__kinds`; read it with
+  `--eval "window.__kinds"`.
+
+    node tools/smoke/open.mjs '#/changes' --mode sideload --serve tools/smoke/changes-source.json --eval-file tools/smoke/changes-seed.js --wait 1500 --eval "location.hash='#/sources'" --wait 500 --eval "location.hash='#/changes'" --wait 2000 --swipe '.pkg-row[data-id="com.neo.countdown"]:left' --out swiped.png
+
+The hash hop sources, then changes, after seeding makes Changes draw the seeded rows.
+
+Pitfalls: a tab page stays in the DOM after you leave it, so `.page.is-top` and `--text` can match the other tab's
+stale controls. Use a specific selector such as `.pkg-row[data-id="..."]`, or an `--eval` click.
