@@ -22,7 +22,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **F482** (follow-up, normal) Control session 9 asked the person: "In iFizBox, should the three "check skipped" items (tvOS badge B531, app-row swipe B532, swipe fixes B534) be dropped too and accepted as they are? [Drop all three / Keep them waiting]" Carry on from their answer (the session, closed while it waited: resume it with `claude --resume 2e0e7f6f-9b4d-4776-b427-0a66abe695df`). When the answer is to queue work in another project the question names, run `plan add` in that project's own checkout: the answer allows that one command there — your answer (DECIDE In iFizBox, should the three "check skipped" items (tvOS badge B531, app-row swipe B532, swipe fixes B534) be dropped too and accepted as they are? [Drop all three / Keep them waiting]): Drop all three
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js | held: yes — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
