@@ -56,7 +56,7 @@ import { installOptions } from "../core/altstore.js";
 import { ipaInstallAvailable } from "../ipa-install.js";
 import { IPA_FOOTER } from "../core/ipainstall.js";
 import { detectMode } from "../core/settings.js";
-import { apps, recordInstall } from "../core/installed.js";
+import { apps, recordInstall, notifyAppsChange } from "../core/installed.js";
 import { rememberedApps } from "../app-updates.js";
 import { ignoreVersionLabel, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
 import { openInGroup, setSourceShare, shareHeadButton } from "./handoff.js";
@@ -915,7 +915,10 @@ async function forgetAppRow(list, a) {
   if (!del) return false;
   if (del.kind === "installed") { await showAlert({ title: "Still Installed", message: del.note, buttons: ["OK"] }); return false; }
   await list.collapseItem(a.item); // the slide ends before the record goes (a redraw would cut it short)
-  try { await inst.forgetApp(r); } catch (e) { await showAlert({ title: "Error", message: e.message, buttons: ["OK"] }); }
+  try { await inst.forgetApp(r); } catch (e) {
+    await showAlert({ title: "Error", message: e.message, buttons: ["OK"] });
+    notifyAppsChange(); // drawn again with the row back
+  }
   return true;
 }
 

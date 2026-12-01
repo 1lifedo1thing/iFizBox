@@ -27,3 +27,4 @@ date app row in Changes had no swipe at all. B525's probe ran the jailbreak fake
 - A real phone was not used. "Still Installed" (`signing.isInstalled` true on a real phone) was not run: the fake
   shell has no `signing.isInstalled`, so rows came back as removable.
 - The jailbreak build's app (kind `ipa`) Remove was not run.
+- Review notes: an installed app with an upgrade waiting still swipes to Upgrade (F213), not Remove. Rows whose catalog package is gone (no state) get no Remove swipe. A failed forget redraws the list so the row comes back. Assumed the user's 1.0.10 is the sideload build (the jailbreak path worked in B525's probe); unconfirmed.
