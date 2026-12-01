@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B535** (follow-up, high) Changes swipe, two small bugs (user, testing the concept; shot .runner/uploads/20261201-092214-image.png). (1) Sideload: arm the red Remove from List button on a row in Changes > Installed, then tap All: the button stays on screen, and ends up over another row (iFizBox). Switching scope, any redraw of the list, or leaving the page must disarm it (attachArmedDelete in installed.js / its use in browse.js; changes.js draw). (2) Jailbreak: the minus swipe queues the uninstall but the row then collapses and vanishes from Changes. It must stay in the list and show it is queued, like a queued row in Browse (the queue's own marking); Undo or removing it from the queue brings the row back to normal. Take out the jailbreak collapse and Changes' hiding of queued removes (changes.js removedIds/withoutRemoved, browse.js attachQueueSwipe collapse). Check both in Chromium yourself with real touch swipes (concept seeding for sideload; jailbreak fake with an installed package), iOS 6 and iOS 7, shots in the journal. Never hand the check to the person. | files: web/app/screens/browse.js, web/app/screens/changes.js, web/app/screens/installed.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
