@@ -96,7 +96,12 @@ pub fn parse_lookup(v: &serde_json::Value) -> Result<Lookup, String> {
         Some(p) if p.is_object() => Some(PairingTarget { bundle_id: str_of(p, "bundleId"), path: str_of(p, "path") }),
         _ => None,
     };
+    let record_key = match v.get("recordKey") {
+        Some(p) if p.is_object() => Some(core::RecordKey { bundle_id: str_of(p, "bundleId"), path: str_of(p, "path"), key: str_of(p, "key") }),
+        _ => None,
+    };
     Ok(Lookup {
+        record_key,
         ipa: str_of(v, "ipa"),
         size,
         sha256: v.get("sha256").and_then(|x| x.as_str()).map(|s| s.to_string()),

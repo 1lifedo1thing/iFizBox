@@ -160,7 +160,40 @@ pub struct Lookup {
     pub name: String,
     pub version: String,
     pub pairing: Option<PairingTarget>,
+    /// F483: the sealed record's key, to leave in the app's container (given out once by the server).
+    pub record_key: Option<RecordKey>,
     pub expires_in: u64,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct RecordKey {
+    pub bundle_id: String,
+    pub path: String,
+    pub key: String,
+}
+
+// Not printed: the key opens the record the app carries.
+impl std::fmt::Debug for RecordKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "RecordKey({}: {})", self.bundle_id, self.path)
+    }
+}
+
+/// F483: the key is 43 base64url characters (the website's 32 random bytes).
+pub fn key_ok(k: &str) -> bool {
+    k.len() == 43 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Leave the record's key in the app (a failure is only said: the app asks to finish setup on the website instead).
+pub fn leave_key(
+    r: &RecordKey,
+    ui: &mut dyn Ui,
+    write: &mut dyn FnMut(&str, &[String], &str, &[u8]) -> Result<(), String>,
+) {
+    match write(&r.bundle_id, &parent_dirs(&r.path), &r.path, r.key.as_bytes()) {
+        Ok(()) => ui.say("Gave the app its key, so it finishes setup by itself."),
+        Err(m) => ui.say(&format!("Couldn't give the app its key ({m}): it asks to finish setup on the website.")),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,6 +239,11 @@ pub fn check_lookup(l: &Lookup, server: &str) -> Result<(), String> {
     if let Some(p) = &l.pairing {
         if !bundle_ok(&p.bundle_id) || container_path(&p.path).is_none() {
             return Err(format!("the server sent a bad place for the pairing file ({}: {})", p.bundle_id, p.path));
+        }
+    }
+    if let Some(r) = &l.record_key {
+        if !bundle_ok(&r.bundle_id) || container_path(&r.path).is_none() || !key_ok(&r.key) {
+            return Err(format!("the server sent a bad place or key for the record's key ({})", r.bundle_id));
         }
     }
     Ok(())
@@ -520,6 +558,10 @@ pub fn run(args: &Args, brand: &Brand, os: Os, ui: &mut dyn Ui, net: &mut dyn Ne
         dev.write_file(&p.bundle_id, &parent_dirs(&p.path), &p.path, &pairing)
             .map_err(|e| fail(EXIT_PAIRING, format!("Installed, but couldn't put the pairing file in the app: {e}")))?;
         ui.say(&import_hint(brand, &l, p));
+    }
+    // F483: on every iOS version, the key to the record the app carries
+    if let Some(r) = &l.record_key {
+        leave_key(r, ui, &mut |b, d, p, bytes| dev.write_file(b, d, p, bytes));
     }
 
     // 7. what's left on the phone

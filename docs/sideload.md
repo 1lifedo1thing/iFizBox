@@ -476,14 +476,14 @@ rest:
   iOS 27, writes the pairing file into the app's container (house_arrest `VendContainer`, the path the website chose), which
   the app takes at its next launch. When the installed app is iFizBox and the file goes to `Documents/pairingFile.plist`, the printed text says the app picks it up itself; for another app or path it gives the by-hand Import Pairing File steps. From iOS 27 it writes nothing and
   says nothing about it, as the app pairs on the phone. Then it says what's left on the phone
-  (Developer Mode, Trust the developer). The computer is trusted on every iOS, since the install needs it. It never asks for an
+  (Developer Mode, Trust the developer). The computer is trusted on every iOS, since the install needs it. With a Free Apple ID record, it also writes the key from the code's `recordKey` to `Documents/finish-key.txt` on every iOS version, after the install, so the app's first launch can open the record (docs/signing.md, "After a computer install"). It never asks for an
   Apple ID. `--check` only looks (found, trusted, Developer Mode), `--download-only` saves the IPA without an iPhone. The setup
   release published under the `setup` tag still writes the file on every iOS until the next release is published.
 - **The code** (`worker/src/setup.js`): the website uploads the signed IPA as usual (`/sign/upload`), then
   `POST /sign/setup?token=…[&bundleid=…][&pairing=<path>][&sha256=…]` gives `ABCD-2345`, 8 characters without
   look-alikes, living as long as the upload (the TTL from its `done`). `pairing=` empty writes no pairing file. The
   website never sends it, so the Worker's default `Documents/pairingFile.plist` is returned for every iOS version. The
-  command, not the Worker, skips writing it on iOS 27 and later. The Worker also serves the scripts and binaries from
+  command, not the Worker, skips writing it on iOS 27 and later. `POST /sign/setup` also takes a JSON body `{key}`: the sealed Free Apple ID record's key (43 base64url characters), which the website sends with the code. The first `GET /sign/setup/<code>` returns it once as `recordKey: {bundleId, path: "Documents/finish-key.txt", key}`, and the Worker then drops it from the code (one use, the same short life as the code). The Worker also serves the scripts and binaries from
   the GitHub release tagged `setup`.
 - **Release**: `tools/setup/release.sh --probe` names what each build needs; `--dry-run` builds into
   `tools/setup/dist`; without it, it publishes them as the `setup` release's assets (a pre-release, so the app's
@@ -510,7 +510,7 @@ by hand.
    a notification; the command asks for it.
 5. The command installs the app.
 
-The pairing is kept in memory only and is written to the app's container as `Documents/pairingFile.plist`. The app
+The pairing is kept in memory only and is written to the app's container as `Documents/pairingFile.plist`. A Free Apple ID record's key goes to `Documents/finish-key.txt` the same way. The app
 takes that file at its next launch (not when it comes back to the foreground): it keeps the pairing in place of its
 own and deletes the file, so no second pairing is needed. Until the app is next started after the file is written, it
 can show Pairing Lost (Fix).

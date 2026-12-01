@@ -169,8 +169,11 @@ async function hashOf(data) {
 // the Worker's default place, in the app's own container.
 export async function makeCode(signed, deps = {}) {
   const upload = deps.upload ?? (await import("../signing/browser.js")).uploadSigned;
-  const { fetcher = globalThis.fetch, set = () => {}, signal = null, now = Date.now } = deps;
+  const { fetcher = globalThis.fetch, set = () => {}, signal = null, now = Date.now, key = null } = deps;
   const sig = signal ? { signal } : {};
+  // F483: the record's key rides with the code (the Worker hands it to the setup command once, which leaves it in the
+  // app), so the app opens the sealed record itself. It is in the body, never the URL.
+  const keyed = key ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) } : {};
   set("Uploading");
   const up = await upload(signed.data, signed, { onProgress: (n) => set(`Uploading ${n}%`), ...sig });
   const token = /\/sign\/up\/([0-9a-f]{48})\//.exec(up.manifest)?.[1];
@@ -178,7 +181,7 @@ export async function makeCode(signed, deps = {}) {
   set("Making a code");
   const q = new URLSearchParams({ token, sha256: await hashOf(signed.data) });
   let res;
-  try { res = await fetcher(`/sign/setup?${q}`, { method: "POST", cache: "no-store", ...sig }); } catch {
+  try { res = await fetcher(`/sign/setup?${q}`, { method: "POST", cache: "no-store", ...keyed, ...sig }); } catch {
     throw new Error("The code couldn't be made: no connection to the server.");
   }
   const body = await res.json().catch(() => null);
@@ -217,7 +220,7 @@ async function run(id, ask, record = null, store = undefined, ensure = null) {
     }
     if (!state.signed) state.signed = await untilCancel(h, signForComputer(id, { ...deps, sealKey: recordKey(store) }));
     Object.assign(state, { code: null, until: 0 });
-    Object.assign(state, await untilCancel(h, makeCode(state.signed, deps)));
+    Object.assign(state, await untilCancel(h, makeCode(state.signed, { ...deps, key: recordKey(store) })));
     h.finish({ label: "Show Code", status: "Ready" });
   } catch (e) {
     if (!h.cancelled) {

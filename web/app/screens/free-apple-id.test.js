@@ -459,6 +459,32 @@ async function sealedSetup({ held = null } = {}) {
   return { mod, rec, key, newRecordKey, fetcher, native, calls, alerts, alert, store: memStore() };
 }
 
+test("F483: the key the setup command left opens the record at launch: Setup Finished, no Finish Setup, the key forgotten", async () => {
+  const { mod, rec, key, fetcher, native, calls, alerts, alert, store } = await sealedSetup();
+  const call = native.call;
+  let left = key;
+  native.call = async (m, p) => {
+    if (m === "signing.finishKey") { if (p?.forget) left = null; calls.push([m, p]); return { key: left }; }
+    return call(m, p);
+  };
+  await mod.freeIdAtLaunch({ native, store, fetcher, alert: alert() });
+  assert.deepEqual(alerts.map((a) => a.title), ["Setup Finished"]);
+  assert.deepEqual(calls.map((c) => c[0]), ["signing.finishKey", "signing.import", "signing.finishKey"]);
+  assert.deepEqual(calls.at(-1)[1], { forget: true });
+  assert.equal(left, null);
+  assert.equal(loadFreeIdentity(store).serial, "0A1B");
+  await mod.freeIdAtLaunch({ native, store, fetcher, alert: alert() }); // taken: nothing more
+  assert.equal(alerts.length, 1);
+});
+
+test("F483: a wrong key left in the app falls back to the Finish Setup alert and is kept", async () => {
+  const { mod, newRecordKey, fetcher, native, alerts, alert, store } = await sealedSetup();
+  const call = native.call;
+  native.call = async (m, p) => (m === "signing.finishKey" ? { key: newRecordKey() } : call(m, p));
+  await mod.freeIdAtLaunch({ native, store, fetcher, alert: alert(0) });
+  assert.deepEqual(alerts.map((a) => a.title), ["Finish Setup"]);
+});
+
 test("F460b: the link's key opens the sealed record and its certificate is imported, once per file", async () => {
   const { mod, rec, key, fetcher, native, calls, alerts, alert, store } = await sealedSetup();
   const { handleIncoming } = await import("../incoming.js");
@@ -509,7 +535,7 @@ test("F460b: the first launch says to finish setup, once per file; its button op
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].title, "Finish Setup");
   assert.match(alerts[0].message, /ifizbox\.com/);
-  assert.deepEqual(calls, [["app.openURL", { url: "https://ifizbox.com/#/home/settings/signing" }]]);
+  assert.deepEqual(calls.filter((c) => c[0] !== "signing.finishKey"), [["app.openURL", { url: "https://ifizbox.com/#/home/settings/signing" }]]);
 });
 
 test("F460b: a plain record (Save the IPA) is taken at launch as before, with no alert", async () => {

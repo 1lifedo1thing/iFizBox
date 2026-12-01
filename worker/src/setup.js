@@ -7,8 +7,10 @@
 //        { code: "ABCD-EFGH", expiresIn }  for a finished upload (its `done` mark); bundleid is the app whose
 //        container gets the pairing file (default: the uploaded app's own), pairing the file's path in that container
 //        (default PAIRING_PATH; empty: write none), sha256 the IPA's, which the command checks after downloading
+//        F483: a JSON body { key } (43 base64url) is the sealed Free Apple ID record's key, held with the code
 //   GET  /sign/setup/<code>
-//        { ipa, size, sha256, bundleId, name, version, pairing: { bundleId, path } | null, expiresIn }; `ipa` is the
+//        { ipa, size, sha256, bundleId, name, version, pairing: { bundleId, path } | null,
+//          recordKey: { bundleId, path, key } | null (F483: in the first lookup only, then gone from the code), expiresIn }; `ipa` is the
 //        upload's /sign/up/<token>/app.ipa. 404 { code: "gone" } once the code or its upload has expired.
 //   GET  /sign/setup.sh, /sign/setup.ps1, /sign/setup/bin/<file>
 //        the install scripts and the command's binaries: assets of the GitHub release tagged SETUP_TAG
@@ -21,6 +23,7 @@
 
 export const SETUP_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // 31 letters, no 0 O 1 I L
 export const PAIRING_PATH = "Documents/pairingFile.plist";
+export const KEY_PATH = "Documents/finish-key.txt"; // F483: where the setup command leaves the record's key (native FinishKey.swift)
 export const SETUP_TAG = "setup"; // the release tools/setup/release.sh publishes the command under
 export const SETUP_FILES = ["install.sh", "install.ps1", "SHA256SUMS",
   "ifizbox-setup-macos", "ifizbox-setup-linux-x86_64", "ifizbox-setup-linux-arm64",
@@ -34,6 +37,7 @@ const fail = (code, error, status = 400) => json({ code, error }, status);
 const text = (body, status = 404) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 const key = (c) => `setup:${c}`;
 const TOKEN = /^[0-9a-f]{48}$/;
+const RECORD_KEY = /^[A-Za-z0-9_-]{43}$/;
 const BUNDLE = /^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/;
 
 export const isSetupPath = (p) => p === "/sign/setup" || p === "/sign/setup.sh" || p === "/sign/setup.ps1" || p.startsWith("/sign/setup/");
@@ -101,6 +105,13 @@ export async function setup(req, u, env, ttl, deps) {
   if (p === "/sign/setup" && req.method === "POST") {
     const q = u.searchParams, t = q.get("token") ?? "";
     if (!TOKEN.test(t)) return fail("bad_request", "Send the upload's token (token=, 48 hex digits).");
+    // F483: the sealed Free Apple ID record's key (JSON body { key }): held with the code, given out once
+    let recordKey = "";
+    if ((req.headers.get("content-type") ?? "").includes("json")) {
+      const body = await req.json().catch(() => null);
+      recordKey = typeof body?.key === "string" ? body.key : "";
+      if (recordKey && !RECORD_KEY.test(recordKey)) return fail("bad_request", "The key is 43 base64url characters (key).");
+    }
     const up = await meta(env, `up.${t}`);
     if (!up) return fail("gone", "That upload has expired. Sign the app again.", 404);
     if (!up.done || up.failed) return fail("bad_request", "That upload isn't finished.", 409);
@@ -119,7 +130,7 @@ export async function setup(req, u, env, ttl, deps) {
       if (!(await meta(env, key(c)))) code = c;
     }
     if (!code) return fail("busy", "No free code; try again.", 503);
-    await env.HOSTED.put(key(code), "", { expirationTtl: left, metadata: { token: t, bundleId, path, sha256,
+    await env.HOSTED.put(key(code), "", { expirationTtl: left, metadata: { token: t, bundleId, path, sha256, key: recordKey,
       expires: Date.now() + left * 1000 } });
     return json({ code: showCode(code), expiresIn: left });
   }
@@ -135,10 +146,16 @@ export async function setup(req, u, env, ttl, deps) {
     if (!m) return gone();
     const up = await meta(env, `up.${m.token}`);
     if (!up?.done || up.failed) return gone();
+    const expiresIn = Math.max(0, Math.round(((Number(m.expires) || Date.now()) - Date.now()) / 1000));
+    // F483: the key is the code's one use: this answer has it, the code's later lookups don't
+    let recordKey = null;
+    if (m.key && expiresIn > 0) {
+      recordKey = { bundleId: m.bundleId, path: KEY_PATH, key: m.key };
+      await env.HOSTED.put(key(c), "", { expirationTtl: Math.max(60, expiresIn), metadata: { ...m, key: "" } });
+    }
     return json({ ipa: `${u.origin}/sign/up/${m.token}/app.ipa`, size: up.size, sha256: m.sha256 || null,
       bundleId: up.bundleId, name: up.title, version: up.version,
-      pairing: m.path ? { bundleId: m.bundleId, path: m.path } : null,
-      expiresIn: Math.max(0, Math.round(((Number(m.expires) || Date.now()) - Date.now()) / 1000)) });
+      pairing: m.path ? { bundleId: m.bundleId, path: m.path } : null, recordKey, expiresIn });
   }
   return fail("not_found", "Nothing here.", 404);
 }

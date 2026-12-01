@@ -102,6 +102,22 @@ test("makeCode: uploads, and the Worker's code reads back this IPA, its hash and
   assert.deepEqual([got.bundleId, got.size, got.pairing.bundleId], [SIGNED.bundleId, PK.length, SIGNED.bundleId]);
 });
 
+test("F483 makeCode: the record's key rides with the code and the lookup gives it out once", async () => {
+  const go = site();
+  const upload = (b, s, o) => uploadSigned(b, s, { ...o, fetcher: go });
+  const key = "k".repeat(43);
+  const { code } = await makeCode(SIGNED, { upload, fetcher: go, key });
+  const first = await (await go(`/sign/setup/${code}`)).json();
+  assert.deepEqual(first.recordKey, { bundleId: SIGNED.bundleId, path: "Documents/finish-key.txt", key });
+  const again = await (await go(`/sign/setup/${code}`)).json();
+  assert.equal(again.recordKey, null);
+  assert.equal(again.ipa, first.ipa); // the code itself still works for a retry
+  const plain = await makeCode(SIGNED, { upload, fetcher: go });
+  assert.equal((await (await go(`/sign/setup/${plain.code}`)).json()).recordKey, null);
+  const bad = await go(`/sign/setup?token=${"a".repeat(48)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "short" }) });
+  assert.equal(bad.status, 400);
+});
+
 test("makeCode: the Worker's own words when it refuses, and no connection", async () => {
   const upload = async () => ({ manifest: `https://x/sign/up/${"a".repeat(48)}/manifest.plist` });
   await assert.rejects(makeCode(SIGNED, { upload, fetcher: site() }), /That upload has expired/);

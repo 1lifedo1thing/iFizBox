@@ -156,8 +156,8 @@ The website's flow (`web/app/screens/free-apple-id.js`):
    every app signed with it stops until signed again. Cancel stops setup and revokes nothing.
 3. **Ready**: the team, certificate and profile dates, **Save for the App** (a `.zip` with the `.p12`, its password
    and the profile, which the app's Select All Files imports), **Download for a Computer Install**
-   (`screens/computer-install.js`; once an install has made a key, **Finish Setup** is the link that gives the app that
-   key; once a code shows, on iOS 27 or later and only when the website offers Phone Setup (not while Open Minis is off
+   (`screens/computer-install.js`; once an install has made a key, the code carries it to the setup command, which leaves it in the app, with **Finish Setup** as the fallback;
+   once a code shows, on iOS 27 or later and only when the website offers Phone Setup (not while Open Minis is off
    the App Store), **Install Without a Computer** follows it, sideload.md), the Developer Mode + Trust note, Refresh Profile, and Forget Free Apple ID
    (removes the key and certificate from this browser; Apple's copy isn't revoked).
 
@@ -166,13 +166,13 @@ The website's flow (`web/app/screens/free-apple-id.js`):
 website's settings link goes in as `web/transfer.link`). The Free Apple ID record goes in as `web/free-id.json`, sealed
 (`core/websign.js` sealRecord: AES-GCM with a random 256-bit key, `{"v":1,"alg":"A256GCM","iv","data"}`). No
 `ifizbox-identity.plist` goes in: it would hold the same certificate and password in the clear. The key is made once
-and kept in this browser (localStorage `ifizbox.freeid.key`); it never goes to the Worker. The IPA is uploaded
+and kept in this browser (localStorage `ifizbox.freeid.key`); it goes to the Worker once, with the code (`POST /sign/setup` with `{key}`), so the setup command's lookup can hand it to the phone; the Worker then drops it from the code. The IPA is uploaded
 (`/sign/upload`), and `POST /sign/setup` makes a code for its SHA-256 (the default bundle ID and pairing path). The code
 shows until it expires, with the two one-liners of sideload.md. On iOS 27 and later, when the website offers Phone Setup
 (the published setup script has it; not with an expired profile, and not while Open Minis is off the App Store), the code also shows **Install Without a Computer**: the
 Open Minis line with that code (sideload.md "Phone Setup"). **Make a New Code** re-uploads the same signed IPA.
-**Finish Setup** is the link `ifizbox://free-id#<key>` (Safari never sends a fragment to a server), in the group
-headed After the Install. **Save the IPA** signs a second time, apart, with the record in the clear and
+**Finish Setup** is the fallback link `ifizbox://free-id#<key>` (Safari never sends a fragment to a server), in the group
+headed After the Install; the app shows it only when it can't take the key from its container. **Save the IPA** signs a second time, apart, with the record in the clear and
 `ifizbox-identity.plist`, for other tools; its finished page has a Save the IPA button. With the profile missing or
 expired, the group's row is Refresh Profile or Sign In Again, and its footer says so. The signed IPA and the code live
 only in the page's memory: a new profile or Forget Free Apple ID drops them.
@@ -206,11 +206,11 @@ What leaves the browser (the website's): every Apple and anisette request goes t
 hosts and paths, no logging); in the sideload app there is no relay, and requests go straight to Apple and the anisette
 server. That relay path includes the Xcode app token and the developer-portal replies, but not the password or
 the private key. Download for a Computer Install sends the record out only sealed: in the signed IPA, with a key that
-stays in the browser and reaches the phone by Finish Setup's link, never through the Worker. Tests: `core/freeroute.test.js` (CSR checked with WebCrypto, the `.p12` opened by
+stays in the browser, except for one lookup of the code, which hands it to the setup command; it reaches the phone in the app's container (`Documents/finish-key.txt`), with Finish Setup's link as the fallback. Tests: `core/freeroute.test.js` (CSR checked with WebCrypto, the `.p12` opened by
 `checkP12Password` and decrypted back, a real zsign WebAssembly signing run with it, the checklist against a fake
 portal, the limit and Cancel), `screens/free-apple-id.test.js` (the alerts' effects, storage, the hand-off zip read
 back by the import's unzip, the relay check), `worker/test.mjs` (`/apple/status`). The computer install:
-`screens/computer-install.test.js` (the key, Finish Setup's link, the code from the Worker with KV in memory, the block's
+`screens/computer-install.test.js` (the key, its one-time `recordKey`, Finish Setup's link, the code from the Worker with KV in memory, the block's
 states, and when Install Without a Computer shows, including that it stays hidden while Open Minis is off the App Store), `websign-job.test.js` (the uploaded IPA's `free-id.json` decrypts with the kept key, no identity plist in it) and
 `websign-free.test.js` (the free option's entitlements in zsign's own signature).
 
@@ -232,7 +232,8 @@ Apple ID's (so Refresh Profile stays reachable). The jailbreak build never shows
   button tries again.
 - **After a computer install**: the uploaded IPA carries the Free Apple ID record as `web/free-id.json`, sealed, and no
   `ifizbox-identity.plist`, so the installed app starts with no certificate. On the first launch of a copy with a sealed
-  `free-id.json`, the app shows a **Finish Setup** alert (**Not Now** / **Open ifizbox.com**, which opens
+  `free-id.json`, the app reads the key the setup command left in its container, `Documents/finish-key.txt` (`signing.finishKey`, native `FinishKey.swift`), opens the record with it and imports its certificate and profile
+  (`signing.import` with `bundled: true`), then deletes the key file and shows **Setup Finished**; no trip to Safari. If the key can't be written, or a retry's lookup no longer has it, the app falls back to the **Finish Setup** alert (**Not Now** / **Open ifizbox.com**, which opens
   `https://ifizbox.com/#/home/settings/signing` in Safari), once per file. Tapping Finish Setup there opens
   `ifizbox://free-id#<key>`; the app opens the record with that key and imports its certificate and profile
   (`signing.import` with `bundled: true`). A certificate already held is replaced only under the rules for the identity

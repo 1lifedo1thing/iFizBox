@@ -41,6 +41,10 @@ pub fn run(args: &Args, brand: &Brand, ui: &mut dyn Ui, net: &mut dyn Net, phone
         }
     }
 
+    if let Some(r) = &l.record_key {
+        leave_key(r, ui, &mut |b, d, p, bytes| phone.write_file(b, d, p, bytes)); // F483
+    }
+
     ui.say(&format!(
         "Done. Turn on Developer Mode if it's off (Settings > Privacy & Security), trust your Apple ID under Settings > \
          General > VPN & Device Management, then open {}. You can delete Open Minis now.",
@@ -115,6 +119,7 @@ mod tests {
                 name: "Boxy".into(),
                 version: "1".into(),
                 pairing: Some(PairingTarget { bundle_id: "a.b".into(), path: "Documents/p.plist".into() }),
+                record_key: None,
                 expires_in: 60,
             })
         }
