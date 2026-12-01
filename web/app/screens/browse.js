@@ -502,14 +502,14 @@ function loadIcon(row, item) {
 // B358: `moreItems(item)` -> more hold-menu items ({ label, onClick }) after the list's own (Changes' Mark as Not Installed).
 // B525: `removeSwipe` (Changes) makes a Remove swipe work as Installed's Delete: iOS 6 shows a red Remove button, the
 // later eras drag the row off, and once queued the row collapses and the rows under it slide up.
-export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false } = {}) {
+export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
   const list = createVList(body, {
     items, rowHeight: wide ? WIDE_ROW_HEIGHT : ROW_HEIGHT, headerHeight: 23,
     createRow: wide ? createWideRow : createRow,
-    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); decorate?.(row, item); },
+    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); }, // B529: Search shows no tvOS pill
     idle: loadIcon,
   });
   list.el.classList.add("pkg-vlist"); // placeholder rows show through wherever real rows aren't drawn yet

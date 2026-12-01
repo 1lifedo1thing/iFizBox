@@ -146,7 +146,7 @@ export function render(body, route, ctx) {
   const recent = el("div", "search-recent");
   results.append(note, recent);
 
-  const list = browse.packageList(results, route, [], { letters: false });
+  const list = browse.packageList(results, route, [], { letters: false, noTv: true }); // B529: no tvOS pill in Search
   results.append(list.el);
   // F20: packages from sources the user hasn't added (Canister), under the local results.
   // B33: its rows not built for this device follow Show Incompatible too (settings.onChange below runs it again).
