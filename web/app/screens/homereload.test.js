@@ -14,7 +14,7 @@ function fakeButton(label = "Reload") {
     setAttribute(a, v) { attrs[a] = String(v); }, getAttribute: (a) => attrs[a] ?? null, removeAttribute(a) { delete attrs[a]; },
   };
 }
-const spinning = (b) => b.classList.contains("is-reloading") && b.disabled && b.attrs["aria-busy"] === "true";
+const spinning = (b) => b.attrs["aria-busy"] === "true"; // F478: guarded, no spinner
 
 test("F82: Reload spins in the button's spot, keeps the page's content, and gives the button back", async () => {
   const button = fakeButton();
@@ -33,8 +33,8 @@ test("F82: Reload spins in the button's spot, keeps the page's content, and give
     },
   });
   assert.ok(spinning(button), "the tap turns the button into the spinner at once");
-  assert.equal(button.textContent, "Reload", "the label stays (hidden by CSS), so the button needs no rebuilding");
-  assert.equal(button.attrs["aria-label"], "Reloading");
+  assert.equal(button.textContent, "Reload", "F478: no spinner: the label stays");
+  assert.ok(!button.classList.contains("is-reloading"), "F478: no header spinner class");
   assert.equal(body.children, shown, "nothing is cleared while the sources reload: no Loading screen");
   assert.deepEqual(body.children, ["head", "tiles", "links"]);
   // A second tap while it spins does nothing.
@@ -44,7 +44,6 @@ test("F82: Reload spins in the button's spot, keeps the page's content, and give
   assert.deepEqual(seen, ["refresh", "settled", "reload", "redraw"], "new versions load before Home redraws");
   assert.equal(body.children, shown, "the same page, updated where it stood");
   assert.deepEqual(body.children, ["head", "tiles, updated", "links"]);
-  assert.ok(!button.classList.contains("is-reloading"), "back to Reload");
   assert.equal(button.disabled, false);
   assert.equal(button.attrs["aria-busy"], undefined);
   assert.equal(button.attrs["aria-label"], undefined);
@@ -56,6 +55,48 @@ test("F82: a reload that fails still gives the button back", async () => {
   assert.equal(await withReloadSpinner(button, async () => { throw new Error("offline"); }), true);
   assert.ok(!spinning(button));
   assert.equal(button.attrs["aria-label"], "Reload Home");
+});
+
+test("F478: Reload/Refresh turn into the blue Cancel while a run is under the reload bar, and a tap cancels it", async () => {
+  const { setRunCancel, clearRunCancel, bindRunCancel } = await import("../nav/cancelbutton.js");
+  const events = new EventTarget();
+  const had = { add: globalThis.addEventListener, remove: globalThis.removeEventListener, dispatch: globalThis.dispatchEvent };
+  globalThis.addEventListener = events.addEventListener.bind(events);
+  globalThis.removeEventListener = events.removeEventListener.bind(events);
+  globalThis.dispatchEvent = events.dispatchEvent.bind(events);
+  try {
+    const clicks = [];
+    const handlers = [];
+    const button = fakeButton("Refresh");
+    button.addEventListener = (t, f) => handlers.push(f);
+    button.removeEventListener = () => {};
+    bindRunCancel(button);
+    const tap = () => { const e = { stopped: false, stopImmediatePropagation() { this.stopped = true; } }; for (const h of handlers) { if (e.stopped) break; h(e); } return e; };
+    handlers.push(() => clicks.push("refresh")); // the screen's own onClick, after
+    let cancelled = 0;
+    const cancel = () => { cancelled++; clearRunCancel(cancel); };
+    assert.equal(button.textContent, "Refresh");
+    setRunCancel(cancel); // a refresh started elsewhere
+    assert.equal(button.textContent, "Cancel");
+    assert.ok(button.classList.contains("done"), "the blue bar button");
+    tap();
+    assert.equal(cancelled, 1);
+    assert.deepEqual(clicks, [], "the tap cancels, it does not start a refresh");
+    assert.equal(button.textContent, "Refresh", "back when the run is cancelled");
+    assert.ok(!button.classList.contains("done"));
+    tap();
+    assert.deepEqual(clicks, ["refresh"], "idle: the tap refreshes");
+    const end = () => {};
+    setRunCancel(end);
+    assert.equal(button.textContent, "Cancel");
+    clearRunCancel(end);
+    assert.equal(button.textContent, "Refresh", "back when the run ends");
+  } finally {
+    globalThis.addEventListener = had.add;
+    globalThis.removeEventListener = had.remove;
+    globalThis.dispatchEvent = had.dispatch;
+    globalThis.ifizboxRunCancel = null;
+  }
 });
 
 test("F82: Home's Reload no longer reloads the whole page", async () => {

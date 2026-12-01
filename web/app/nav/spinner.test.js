@@ -29,7 +29,7 @@ function rules(css) {
   return out;
 }
 const all = sheets.flatMap(({ f, css }) => rules(css).map((r) => ({ ...r, f })));
-const SPINNER_SEL = /hud-spinner|reload-spinner|loading-spinner|is-reloading|badge\.spinning|source-row\.is-loading/;
+const SPINNER_SEL = /hud-spinner|reload-spinner|loading-spinner|badge\.spinning|source-row\.is-loading/;
 
 test("every spinner animation runs hud-spin at 0.96 s with linear timing, never steps()", () => {
   const users = all.filter((r) => /animation:\s*hud-spin/.test(r.body));

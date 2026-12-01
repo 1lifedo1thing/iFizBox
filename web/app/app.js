@@ -124,10 +124,10 @@ function button(spec, cls) {
   b.type = "button";
   b.className = cls;
   b.textContent = spec.label;
+  if (spec.ref) spec.ref(b); // F147: the screen keeps the button to change its label later (Installed's Wish List count); F478: before onClick, so a Cancel listener it adds runs first
   if (spec.onClick) b.addEventListener("click", spec.onClick);
   if (spec.onPress) b.addEventListener("pointerdown", spec.onPress); // touch-down (Sources' Add: Type before the Paste bubble)
   if (spec.onHold) holdButton(b, spec.onHold); // a package page's Install held: queued quietly (F392)
-  if (spec.ref) spec.ref(b); // F147: the screen keeps the button to change its label later (Installed's Wish List count)
   return b;
 }
 
