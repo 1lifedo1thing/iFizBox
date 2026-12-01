@@ -501,7 +501,7 @@ function loadIcon(row, item) {
 // compact ones.
 // B358: `moreItems(item)` -> more hold-menu items ({ label, onClick }) after the list's own (Changes' Mark as Not Installed).
 // B525: `removeSwipe` (Changes) makes a Remove swipe work as Installed's Delete: iOS 6 shows a red Remove button, the
-// later eras drag the row off, and once queued the row collapses and the rows under it slide up.
+// later eras drag the row off (the sideload build's Remove from List; the jailbreak build queues the uninstall and the row stays, marked queued).
 export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
