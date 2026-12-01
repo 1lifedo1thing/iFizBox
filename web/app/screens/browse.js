@@ -858,16 +858,15 @@ function attachQueueSwipe(listEl, route, removeList = null) {
 const canSwipeRow = (row) => !!row._item?.id && !!row._.a.getAttribute("href") && !row.classList.contains("armed")
   && !row.classList.contains("wish-row") && !row.classList.contains("is-held") && !row.closest(".editing");
 
+const REMOVE_FROM_LIST = "Remove from List"; // installed.js REMOVE (it imports this file, so not imported back)
 // F213: the sideload build's swipe, on AltStore app rows only (tweaks have no queue there): Install / Upgrade adds the
 // app page's job to the app queue quietly (no Confirm sheet, as F193), Cancel takes a queued one out; the undo bar
 // puts back what was there.
 appQueue.subscribe((e) => { if (e.type === "add" && globalThis.document) markHintSeen(); });
 function attachAppSwipe(listEl, route, removeList = null) {
   const listKey = route.tab === "sources" ? route.path[0] ?? null : null;
-  const swipe = attachRowSwipe(listEl, {
-    rowSelector: ".pkg-row",
-    canStart: (row) => canSwipeRow(row) && row._item.kind === "ipa",
-    prepare: async (row) => {
+  const rowAction = async (row) => {
+    {
       const item = row._item;
       const st = await appRowState(item);
       let action = rowSwipeAction(item, { apps: true, ...st, listKey });
@@ -878,13 +877,18 @@ function attachAppSwipe(listEl, route, removeList = null) {
         action = null;
         st.installed = "";
       }
-      if (!action && removeList && removeList.canRemove?.(item) !== false && st.installed != null && item.id !== PACKAGE) return { kind: "remove", label: "Remove", item, id: st.id, installed: st.installed, forget: true }; // B528
+      if (!action && removeList && removeList.canRemove?.(item) !== false && st.installed != null && item.id !== PACKAGE) return { kind: "remove", label: REMOVE_FROM_LIST, item, id: st.id, installed: st.installed, forget: true }; // B528; B533: Installed's wording
       return action && { ...action, item, id: st.id, installed: st.installed };
-    },
+    }
+  };
+  const swipe = attachRowSwipe(listEl, {
+    rowSelector: ".pkg-row",
+    canStart: (row) => canSwipeRow(row) && row._item.kind === "ipa",
+    // B533: under iOS 6 a Remove from List is Installed's own armed red button (attachArmedDelete below), not this strip
+    prepare: async (row) => { const a = await rowAction(row); return a?.forget && !fullSwipeEra() ? null : a; },
     kindOf: (a) => a.kind,
     // B528: Changes' installed apps swipe away as Installed's do (a full swipe, or iOS 6's red Remove button)
     full: removeList ? (row, a) => !!a.forget && fullSwipeEra() : null,
-    reveal: removeList ? (row, a) => !!a.forget && !fullSwipeEra() : null,
     commit: async (row, a) => {
       if (a.forget) return forgetAppRow(removeList, a);
       const { item, id } = a;
@@ -900,6 +904,15 @@ function attachAppSwipe(listEl, route, removeList = null) {
     },
   });
   listEl.addEventListener("pointermove", () => { if (swipe.active) markHintSeen(); }, { passive: true });
+  if (removeList) { // B533: iOS 6's Remove from List is Installed's, shared (installed.js imports this file: loaded on use)
+    import("./installed.js").then((inst) => inst.attachArmedDelete(listEl, { rowSelector: ".pkg-row", resolve: async (row) => {
+      if (!canSwipeRow(row) || row._item.kind !== "ipa") return null;
+      const a = await rowAction(row);
+      if (!a?.forget) return null;
+      const rec = (await apps().then((st) => st.all()).catch(() => [])).find((r) => r.id === a.id || r.id === a.item.id);
+      return rec ? (await inst.withInstalled([rec]))[0] : null;
+    } }));
+  }
   // B129: the hint goes on the top row whose swipe does something (often not the first app row in the sideload build:
   // iFizBox's own row tops Top 25, Changes and its own source, and has nothing to queue once installed), with that
   // swipe's control.
