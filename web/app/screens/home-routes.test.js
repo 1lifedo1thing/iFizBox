@@ -12,7 +12,6 @@ test("each of Home's plain routes has its own title", () => {
   assert.deepEqual(nav(at("featured")), { title: "Featured" });
   assert.deepEqual(nav(at("sources")), { title: "More Sources" });
   assert.deepEqual(nav(at("wishlist")), { title: "Wish List", style: "plain" });
-  assert.deepEqual(nav(at("browse", "categories")), { title: "All Categories" });
 });
 
 test("the root and unknown routes get Home's bar: About and Reload", () => {

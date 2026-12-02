@@ -61,7 +61,7 @@ test("each choice's rows: New is F124's New list, Top 25 is Popular ranked and c
 test("routes below Browse: Roulette, All Categories, a collection; the root's title is plain Browse", () => {
   assert.deepEqual(browsePage(["browse"]), { page: "root" });
   assert.deepEqual(browsePage(["browse", "roulette"]), { page: "roulette" });
-  assert.deepEqual(browsePage(["browse", "categories"]), { page: "categories" });
+  assert.deepEqual(browsePage(["browse", "categories"]), { page: "browse" }, "All Categories is gone: Not Found");
   assert.deepEqual(browsePage(["browse", "collection:lock-screen"]), { page: "collection", value: "lock-screen" });
   assert.deepEqual(browsePage(["browse", "collection:nope"]), { page: "browse" }, "an unknown collection: Not Found");
   assert.deepEqual(browsePage(["browse", "roulette", "package:com.x"]), { page: "browse" }, "Roulette's View: a package page");
@@ -70,7 +70,6 @@ test("routes below Browse: Roulette, All Categories, a collection; the root's ti
   assert.equal(root.title, "Browse", "the back button above it reads Browse");
   assert.equal(root.titleView, undefined, "no control in the title's place: it overlapped Back");
   assert.equal(nav({ tab: "home", path: ["browse", "roulette"] }).title, "Roulette");
-  assert.equal(nav({ tab: "home", path: ["browse", "categories"] }).title, "All Categories");
   assert.equal(nav({ tab: "home", path: ["browse", "collection:make-it-yours"] }).title, "Make It Yours");
   assert.equal(nav({ tab: "home", path: ["browse", "roulette", "package:com.x"] }).right.label, "Install");
   assert.match(BROWSE_SUBTITLE, /New/);
