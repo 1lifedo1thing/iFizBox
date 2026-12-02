@@ -362,7 +362,9 @@ export const ROULETTE_TYPES = {
     { label: "Utility", icon: "Utilities", test: (r) => ["Utilities", "Developer"].includes(browseCategory(r)) },
     { label: "Photo", icon: "Multimedia", test: (r) => browseCategory(r) === "Photo & Video" },
     { label: "Social", icon: "Social", test: (r) => browseCategory(r) === "Social" },
-    { label: "Fun", icon: "Entertainment", test: (r) => ["Entertainment", "Lifestyle", "Other"].includes(browseCategory(r)) },
+    { label: "Fun", icon: "Entertainment", test: (r) => ["Entertainment", "Lifestyle"].includes(browseCategory(r)) },
+    // Browse's Other and the no-category row (F486), e.g. every fastsign.dev app: no other slice spins them.
+    { label: "Other", icon: "Packaging", test: (r) => ["Other", "(No Section)"].includes(browseCategory(r)) },
   ],
 };
 export const ROULETTE_VIBES = ["Useful", "Pretty", "Silly", "Tiny", "Clever", "Hidden Gem"];

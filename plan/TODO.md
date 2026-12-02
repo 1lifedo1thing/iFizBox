@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F487** App Roulette (apps builds): add an 'Other' slice to the type wheel (ROULETTE_TYPES.apps) for apps in Browse's Other and in F486's new no-category row (e.g. all fastsign.dev apps), which no slice spins today once F486 lands. Take 'Other' out of the Fun slice so Fun is Entertainment + Lifestyle. Pick a fitting section icon. Check: node --test (browse-f154.test.js updated); Chromium shot of the roulette wheel. | files: web/app/core/catalog.js, web/app/core/browse-f154.test.js | after: F486 | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)

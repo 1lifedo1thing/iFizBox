@@ -124,6 +124,20 @@ test("roulettePool: the wheel's types with their free packages, the paid ones ap
   assert.ok(apps.every((t) => t.rows.every((r) => r.kind === "ipa")), "apps only");
 });
 
+test("roulette apps: Other slice takes Other and no-category apps; Fun is Entertainment + Lifestyle", () => {
+  const rows = [
+    { id: "o1", name: "Misc", section: "Apps (Other)" },
+    { id: "o2", name: "Nocat", section: "Apps (No Section)" },
+    { id: "e1", name: "Show", section: "Apps (Entertainment)" },
+    { id: "l1", name: "Life", section: "Apps (Lifestyle)" },
+  ];
+  const pool = roulettePool(rows, { jailbroken: false });
+  const of = (label) => pool.find((t) => t.label === label).rows.map((r) => r.id).sort();
+  assert.deepEqual(of("Other"), ["o1", "o2"]);
+  assert.deepEqual(of("Fun"), ["e1", "l1"]);
+  assert.equal(pool.find((t) => t.label === "Other").icon, "Packaging");
+});
+
 test("spinPick: every spin lands on a package the catalog has, on a type that has packages", () => {
   for (const jailbroken of [true, false]) {
     const c = loaded();
