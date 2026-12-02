@@ -23,7 +23,7 @@ test("altstore: fixture JSON parses into catalog rows, newest version the phone 
   const rows = c.list(KEY);
   assert.deepEqual(rows.map((r) => [r.id, r.name, r.version, r.section, r.kind]), [
     ["dev.example.emu", "Emu", "1.5", "Apps (Games)", "ipa"], // 2.0 needs iOS 17: hidden
-    ["dev.example.legacy", "Legacy", "3.1", "Apps", "ipa"],
+    ["dev.example.legacy", "Legacy", "3.1", "Apps (No Section)", "ipa"],
     ["dev.example.signed", "Signed", "1.0", "Apps (Utilities)", "ipa"],
   ]);
   const emu = rows[0];

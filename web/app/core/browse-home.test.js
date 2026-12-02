@@ -17,7 +17,8 @@ test("browseCategory: AltStore categories and APT sections land in one short lis
   assert.equal(cat(appSection("utilities")), "Utilities");
   assert.equal(cat(appSection("photo-video")), "Photo & Video");
   assert.equal(cat(appSection("developer")), "Developer");
-  assert.equal(cat(appSection(null)), "Other");
+  assert.equal(cat(appSection(null)), "(No Section)");
+  assert.equal(cat(appSection("other")), "Other");
   assert.equal(cat(appSection("other")), "Other");
   assert.equal(cat(appSection("weird-new-one")), "Other", "an app category we don't know is still an app");
   // APT sections, Cydia's names after sectionName

@@ -164,7 +164,7 @@ function sectionTest(section) {
 // by its simple name ("Themes (SpringBoard)" -> themes). APT sections with no category here (Libraries, System
 // packages, Packaging...) stay out of Browse; All Packages still lists them.
 export const BROWSE_CATEGORIES = ["Games", "Emulators", "Entertainment", "Photo & Video", "Social", "Lifestyle",
-  "Utilities", "Developer", "Themes", "Tweaks", "Other"];
+  "Utilities", "Developer", "Themes", "Tweaks", "Other", "(No Section)"];
 // Categories only a jailbroken phone can install: hidden while Not Jailbroken (F37).
 const JAILBREAK_CATEGORIES = new Set(["Themes", "Tweaks"]);
 const BROWSE_OF = {
@@ -187,7 +187,8 @@ const EMULATOR_WORD = /\bemulat(?:or|ors|ion)\b/i;
 export function browseCategory(row) {
   const s = String(row?.section ?? "").trim().toLowerCase();
   const inner = s.match(/^apps \((.*)\)$/);
-  const cat = BROWSE_OF[inner ? inner[1] : s] ?? (inner ? "Other" : BROWSE_OF[simpleSection(s)]) ?? null;
+  if (inner && inner[1] === "no section") return "(No Section)"; // an AltStore app whose source gives no category
+  const cat = BROWSE_OF[inner ? inner[1] : s] ??(inner ? "Other" : BROWSE_OF[simpleSection(s)]) ?? null;
   if (cat && EMULATED.has(cat) && (EMULATOR_WORD.test(row.name ?? "") || EMULATOR_WORD.test(row.short ?? ""))) return "Emulators";
   return cat;
 }

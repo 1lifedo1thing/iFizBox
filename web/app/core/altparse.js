@@ -296,11 +296,12 @@ export function parseAltSource(input) {
 }
 
 // AltStore's categories -> iFizBox sections, under "Apps" so Search's Apps scope finds them (core/catalog.js
-// SECTION_GROUPS): "Apps (Games)", "Apps (Photo & Video)"; none: "Apps".
+// SECTION_GROUPS): "Apps (Games)", "Apps (Photo & Video)"; none: "Apps (No Section)" (Cydia's wording for a
+// package with no section; Browse lists these in their own row).
 const CATEGORY = { developer: "Developer", entertainment: "Entertainment", games: "Games", lifestyle: "Lifestyle",
   other: "Other", "photo-video": "Photo & Video", social: "Social", utilities: "Utilities" };
 export function appSection(category) {
-  if (!category) return "Apps";
+  if (!category) return "Apps (No Section)";
   const c = CATEGORY[category] ?? category.charAt(0).toUpperCase() + category.slice(1);
   return `Apps (${c})`;
 }
