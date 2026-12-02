@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **V42** (follow-up, critical) Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
@@ -21,7 +22,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **F485** (follow-up, normal) Control session 12 asked the person: "Should iFizBox publish a new release (1.1.1) now with the Refresh/Cancel buttons and the Free Apple ID changes made since 1.1.0? [Release now (recommended) / Wait for more changes]" Carry on from their answer (the session, closed while it waited: resume it with `claude --resume d778ad9f-e1d6-4cf5-9356-90ea46409202`). When the answer is to queue work in another project the question names, run `plan add` in that project's own checkout: the answer allows that one command there — your answer (DECIDE Should iFizBox publish a new release (1.1.1) now with the Refresh/Cancel buttons and the Free Apple ID changes made since 1.1.0? [Release now (recommended) / Wait for more changes]): Release now
 - [ ] **C76** (follow-up, low) The other IndexedDB stores still handle an ended transaction their own way: core/myipas.js and signing/identity.js show 'IndexedDB aborted' with no retry, and core/changes.js keeps its own copy of the retry; move all three onto idbRunner in core/cache.js (added by B497). Check: node --test web/app/core web/app/signing | files: web/app/core/cache.js, web/app/core/changes.js, web/app/core/changes.test.js, web/app/core/myipas.js, web/app/signing/identity.js | held: yes — asked to cancel after 6 min: if it was stopped, what was done is on the newest wip/C76 branch, go on from there
 ### Parked
 
