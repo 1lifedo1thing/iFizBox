@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.1.1",
+          "date": "2026-12-02T03:12:39Z",
+          "localizedDescription": "Refresh and Reload turn into a Cancel button while sources refresh, and a tap stops it.\nSmaller fixes: the bottom bar shows only progress, and Home has no spinner there.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.1.1/iFizBox.ipa",
+          "size": 32636330,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.1.0",
           "date": "2026-12-01T14:39:58Z",
           "localizedDescription": "Swiping a row in Changes now works like Installed, and queues the uninstall in the jailbreak app.\nThe tvOS badge no longer shows in Search or Changes.",
