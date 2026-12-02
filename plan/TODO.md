@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F486** Browse: AltStore apps whose source gives no category (e.g. all 18,796 from fastsign.dev/repo.json) are mixed into Other with real 'other' packages. Give them their own Browse row, the way Cydia lists section-less packages under '(No Section)': appSection(null) gives a distinct section, browseCategory maps it to a new last BROWSE_CATEGORIES entry (wording in Cydia's style). No network lookups. Check: node --test (catalog/browse tests updated); Chromium shot of Browse with a category-less test source. | files: web/app/core/altparse.js, web/app/core/catalog.js, web/app/core/browse-home.test.js | model: sonnet
 - [ ] **B540** Queue doesn't update while an install runs: user added an item to the queue while an app was installing; it didn't show in the Queue (list/badge) until they tapped 'Return to iFizBox' on the install log page. Find why queue changes made during a running install (apprun/queuerun progress page) don't re-render the Queue, and make the Queue update at once. Check: Chromium smoke (fake bridge) — start an install, add to queue from another tab/page, Queue shows it before Return; add a node --test. | files: web/app/app-queue.js, web/app/screens/apprun.js, web/app/screens/queuerun.js, web/app/nav/progress.js
 ### Research (any time, parallel)
 
