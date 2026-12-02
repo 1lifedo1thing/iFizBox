@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appChromeState, initAppQueueChrome, updateAppChrome, setAppChromeManaging } from "./queue.js";
+import { queuedBesideRun, appChromeState, initAppQueueChrome, updateAppChrome, setAppChromeManaging } from "./queue.js";
 import { createAppQueue } from "../core/appqueue.js";
 
 // ---- a small fake DOM: barButton's element, the left slot, the Wish List button ----------------------------------
@@ -94,4 +94,12 @@ test("Installed starts the chrome without a jailbreak, and Manage tells it when 
   const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
   assert.match(src, /recordsApps\(\)[^\n]*initAppQueueChrome\(ctx\)/);
   assert.match(src, /setAppChromeManaging\(on\)/);
+});
+
+test("B540: an app queued while a run is up shows the Q'd badge at once; the run's own jobs don't", () => {
+  assert.deepEqual(appChromeState({ size: 3, running: true, waiting: 1 }), { badge: "Q'd", button: false });
+  assert.deepEqual(appChromeState({ size: 2, running: true, waiting: 0 }), { badge: null, button: false });
+  const list = [job("a"), job("b")];
+  assert.deepEqual(queuedBesideRun(list, new Set(["a"])).map((j) => j.id), ["b"]);
+  assert.deepEqual(queuedBesideRun(list, null), []);
 });

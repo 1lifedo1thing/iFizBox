@@ -474,9 +474,15 @@ export const appQueueRunning = () => appRunning; // B66: Manage says so instead 
 const appChrome = { ctx: null, queue: appQueue, managing: false };
 
 // What the chrome shows for a state. -> { badge: "Q'd" | null, button: boolean }
-export function appChromeState({ size = 0, confirmOpen = false, running = false, managing = false } = {}) {
-  return { badge: size > 0 && !confirmOpen && !running ? "Q'd" : null, button: size > 0 && !running && !managing };
+// B540: `waiting` is what was queued while a run is up: the badge shows it at once (the button waits for the run's end,
+// Confirm can't open over the run).
+export function appChromeState({ size = 0, confirmOpen = false, running = false, managing = false, waiting = 0 } = {}) {
+  return { badge: (size > 0 && !confirmOpen && !running) || (running && waiting > 0) ? "Q'd" : null, button: size > 0 && !running && !managing };
 }
+
+// B540: the jobs queued that the running run does not hold (it was started with runIds).
+export const queuedBesideRun = (list, runIds) => (runIds ? (list ?? []).filter((j) => !runIds.has(j.id)) : []);
+let appRunIds = null;
 
 export function initAppQueueChrome(ctx, { queue = appQueue } = {}) {
   appChrome.ctx = ctx;
@@ -510,7 +516,8 @@ export function updateAppChrome({ left, open = () => openAppConfirm(appChrome.qu
   if (!appChrome.ctx && !left) return null; // not started (the jailbreak app: updateChrome follows apt's queue)
   left ??= installedRootLeft();
   const s = appChromeState({ size: appChrome.queue.size, confirmOpen: Boolean(appConfirm) || Boolean(appChrome.starting),
-    running: appRunning, managing: appChrome.managing });
+    running: appRunning, managing: appChrome.managing,
+    waiting: appRunning ? queuedBesideRun(appChrome.queue.list(), appRunIds).length : 0 });
   appChrome.ctx?.setBadge?.("installed", s.badge);
   if (appChrome.ctx) updateHint({ queued: appChrome.queue.size > 0, badge: Boolean(s.badge), open }); // F272
   if (!left) return s;
@@ -701,6 +708,7 @@ export async function runAppQueue(jobs, { queue = appQueue, install = installApp
   installedIds = withInstalledIds } = {}) {
   if (appRunning) return 0;
   appRunning = true;
+  appRunIds = new Set((jobs ?? []).map((j) => j.id));
   updateAppChrome();
   let done = 0;
   try {
@@ -754,6 +762,7 @@ export async function runAppQueueRun(jobs, { queue = appQueue, record = recordAp
   installedIds = withInstalledIds } = {}) {
   if (appRunning) return null;
   appRunning = true;
+  appRunIds = new Set((jobs ?? []).map((j) => j.id));
   updateAppChrome();
   let held = null;
   try {
