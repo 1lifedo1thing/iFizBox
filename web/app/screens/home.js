@@ -265,7 +265,6 @@ export const showsThemes = (type) => type !== "none";
 export function browsePage(path) {
   if (path.length === 1) return { page: "root" };
   if (path.length === 2 && path[1] === "roulette") return { page: "roulette" };
-  if (path.length === 2 && path[1] === "categories") return { page: "categories" };
   if (path.length === 2 && path[1].startsWith("collection:") && collection(path[1].slice(11))) return { page: "collection", value: path[1].slice(11) };
   if (path.length === 2 && browseList(path[1])) return { page: "list", value: path[1] };
   if (path.length === 2 && path[1].startsWith("category:")) return { page: "category", value: path[1].slice(9) };
@@ -293,9 +292,8 @@ const ROUTES = [
 // Browse's pages (F46, browsePage's `page`), the same way: `match` is the page, null for browse.js's own pages.
 const BROWSE_ROUTES = [
   { match: "root", nav: () => browse.browseHomeNav(), // F154: "Browse", the Featured / New / Top 25 drop-down as its title
-    render: (body, route) => browse.renderBrowseHome(body, route, { jailbroken: showsThemes(settings.deviceType()), featured: featuredRows, headers: dayHeaders }) },
+    render: (body, route) => browse.renderBrowseHome(body, route, { jailbroken: showsThemes(settings.deviceType()), featured: featuredRows, headers: dayHeaders, groups: browseGroups }) },
   { match: "roulette", nav: () => roulette.nav(), render: (body, route) => roulette.render(body, route, { jailbroken: showsThemes(settings.deviceType()) }) },
-  { match: "categories", nav: () => ({ title: "All Categories" }), render: (body) => renderCategories(body) },
   { match: "collection", nav: (route, b) => ({ title: collection(b.value).title, style: "plain" }),
     render: (body, route, ctx, b) => {
       const c = collection(b.value);
@@ -991,36 +989,28 @@ function renderFeatured(body) {
 // Browse's own page: F124's lists (New, Recently Updated, Popular, Featured, Free Apps / Tweaks / Themes), then the
 // merged categories (core/catalog.js mergeCategories) with their counts. The catalog leaves Themes and Tweaks out
 // while Settings > Device is Not Jailbroken, and so do the lists (browseListsFor).
-// F154: Browse's page is browse.js renderBrowseHome now; this is its All Categories row's page: the categories first,
-// then F124's lists. Placeholder rows while the catalog answers.
-async function renderCategories(body) {
-  const box = el("div");
-  box.append(placeholder("page", 8));
-  body.append(box);
-  let cats;
-  try {
-    await catalog.ensure();
-    cats = await catalog.categories();
-  } catch (e) {
-    box.replaceChildren(note(e.message));
-    return;
-  }
-  const [lists, rest] = browseGroups(cats, { jailbroken: showsThemes(settings.deviceType()) });
-  box.replaceChildren(grouped([rest, { ...lists, header: "Lists" }]));
-}
+// Browse's page is browse.js renderBrowseHome: it draws browseGroups' rows below the Collections.
 
 // Home's Browse tile's second line.
 export const BROWSE_SUBTITLE = "Featured, New, Top 25, Roulette";
 
 // The groups of Browse's page for `cats` ([{ name, count }]): the lists (Free Tweaks and Themes only `jailbroken`),
 // then the categories.
-export function browseGroups(cats, { jailbroken = true } = {}) {
-  const lists = { rows: browseListsFor(jailbroken).map((l) => ({ label: l.title, href: format({ tab: "home", path: ["browse", l.id] }) })),
-    footer: `New and Recently Updated reach back ${FRESH_DAYS} days. Popular: the best rated first, then what the most sources list.` };
+// Each row has its section icon, as the Collections rows do (browse-icon-row), and the last list row is All Packages.
+const LIST_ICON = { new: "Addons", updated: "Repositories", popular: "Social", featured: "Entertainment",
+  "free-apps": "Utilities", "free-tweaks": "Tweaks", "free-themes": "Themes" };
+const iconRow = (row, src) => ({ ...row, icon: { src }, cls: "browse-icon-row" });
+// `iconOf(category name)` gives a category's icon URL (browse.js passes core/sectionicons.js, kept out of Home's static imports).
+export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/sections/unknown.png" } = {}) {
+  const lists = { rows: [...browseListsFor(jailbroken).map((l) => iconRow({ label: l.title, href: format({ tab: "home", path: ["browse", l.id] }) },
+    `icons/sections/${LIST_ICON[l.id] ?? "unknown"}.png`)),
+  iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png")], // the route Featured's row uses
+  footer: `New and Recently Updated reach back ${FRESH_DAYS} days. Popular: the best rated first, then what the most sources list.` };
   if (!cats.length) return [lists, { footer: "Add a source to browse its packages." }];
   return [lists, {
     header: "Categories",
-    rows: cats.map((c) => ({ label: c.name, detail: String(c.count), href: format({ tab: "home", path: ["browse", `category:${c.name}`] }) })),
+    rows: cats.map((c) => iconRow({ label: c.name, detail: String(c.count), href: format({ tab: "home", path: ["browse", `category:${c.name}`] }) },
+      iconOf(c.name))),
   }];
 }
 

@@ -25,7 +25,7 @@ import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
-import { packageIcon } from "../core/sectionicons.js";
+import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
 import { displayName, releaseDepiction } from "../core/sources.js";
 import { insecureNote } from "../core/sources.js"; // F220
@@ -2673,7 +2673,10 @@ async function drawFeatured(page, turn) {
   const collections = grouped([{ header: "Collections", rows: collectionsFor(jailbroken).map((c) => ({
     label: c.title, subtitle: c.subtitle, href: format({ tab: route.tab, path: [...route.path, `collection:${c.id}`] }),
     icon: { src: SECTION_ICON(c.icon) }, cls: "browse-icon-row" })) }]);
-  const all = grouped([{ rows: [{ label: "All Categories", href: format({ tab: route.tab, path: [...route.path, "categories"] }) }] }]);
+  // The Lists, All Packages and every category (home.js browseGroups) sit here, the categories once the catalog answers.
+  const all = el("div", "browse-all");
+  const drawAll = (cats) => all.replaceChildren(grouped(page.groups(cats, { jailbroken, iconOf: (name) => sectionIconUrl(name) ?? UNKNOWN_ICON })));
+  if (page.groups) drawAll([]);
   body.append(heroSlot, roulette, freshGroup, collections, all);
 
   let popular = [], featured = [], fresh = [];
@@ -2687,6 +2690,8 @@ async function drawFeatured(page, turn) {
   } catch (e) {
     if (turn === page.turn) heroSlot.replaceChildren(note(e.message));
   }
+  if (turn !== page.turn || !body.isConnected) return;
+  if (page.groups) drawAll(await catalog.categories().catch(() => []));
   if (turn !== page.turn || !body.isConnected) return;
   // Tweak of the Day: the sources' featured packages and the popular ones, of this build's kind when there are any.
   const pool = [...featured, ...popular];
