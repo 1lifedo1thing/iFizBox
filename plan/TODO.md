@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F490** Build the option a person approves on concept K16's page: Browse: Collections, the lists group and Categories merged into one Categories group | files: web/app/screens/browse.js, web/app/screens/home.js, web/app/core/catalog.js — approved (https://claude.ai/artifact/D58cbt63SMbKb8xq6ybJY4): Build it as shown: one Categories group (Tweaks + Lock Screen/Home Screen/Keyboard, Themes + Make It Yours first when jailbroken; subtitles and counts; All Packages last); drop Collections that repeat categories, and the lists group (New, Recently Updated, Popular, Featured, Free Apps/Tweaks/Themes). Concept code: branch concept/browse-categories (home.js browseGroups, browse.js drawFeatured).
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)

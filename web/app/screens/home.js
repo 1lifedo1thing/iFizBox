@@ -1015,7 +1015,7 @@ export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/se
   for (const name of ["Tweaks", "Themes"]) {
     const c = cats.find((x) => x.name === name);
     if (c) lead.push(catRow(c));
-    lead.push(...subRows(name));
+    if (c) lead.push(...subRows(name)); // no sub-rows under a category the catalog lacks
   }
   const all = iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png"); // the route Featured's row uses
   return [{ header: "Categories", rows: [...lead, ...rows, all], ...(cats.length ? {} : { footer: "Add a source to browse its packages." }) }];

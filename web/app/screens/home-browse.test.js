@@ -55,9 +55,10 @@ import { createStacks } from "../nav/stack.js";
 import { parse } from "../router.js";
 
 test("Browse rows push one page above Browse, so Back returns to Browse", () => {
-  const [group] = browseGroups([{ name: "Games", count: 3 }]);
+  const [group] = browseGroups([{ name: "Games", count: 3 }, { name: "Tweaks", count: 2 }, { name: "Themes", count: 1 }]);
   const rows = group.rows.filter((r) => r.label !== "All Packages");
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 7);
+  assert.deepEqual(browseGroups([])[0].rows.map((r) => r.label), ["All Packages"], "no sub-rows without their category");
   for (const r of rows) {
     const stacks = createStacks({ tabs: ["home", "sources"], create: (tab, path) => ({ path }) });
     stacks.sync({ tab: "home", path: ["browse"] });

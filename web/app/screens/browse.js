@@ -2690,8 +2690,10 @@ async function drawFeatured(page, turn) {
   if (turn !== page.turn || !body.isConnected) return;
   if (page.groups) {
     const cats = await catalog.categories().catch(() => []);
+    drawAll(cats);
+    if (turn !== page.turn || !body.isConnected) return;
     const subs = subCollectionsFor(jailbroken);
-    counts = Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.collection(s.id).catch(() => [])).length])));
+    counts =Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.collection(s.id).catch(() => [])).length])));
     drawAll(cats);
   }
   if (turn !== page.turn || !body.isConnected) return;
