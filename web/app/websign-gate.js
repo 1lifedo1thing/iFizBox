@@ -53,6 +53,14 @@ export async function acceptWebsiteInstalls({ alert = showAlert, storage = store
 
 export const packageLink = (id) => `ifizbox://package?id=${encodeURIComponent(String(id))}`;
 
+// F493: a page opened from a shared /app?id=…&source=… link keeps that source, so Install in iFizBox sends
+// ifizbox://app?id=…&source=… (a phone without the source adds it first). app.js sets it before it rewrites the URL.
+let sharedAppSource = null;
+export const setSharedAppSource = (url) => { sharedAppSource = url || null; };
+export const sharedAppSourceOf = () => sharedAppSource;
+export const appOpenLink = (id, source) =>
+  `ifizbox://app?id=${encodeURIComponent(String(id))}&source=${encodeURIComponent(String(source))}`;
+
 // ifizbox://package?id=<id> -> the id, or null.
 export function packageIdOf(link) {
   let id = null;
@@ -79,7 +87,10 @@ export const WEBSITE_OFF_SUBTITLE = "Slow, and can fail on big apps: tap to read
 // installRows makes), Install on the Website (greyed out until accepted; once accepted it runs `install`).
 export function siteGateRows({ id, install, download = null, open = (u) => { location.href = u; }, alert = showAlert, storage = store() }) {
   const on = websiteInstallsOn(storage);
-  const rows = [{ label: `Install in ${NAME}`, subtitle: IN_IFIZBOX_SUBTITLE, onClick: () => open(packageLink(id ?? idFromHash() ?? "")) }];
+  const rows = [{ label: `Install in ${NAME}`, subtitle: IN_IFIZBOX_SUBTITLE, onClick: () => {
+    const appId = id ?? idFromHash() ?? "";
+    open(sharedAppSource && appId ? appOpenLink(appId, sharedAppSource) : packageLink(appId));
+  } }];
   if (download) rows.push(download);
   rows.push({ label: "Install on the Website", subtitle: on ? WEBSITE_ON_SUBTITLE : WEBSITE_OFF_SUBTITLE, cls: on ? null : "websign-off",
     onClick: async (e) => {

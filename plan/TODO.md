@@ -21,7 +21,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **F493** (follow-up, low) The website's Install in iFizBox button on an app's page (ifizbox://package?id=…) drops the app's source=; send ifizbox://app?id=…&source=… when the page was opened from a shared /app link, so a phone without that source adds it first (F492 added the ifizbox://app route). | files: web/app/websign-gate.js, web/app/screens/altstore.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js

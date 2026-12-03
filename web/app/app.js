@@ -42,7 +42,7 @@ import { createPrefsMirror } from "./settings.js";
 import { keepRoute, ROUTE_KEY, routeFailure } from "./core/installroute.js"; // B218
 import { nativeBridge } from "./native.js";
 import { NAME } from "./brand.js";
-import { takeInstallParam, askFromInstallLink, launchRefresh } from "./websign-gate.js";
+import { takeInstallParam, askFromInstallLink, launchRefresh, setSharedAppSource } from "./websign-gate.js";
 import { notIphonePage } from "./core/platform.js";
 import { showNotIphone } from "./screens/notiphone.js";
 import { handoffRecent } from "./handoffclock.js";
@@ -519,6 +519,7 @@ if (isAddPath(location.pathname)) {
 // F469: with &source= it starts on Search and the page opens once that source is there (app-link.js, below).
 const appFrom = isAppPath(location.pathname) ? parseAppLink(location.search) : null;
 if (isAppPath(location.pathname)) {
+  setSharedAppSource(appFrom?.source); // F493: Install in iFizBox sends the source along
   const at = appFrom ? format({ tab: "search", path: appFrom.source ? [] : [`package:${appFrom.id}`] }) : "";
   history.replaceState(null, "", location.pathname.replace(/app\/?$/, "") + at);
 }

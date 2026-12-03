@@ -233,3 +233,17 @@ test("app pitch doesn't overclaim: signing stays on the iPhone, our server sends
     assert.match(m, /Our server only sends iOS the install prompt/);
   }
 });
+
+// F493: a page opened from a shared /app link keeps its source for Install in iFizBox.
+test("Install in iFizBox sends ifizbox://app with the shared source, ifizbox://package without", async () => {
+  const { setSharedAppSource } = await import("./websign-gate.js");
+  const opened = [];
+  const row = () => siteGateRows({ id: "com.a.b", install: () => {}, open: (u) => opened.push(u), storage: memory() })[0];
+  row().onClick();
+  setSharedAppSource("https://a.example/apps.json");
+  row().onClick();
+  setSharedAppSource(null);
+  row().onClick();
+  assert.deepEqual(opened, ["ifizbox://package?id=com.a.b",
+    "ifizbox://app?id=com.a.b&source=" + encodeURIComponent("https://a.example/apps.json"), "ifizbox://package?id=com.a.b"]);
+});
