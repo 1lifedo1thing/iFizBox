@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F494** Share sheet on an app's or source's page (screens/handoff.js shareItems): put the 'Share iFizBox link' tile first, drawn with iFizBox's real app icon (the site's own icon file) instead of the blue letter tile; rename 'Copy Link' (the source URL) to 'Copy Source Link'. Name via brand.js NAME, never spelled. Check: handoff.test.js order/labels, smoke shot of the app page's share sheet. | files: web/app/screens/handoff.js, web/app/screens/handoff.test.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
