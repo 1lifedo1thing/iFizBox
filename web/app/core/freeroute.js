@@ -284,6 +284,7 @@ export function freeEntitlements(appEnts = {}, profile) {
   const pe = profile?.Entitlements ?? profile?.entitlements ?? {};
   const out = { ...appEnts };
   delete out["aps-environment"];
+  delete out["com.apple.developer.associated-domains"]; // F492: a Personal Team's profile can't carry it
   out["get-task-allow"] = pe["get-task-allow"] === true;
   const groups = pe["keychain-access-groups"], id = out["application-identifier"];
   if (groups) {

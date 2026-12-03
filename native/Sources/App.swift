@@ -72,6 +72,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             OpenLog.hop("SceneDelegate willConnectTo: \(OpenLog.url(c.url)) (open in place: \(c.options.openInPlace), from \(c.options.sourceApplication ?? "?"))")
             Incoming.receive(c.url)
         }
+        for a in options.userActivities { openWebpage(a) } // F492: launched by a shared app link
         if let item = options.shortcutItem { Shortcut.perform(item.type) } // launched from the icon's Upgrade All
         Replaced.watch()
     }
@@ -96,6 +97,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // B166: a hand-off as a user activity (none expected for files; logged so a report would show one).
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         OpenLog.hop("SceneDelegate continue: activity \(userActivity.activityType)\(userActivity.webpageURL.map { " " + OpenLog.url($0) } ?? "")")
+        openWebpage(userActivity)
+    }
+
+    // F492: a universal link (a tapped https://<site>/app?id=… or /add?url=…): the page takes it as ifizbox://app / add.
+    private func openWebpage(_ a: NSUserActivity) {
+        guard a.activityType == NSUserActivityTypeBrowsingWeb, let url = a.webpageURL, let link = IncomingLink.universal(url) else { return }
+        Incoming.receive(link)
     }
 }
 

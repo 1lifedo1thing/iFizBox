@@ -96,8 +96,24 @@ enum IncomingLink {
     // B14: a tab's own link (ifizbox://sources, ifizbox://changes, …) opens that tab: web/app/router.js ALL_TABS
     static let tabs: Set<String> = ["home", "sources", "changes", "installed", "search", "settings"]
     // free-id: F460b, the website's Finish Setup (ifizbox://free-id#<key>)
-    static let hosts: Set<String> = Set(["import", "install", "myipas", "add", "shared", "package", "account", "free-id"]).union(tabs)
+    // app: F492, a shared app link opened as a universal link (universal(_:) below), the web page's /app?id=…&source=…
+    static let hosts: Set<String> = Set(["import", "install", "myipas", "add", "shared", "package", "account", "free-id", "app"]).union(tabs)
     static let maxLength = 512 * 1024
+
+    // F492: a universal link (https://<site>/app?…, /add?…, the site's own paths) as the ifizbox:// link the page already
+    // takes (ifizbox://app?…, ifizbox://add?…), or nil for any other. iOS hands over only the domain the app claims
+    // (the entitlement), so the host is not checked here.
+    static func universal(_ url: URL) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https",
+              let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let path = c.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard path == "app" || path == "add" else { return nil }
+        var out = URLComponents()
+        out.scheme = "ifizbox"
+        out.host = path
+        out.percentEncodedQuery = c.percentEncodedQuery
+        return out.url
+    }
 
     static func accepts(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "ifizbox", let host = url.host?.lowercased(), hosts.contains(host) else { return false }

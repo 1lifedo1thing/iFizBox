@@ -7,6 +7,9 @@
 	<!-- N8: the App Group the widget extension reads the update count from (intents/App/WidgetStore.swift) -->
 	<!-- F372: the built-in VPN (native/sideload/vpn): the app saves and starts its packet tunnel's configuration -->
 	<key>com.apple.developer.networking.networkextension</key><array><string>packet-tunnel-provider</string></array>
+	<!-- F492: shared app links (https://ifizbox.com/app?…, /add?…) open here. A profile without Associated Domains (every
+	     free Apple ID's) leaves it out when signing; web/app/core/freeroute.js freeEntitlements drops it. -->
+	<key>com.apple.developer.associated-domains</key><array><string>applinks:ifizbox.com</string></array>
 	<key>com.apple.security.application-groups</key><array><string>group.com.ryha.ifizbox</string></array>
 </dict>
 </plist>

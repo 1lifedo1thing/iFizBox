@@ -570,14 +570,16 @@ upgradeNotices.start();
 createPrefsMirror({ settings: settingsScreen.settings }).start(); // F70: N7's settings to the daemon
 keepRoute({ settings: settingsScreen.settings, native: nativeBridge() }); // B218: Install Apps With kept in the Keychain (sideload)
 if (addFrom) requestAnimationFrame(() => load("manage").then((m) => m.addSource({ showHUD: ctx.showHUD, fromLink: true }, addFrom)).catch(() => {}));
-if (appFrom?.source) requestAnimationFrame(() => import("./app-link.js").then((m) => m.openSharedApp(appFrom, {
+const openAppLink = (link) => import("./app-link.js").then((m) => m.openSharedApp(link, {
   backend: getBackend(),
   ctx,
   add: (url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })),
   sourcesScreen: () => loadTabs(["sources"]).then(() => loaded("sources")),
   has: (id) => catalog.ensure().then(() => catalog.package(id, "*")).then(Boolean),
   go: ctx.go,
-})).catch(() => {}));
+})).catch(() => {});
+globalThis.ifizboxOpenAppLink = openAppLink; // F492: incoming.js, for ifizbox://app?id=…&source=… (a universal link in the app)
+if (appFrom?.source) requestAnimationFrame(() => openAppLink(appFrom));
 
 // Refresh Sources on Launch (Settings): in the background, no HUD; the Sources tab shows the result when it next loads.
 // Refresh on Launch: in the background, with the Sources tab's spinning red badge (screens/sources.js).

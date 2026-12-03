@@ -28,7 +28,7 @@
 import { showAlert } from "./nav/alert.js";
 import { showHUD, liveHUD } from "./nav/hud.js";
 import { format, ALL_TABS } from "./router.js";
-import { parseAddLink } from "./core/handoff.js";
+import { parseAddLink, parseAppLink } from "./core/handoff.js";
 import { parseOtherLink, otherLinksOn } from "./core/otherlinks.js";
 import { packageIdOf } from "./websign-gate.js";
 import { NAME } from "./brand.js";
@@ -144,7 +144,7 @@ export function onReceiving({ hud = liveHUD } = {}) {
 }
 
 export async function handleIncoming(url, { native = nativeBridge(), alert = showAlert, hud = showHUD,
-  review = null, add = null, shared = null, install = null, signIn = null, finish = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
+  review = null, appLink = null, add = null, shared = null, install = null, signIn = null, finish = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
   const u = String(url ?? "");
   if (/^ifizbox:\/\/install\b/i.test(u)) {
     const ask = installAsk(u);
@@ -162,6 +162,14 @@ export async function handleIncoming(url, { native = nativeBridge(), alert = sho
     if (!prefill) return "add";
     await addFromLink(prefill, { add, hud, open });
     return "add";
+  }
+  if (/^ifizbox:\/\/app\b/i.test(u)) { // F492: a shared app link tapped on a phone with the app (native/Sources/App.swift openWebpage)
+    let link = null;
+    try { link = parseAppLink(new URL(u).search); } catch { /* none */ }
+    if (!link) return "app";
+    if (!link.source) open(format({ tab: "search", path: [`package:${link.id}`] }));
+    else await (appLink ?? globalThis.ifizboxOpenAppLink)?.(link);
+    return "app";
   }
   if (/^ifizbox:\/\/shared\b/i.test(u)) {
     const run = shared ?? (await import("./share.js")).handleShared;
