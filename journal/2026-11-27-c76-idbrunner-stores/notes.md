@@ -35,3 +35,7 @@ Not verified:
 - No real browser ending a transaction (for example an iOS background suspend) was reproduced. Only the fake IndexedDB
   in the node tests ended transactions.
 - No phone or Chromium check: no screen or layout changed.
+
+Resumed 2026-12-03: cherry-picked the wip onto current main (cache.js kept B526 UnknownError handling). Behaviour change: Changes store no longer retries a non-InvalidStateError synchronous throw from transaction()/f, same as the other stores.
+
+**Not verified**: none.
