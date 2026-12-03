@@ -402,7 +402,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
     lastStore = m;
     // F350: each row with its tile. Works On: B74's IPA range when the IPA needs more than the source says.
     const worksOn = (raised && ipaRow) || osRange(v) || ipaRow || lastFit.range || "";
-    const info = detailRows(appRows({ bundleId: app.bundleIdentifier, source: sourceName, category: m.category || pkg.row.section,
+    const info = detailRows(appRows({ bundleId: app.bundleIdentifier, source: sourceName, category: pkg.row.section || "(No Section)", // B541: where the app is listed, so the row and its tap agree
       worksOn, size, tooBig, storeVersion: m.version || null,
       storeRequires: m.minimumOs ? `iOS ${m.minimumOs} or later` : null }).info, { // F257: Size red past the website's cap
       source: route.tab === "sources" && route.path[0] === pkg.key ? {} : { href: format({ tab: "sources", path: [pkg.key] }) } });
