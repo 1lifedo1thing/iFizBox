@@ -33,9 +33,9 @@ function iconOf(item) {
     const glyph = el("span", `share-glyph glyph-${item.glyph}`);
     glyph.setAttribute("aria-hidden", "true");
     box.append(glyph);
-  } else if (/^data:image\//.test(item.image ?? "")) {
+  } else if (/^(data:image\/|icons\/[\w-]+\.png$)/.test(item.image ?? "")) { // F494: or the site's own icon file
     box.classList.add("app", "has-image");
-    box.append(Object.assign(new Image(), { src: item.image, alt: "", className: "share-image" }));
+    box.append(Object.assign(document.createElement("img"), { src: item.image, alt: "", className: "share-image" }));
   } else {
     box.classList.add("app");
     // The app's own colour (data, not art): ios6.css paints it through --share-tint.

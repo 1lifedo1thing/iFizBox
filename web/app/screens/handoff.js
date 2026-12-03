@@ -13,6 +13,7 @@ import { showShareSheet, setShare } from "../nav/sharesheet.js";
 import { showHUD } from "../nav/hud.js";
 import { appIcon, loadAppIcons } from "../app-icons.js";
 import { NAME } from "../brand.js";
+import { nativeBridge } from "../native.js";
 import { getBackend } from "../backend.js";
 
 // pkg: an id for a package's page; leave it out on a source's page.
@@ -121,7 +122,13 @@ export async function installedManagers(backend = getBackend()) {
   try { return managersIn(await backend.appsInstalled(Object.values(MANAGER_BUNDLES).flat())); } catch { return new Set(); }
 }
 
-const tileOf = (app) =>APP_TILES[app] ?? { letter: app.charAt(0).toUpperCase(), color: "#5a6270" };
+// F494: the icon file for where this runs (as nav/banner.js's): WEB sash on the website, LITE in the sideload app, plain
+// in the jailbreak app. A path on the site's own origin, which share sheet tiles may draw (nav/sharesheet.js).
+export function ownIconFile(bridge = nativeBridge(), mode = detectMode()) {
+  return !bridge ? "icons/icon-web-glossy-152.png" : mode === "sideload" ? "icons/icon-lite-glossy-152.png" : "icons/icon-glossy-152.png";
+}
+
+const tileOf =(app) =>APP_TILES[app] ?? { letter: app.charAt(0).toUpperCase(), color: "#5a6270" };
 
 // The source's own URL, the one a person would paste into Add Source.
 export function sourceUrlOf(source) {
@@ -137,12 +144,13 @@ export function shareItems(source, { app = false, appId = null, jailbroken = set
   if (!source) return [];
   const items = [];
   const url = sourceUrlOf(source);
-  if (url) items.push({ kind: "copy", label: "Copy Link", text: url });
   const add = addLink(source, origin);
-  if (add) items.push({ kind: "qr", label: "Add on Another Device", link: add });
   // F451: iFizBox's own link: a source's opens iFizBox offering to add it, an app's opens that app's page.
+  // F494: first in the sheet, drawn with the app's real icon (the site's own icon file).
   const own = app ? appLink(appId, origin, source) : add;
-  if (own) items.push({ kind: "link", label: `Share ${NAME} link`, url: own, letter: NAME.charAt(0).toUpperCase(), color: "#2a6be0" });
+  if (own) items.push({ kind: "link", label: `Share ${NAME} link`, url: own, letter: NAME.charAt(0).toUpperCase(), color: "#2a6be0", image: ownIconFile() });
+  if (url) items.push({ kind: "copy", label: "Copy Source Link", text: url });
+  if (add) items.push({ kind: "qr", label: "Add on Another Device", link: add });
   // An app's page lists them too (user 2026-11-17): they add the app's source to that app.
   const apt = formatOf(source) === "apt";
   if (apt && !jailbroken) return items;
@@ -161,7 +169,7 @@ export async function shareLink(url, { nav = globalThis.navigator, copy = copyTe
 export function showShareFor(source, opts) {
   const items = shareItems(source, opts).map((it) => {
     if (it.kind === "copy") return { label: it.label, glyph: "copy", onSelect: () => copyText(it.text) };
-    if (it.kind === "link") return { label: it.label, letter: it.letter, color: it.color, onSelect: () => shareLink(it.url) };
+    if (it.kind === "link") return { label: it.label, letter: it.letter, color: it.color, image: it.image, onSelect: () => shareLink(it.url) };
     if (it.kind === "qr") return { label: it.label, glyph: "qr", onSelect: () => showAddQR(it.link) };
     return { label: it.label, letter: it.letter, color: it.color, image: appIcon(it.label), onSelect: () => { location.href = it.url; } };
   });
