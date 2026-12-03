@@ -47,10 +47,35 @@ function iconOf(item) {
 
 // B383: the same icon for the shell's UIMenu (actionsheet.js nativeIcons), its SF Symbols for the system activities.
 const SYMBOLS = { copy: "doc.on.doc", qr: "qrcode" };
-function nativeIconOf(item) {
+export function nativeIconOf(item) {
   if (SYMBOLS[item.glyph]) return { symbol: SYMBOLS[item.glyph] };
   if (/^data:image\//.test(item.image ?? "")) return { image: item.image };
   return { letter: String(item.letter ?? item.label ?? "?").slice(0, 2), color: item.color ?? "" };
+}
+
+// B542: the native menu takes data: URLs only, so an item drawn from the site's own icon file (icons/<name>.png,
+// F494) is read once into a data: URL (cached). A file that cannot be read keeps the letter tile.
+const FILE_ICON = /^icons\/[\w-]+\.png$/;
+const dataUrls = new Map();
+async function readIconFile(path) {
+  const blob = await (await fetch(path)).blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+export async function nativeIconsOf(items, read = readIconFile) {
+  return Promise.all(items.map(async (item) => {
+    if (FILE_ICON.test(item.image ?? "")) {
+      try {
+        if (!dataUrls.has(item.image)) dataUrls.set(item.image, await read(item.image));
+        return nativeIconOf({ ...item, image: dataUrls.get(item.image) });
+      } catch { /* the letter tile */ }
+    }
+    return nativeIconOf(item);
+  }));
 }
 
 // F387: the era's share layout, style.css's --share-layout hook. "grid" (iOS 6) is the activity sheet below; "action"
@@ -63,11 +88,12 @@ export function shareLayout(doc = globalThis.document) {
   return String(v ?? "").trim() === "action" ? "action" : "grid";
 }
 
-function actionShare(items, cancel) {
+async function actionShare(items, cancel) {
+  const nativeIcons = await nativeIconsOf(items);
   return showActionSheet({
     buttons: items.map((item) => String(item.label ?? "")),
     icons: items.map(iconOf),
-    nativeIcons: items.map(nativeIconOf),
+    nativeIcons,
     cancel,
     // inside the tap, as the grid's close() does: clipboard writes and app links need the user's gesture
     onPick: (i) => { if (i >= 0) try { items[i]?.onSelect?.(); } catch (e) { console.error(e); } },
