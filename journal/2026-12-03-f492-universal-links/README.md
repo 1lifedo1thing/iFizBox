@@ -31,7 +31,9 @@ Check: `node --test worker/src/aasa.test.js` and `web/app/incoming-app-link.test
 
 **Not verified**: nothing on a phone. The 15 Pro and iPhone 7 checks were not run: swcd fetches the AASA from Apple's
 CDN and the file is not deployed until this merges and `AASA_APP_IDS` is set. Also not verified: the Swift build output
-beyond the gate, and the real team ID values.
+beyond the gate, and the real team ID values. This slot has no Swift toolchain or iPhone SDK (the gate's native build
+says "missing IOS_SDK"), so `IncomingLink.universal` and `openWebpage` were never compiled. The website's fallback
+button (F96, `ifizbox://package?id=…`) exists but drops `source=`: filed as F493.
 
 Next: after deploy, set `AASA_APP_IDS`. Then on the 15 Pro (paid-signed build), tap an `ifizbox.com/app?id=…` link in
 Messages. On the 7, try the `.deb`.
