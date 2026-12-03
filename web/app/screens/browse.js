@@ -70,7 +70,7 @@ import { autoMarkShown, AUTO_MARK_LABEL } from "../core/automark.js";
 import { createWishlist, wishLabel, wishRows, WISH_EMPTY } from "../core/wishlist.js";
 import { filterRows } from "../core/changes.js";
 import { sizeText as formatSize } from "../core/appqueue.js";
-import { dailyPick, browseKind, collectionsFor, dayKey } from "../core/catalog.js";
+import { dailyPick, browseKind, subCollectionsFor, dayKey } from "../core/catalog.js";
 import { readSpins, currentStreak, rouletteRow } from "./roulette-row.js"; // C38: not roulette.js, which imports browse.js
 import { NAME } from "../brand.js";
 import { PACKAGE } from "../brand.js"; // B71: iFizBox's own row never queues its Remove
@@ -2503,7 +2503,6 @@ export const BROWSE_FILTERS = [
 export const browseFilter = (id) => BROWSE_FILTERS.find((f) => f.id === id) ?? BROWSE_FILTERS[0];
 export const TOP_LIMIT = 25;
 export const WEEK_DAYS = 7;
-const SECTION_ICON = (name) => `icons/sections/${name}.png`;
 
 // The choice and the page on screen. B43: each Browse page keeps its own choice (page.filter), so Back finds it as it
 // was left; a Browse page pushed again (from Home or anywhere) opens on Featured (nav/pagestate.js).
@@ -2670,14 +2669,12 @@ async function drawFeatured(page, turn) {
   freshGroup.append(head, freshList);
   const roulette = grouped([rouletteRow({ jailbroken, streak: currentStreak(readSpins(), dayKey()) })]);
   for (const g of roulette.children) g.classList.add("browse-roulette");
-  const collections = grouped([{ header: "Collections", rows: collectionsFor(jailbroken).map((c) => ({
-    label: c.title, subtitle: c.subtitle, href: format({ tab: route.tab, path: [...route.path, `collection:${c.id}`] }),
-    icon: { src: SECTION_ICON(c.icon) }, cls: "browse-icon-row" })) }]);
-  // The Lists, All Packages and every category (home.js browseGroups) sit here, the categories once the catalog answers.
+  // F490: the one Categories group (home.js browseGroups), its categories and counts once the catalog answers.
   const all = el("div", "browse-all");
-  const drawAll = (cats) => all.replaceChildren(grouped(page.groups(cats, { jailbroken, iconOf: (name) => sectionIconUrl(name) ?? UNKNOWN_ICON })));
+  let counts = {};
+  const drawAll = (cats) => all.replaceChildren(grouped(page.groups(cats, { jailbroken, counts, iconOf: (name) => sectionIconUrl(name) ?? UNKNOWN_ICON })));
   if (page.groups) drawAll([]);
-  body.append(heroSlot, roulette, freshGroup, collections, all);
+  body.append(heroSlot, roulette, freshGroup, all);
 
   let popular = [], featured = [], fresh = [];
   try {
@@ -2691,7 +2688,14 @@ async function drawFeatured(page, turn) {
     if (turn === page.turn) heroSlot.replaceChildren(note(e.message));
   }
   if (turn !== page.turn || !body.isConnected) return;
-  if (page.groups) drawAll(await catalog.categories().catch(() => []));
+  if (page.groups) {
+    const cats = await catalog.categories().catch(() => []);
+    drawAll(cats);
+    if (turn !== page.turn || !body.isConnected) return;
+    const subs = subCollectionsFor(jailbroken);
+    counts =Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.collection(s.id).catch(() => [])).length])));
+    drawAll(cats);
+  }
   if (turn !== page.turn || !body.isConnected) return;
   // Tweak of the Day: the sources' featured packages and the popular ones, of this build's kind when there are any.
   const pool = [...featured, ...popular];
