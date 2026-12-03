@@ -1,6 +1,5 @@
 // F469: a shared /app?id=<id>&source=<url> link (core/handoff.js parseAppLink): the app's page from that source. A
-// source not in the list is offered with Add Source's alert first (its warnings included); one never read yet is
-// loaded before the page opens. app.js hands in everything, so this runs without a DOM.
+// source not in the list is read, not added (F495, below); one listed but never read yet is loaded before the page opens. app.js hands in everything, so this runs without a DOM.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { shareSourceOf } from "./core/handoff.js";
 import { sourceMatchKey } from "./core/sources.js";
@@ -22,11 +21,18 @@ async function load(screen, ctx) {
 }
 
 // add(url) -> the saved record or null (screens/manage.js addSource); sourcesScreen() -> screens/sources.js, inited;
-// has(id) -> the app is in some listed source; go(route). -> the route opened, or null.
-export async function openSharedApp({ id, source }, { backend, ctx, add, sourcesScreen, has, go }) {
+// has(id) -> the app is in some listed source; go(route); read(link) -> the app's package read from a source not in
+// the list (shared-app-preview.js; null when it can't be). -> the route opened, or null.
+// F495: a source not in the list is not offered first: the app's page opens from it, read but not added, and Install
+// adds it (shared-app-preview.js settlePreview). Only when the app can't be read from it is the source offered.
+export async function openSharedApp({ id, source }, { backend, ctx, add, sourcesScreen, has, go, read = async () => null }) {
   const open = (key) => { const to = appPageRoute(id, key); go(to); return to; };
   const screen = await sourcesScreen(); // first: an add starts its load from this screen, with its ctx
   let found = listedSource(await backend.sources(), source);
+  if (!found) {
+    const preview = await read({ id, source });
+    if (preview) return open(preview.key);
+  }
   if (!found) {
     found = await add(source);
     // Cancel, or an add that failed or was already there under another URL: the page only if some source lists it.

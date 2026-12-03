@@ -27,3 +27,41 @@ test("a free profile's signing leaves out Associated Domains", () => {
   const out = freeEntitlements({ "com.apple.developer.associated-domains": ["applinks:ifizbox.com"], "application-identifier": "T.x" }, { Entitlements: {} });
   assert.equal("com.apple.developer.associated-domains" in out, false);
 });
+
+// F495: a shared app link's source that is not in the list is read, not offered; Install adds it.
+import { openSharedApp } from "./app-link.js";
+import { readPreviewApp, previewOf, settlePreview } from "./shared-app-preview.js";
+
+const SRC = "https://a.example/repo.json";
+const JSON_ = JSON.stringify({ name: "A", apps: [{ name: "Tube", bundleIdentifier: "com.x.tube", developerName: "D",
+  versions: [{ version: "1.0", date: "2026-01-01", size: 1000, downloadURL: "https://a.example/tube.ipa" }] }] });
+
+test("an app of an unlisted source opens its page with no add", async () => {
+  const calls = [];
+  const deps = {
+    backend: { sources: async () => [] }, ctx: { loadData: async () => {} },
+    add: async (u) => { calls.push(`add ${u}`); return null; },
+    sourcesScreen: async () => ({}), has: async () => false, go: (r) => calls.push(`go ${format(r)}`),
+    read: (link) => readPreviewApp(link, { text: async () => JSON_ }),
+  };
+  const to = await openSharedApp({ id: "com.x.tube", source: SRC }, deps);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^go /);
+  assert.equal(to.path[0], `package:com.x.tube@alt:${SRC}`);
+  assert.ok(previewOf("com.x.tube", `alt:${SRC}`).preview);
+});
+
+test("Install adds the source first; Cancel adds nothing and goes no further", async () => {
+  const pkg = await readPreviewApp({ id: "com.x.tube", source: SRC }, { text: async () => JSON_ });
+  assert.equal(await settlePreview(pkg, async () => null), false);
+  assert.ok(pkg.preview);
+  const added = [];
+  assert.equal(await settlePreview(pkg, async (u) => { added.push(u); return { key: pkg.key }; }), true);
+  assert.deepEqual(added, [SRC]);
+  assert.equal(await settlePreview(pkg, async () => assert.fail("added twice")), true);
+});
+
+test("an app the source does not list falls back to offering the source", async () => {
+  assert.equal(await readPreviewApp({ id: "com.no", source: SRC }, { text: async () => JSON_ }), null);
+  assert.equal(await readPreviewApp({ id: "com.x.tube", source: SRC }, { text: async () => { throw new Error("down"); } }), null);
+});

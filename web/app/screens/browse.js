@@ -24,6 +24,7 @@ import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
+import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
@@ -1320,6 +1321,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     body.replaceChildren(note(e.message));
     return;
   }
+  if (!pkg) pkg = previewOf(id, key); // F495: a shared link's source, read but not added
   if (!pkg) {
     body.replaceChildren(grouped([{ rows: [{ label: "Package not found" }], footer: id }]));
     return;
@@ -1836,6 +1838,7 @@ export async function installTap(route, button, { pages = packagePages, mode = d
   paidState = (box) => paidStateOf(box), options = packageActions } = {}) {
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (!(await settlePreview(page.pkg))) return null; // F495: Add Source first, for a source not added yet
   if (installNoModify(page, { mode })) {
     const { id, pkg } = page;
     const q = queue === undefined ? queueOf({ installed: null, name: pkg.row?.name }) : queue;
@@ -1860,9 +1863,10 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck } = {}) {
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (!(await settlePreview(page.pkg))) return null; // F495
   const { id, pkg } = page;
   const st = pkg.stanza;
-  const usual = async () => { await options(route, button); return "options"; };
+  const usual =async () => { await options(route, button); return "options"; };
   const queues = (a) => a?.kind === "add" && a.label !== "Reinstall";
   if (st.kind === "ipa") {
     const state = st.ipa ? await appState(page) : null;
