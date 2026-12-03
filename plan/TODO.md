@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F492** Tapping a shared app link (ifizbox.com/app?id=…) on a phone with iFizBox installed should open that app's page in iFizBox, not the website. Today neither build claims ifizbox.com links (no associated-domains entitlement, no apple-app-site-association). Add applinks:ifizbox.com to both builds and serve /.well-known/apple-app-site-association from the worker for /app and /add, then hand the URL to the web app's existing app/add routes. Find out on the 15 Pro (sideload) and the iPhone 7 (jailbreak) which signing setups actually honour it (free Apple ID, paid team, ldid); where it can't work, the website's /app page shows an Open in iFizBox button using the ifizbox:// scheme. Write the findings to the journal. | files: native/Info.plist, native/Info-sideload.plist, worker/src/index.js, web/app/app.js | after: F491
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
