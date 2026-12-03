@@ -208,7 +208,9 @@ class SideloadPlists(unittest.TestCase):
         with open(os.path.join(HERE, "entitlements-sideload.plist"), "rb") as f:
             # N8: plus the App Group the widget reads the count from (signers such as AltStore register it).
             # F372: and Network Extensions' packet tunnel, for the built-in VPN.
+            # F492: and Associated Domains, so shared app links open the app (a profile without it leaves it out).
             self.assertEqual(plistlib.load(f), {"get-task-allow": True,
+                                                "com.apple.developer.associated-domains": ["applinks:ifizbox.com"],
                                                 "com.apple.security.application-groups": ["group.com.ryha.ifizbox"],
                                                 mkipa.NE: ["packet-tunnel-provider"]})
 
