@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F495** A shared /app?id=…&source=… link (app-link.js openSharedApp, also ifizbox://app) must not show the Add Source alert first: open the app's details page straight from that source, read but not added (as an unadded repo's preview), and add the source only when the person taps Install (with Add Source's warnings at that moment). Check: app-link test for no add before Install, add on Install; smoke open of /app?id=com.google.ios.youtube&source=https%3A%2F%2Ffastsign.dev%2Frepo.json shows the details page with no alert. | files: web/app/app-link.js, web/app/app.js, web/app/incoming-app-link.test.js
 - [ ] **F494** Share sheet on an app's or source's page (screens/handoff.js shareItems): put the 'Share iFizBox link' tile first, drawn with iFizBox's real app icon (the site's own icon file) instead of the blue letter tile; rename 'Copy Link' (the source URL) to 'Copy Source Link'. Name via brand.js NAME, never spelled. Check: handoff.test.js order/labels, smoke shot of the app page's share sheet. | files: web/app/screens/handoff.js, web/app/screens/handoff.test.js | model: sonnet
 ### Research (any time, parallel)
 
