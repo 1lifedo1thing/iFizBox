@@ -12,7 +12,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 ### Web: browse and upgrade (in order)
 
 - [~] **F490** Build the option a person approves on concept K16's page: Browse: Collections, the lists group and Categories merged into one Categories group | files: web/app/screens/browse.js, web/app/screens/home.js, web/app/core/catalog.js BLOCKED: waiting for your OK on https://claude.ai/artifact/D58cbt63SMbKb8xq6ybJY4 (asked 2026-12-03 13:17)
-- [ ] **B541** AltStore app page: Category row disagrees with where the app is listed. !camera from fastsign.dev shows Category 'Photo & Video' but sits in (No Section): altstore.js drawDetails passes category: m.category (the App Store lookup's genre) || pkg.row.section. Show the section the app is actually listed under (pkg.row.section, '(No Section)' when the source gives none) so the row and its tap target agree. Check: node --test on altstore tests; smoke open an AltStore app with no category whose App Store match has a genre. | files: web/app/screens/altstore.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
