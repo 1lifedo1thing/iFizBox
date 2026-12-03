@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.3.0",
+          "date": "2026-12-03T21:57:24Z",
+          "localizedDescription": "Tapping a shared app link opens that app in iFizBox when it is installed.\nShared app links show the app's name and icon in message previews.\nInstall in iFizBox from a shared link adds the link's source first.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.3.0/iFizBox.ipa",
+          "size": 32639426,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.2.1",
           "date": "2026-12-03T20:03:05Z",
           "localizedDescription": "Browse now has one Categories group, and the Collections and lists group is gone.\nAn AltStore app's Category row shows the section the app is listed under.\nSaving or reading a kept IPA or signing certificate retries when the browser interrupts it.",
