@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.2.0",
+          "date": "2026-12-03T18:03:11Z",
+          "localizedDescription": "Browse now holds Lists, categories and All Packages, and the All Categories page is gone.\nAltStore apps with no category get their own row in Browse.\nThe App Roulette type wheel has an Other slice.\nSmaller fixes: apps queued during an install show the Q'd badge at once.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.2.0/iFizBox.ipa",
+          "size": 32637035,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.1.1",
           "date": "2026-12-02T03:12:39Z",
           "localizedDescription": "Refresh and Reload turn into a Cancel button while sources refresh, and a tap stops it.\nSmaller fixes: the bottom bar shows only progress, and Home has no spinner there.",
