@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F491** Link previews for shared app links: ifizbox.com/app?id=…&source=… should unfurl (iMessage, Discord, Slack) with the app's name, icon and its source's name instead of the generic iFizBox card. In the worker, for /app requests, rewrite index.html's og:/twitter: title, description, image and url with HTMLRewriter: look the app up in the source JSON (env.FETCH, short cache, the same caps and SSRF rules as /api/fetch), and fall back to the normal card when the source can't be read or the app isn't in it. Check: node --test with a fake source, plus curl of a real AltStore source app link showing the rewritten tags. | files: worker/src/index.js, worker/src/appmeta.js, worker/src/appmeta.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
