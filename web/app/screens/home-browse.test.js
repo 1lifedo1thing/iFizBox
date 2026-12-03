@@ -19,17 +19,22 @@ test("Browse routes: the list, Popular, a category, and browse.js pages below th
   assert.equal(nav({ tab: "home", path: ["browse", "popular", "package:com.x"] }).right.label, "Install", "a package page, as in Search");
 });
 
-test("Browse page (F124): the lists in Cydia's order, then each category with its count, linking below browse/", () => {
-  const [lists, cats] = browseGroups([{ name: "Games", count: 3 }, { name: "Photo & Video", count: 1 }]);
-  assert.deepEqual(lists.rows.map((r) => r.label), ["New", "Recently Updated", "Popular", "Featured", "Free Apps", "Free Tweaks", "Free Themes", "All Packages"]);
-  assert.deepEqual(lists.rows.slice(0, 7).map((r) => r.href), ["new", "updated", "popular", "featured", "free-apps", "free-tweaks", "free-themes"].map((id) => `#/home/browse/${id}`));
-  assert.equal(cats.header, "Categories");
-  assert.deepEqual(cats.rows.map((r) => [r.label, r.detail]), [["Games", "3"], ["Photo & Video", "1"]]);
-  assert.equal(cats.rows[1].href, "#/home/browse/category%3APhoto%20%26%20Video");
-  assert.equal(browseGroups([]).length, 2, "no sources: the lists and a hint");
-  assert.match(browseGroups([])[1].footer, /Add a source/);
-  // Not Jailbroken: no Free Tweaks or Free Themes
-  assert.deepEqual(browseGroups([], { jailbroken: false })[0].rows.map((r) => r.label), ["New", "Recently Updated", "Popular", "Featured", "Free Apps", "All Packages"]);
+test("Browse page (F490): one Categories group, Tweaks and Themes with their sub-rows first when jailbroken, All Packages last", () => {
+  const cats = [{ name: "Games", count: 3 }, { name: "Photo & Video", count: 1 }, { name: "Themes", count: 4 }, { name: "Tweaks", count: 9 }];
+  const groups = browseGroups(cats, { counts: { keyboard: 2 } });
+  assert.equal(groups.length, 1);
+  const [g] = groups;
+  assert.equal(g.header, "Categories");
+  assert.deepEqual(g.rows.map((r) => r.label), ["Tweaks", "Lock Screen", "Home Screen", "Keyboard", "Themes", "Make It Yours", "Games", "Photo & Video", "All Packages"]);
+  assert.deepEqual(g.rows.map((r) => r.detail), ["9", undefined, undefined, "2", "4", undefined, "3", "1", undefined]);
+  assert.ok(g.rows.slice(0, 6).every((r) => r.subtitle), "subtitles");
+  assert.equal(g.rows[1].href, "#/home/browse/collection%3Alock-screen");
+  assert.equal(g.rows[7].href, "#/home/browse/category%3APhoto%20%26%20Video");
+  const none = browseGroups([]);
+  assert.equal(none.length, 1);
+  assert.match(none[0].footer, /Add a source/);
+  // Not Jailbroken: the categories as they come (no Themes or Tweaks from the catalog), no sub-rows
+  assert.deepEqual(browseGroups([{ name: "Games", count: 1 }], { jailbroken: false })[0].rows.map((r) => r.label), ["Games", "All Packages"]);
   assert.match(BROWSE_SUBTITLE, /New/);
 });
 
@@ -50,9 +55,9 @@ import { createStacks } from "../nav/stack.js";
 import { parse } from "../router.js";
 
 test("Browse rows push one page above Browse, so Back returns to Browse", () => {
-  const [lists, cats] = browseGroups([{ name: "Games", count: 3 }]);
-  const rows = [...lists.rows, ...cats.rows].filter((r) => r.label !== "All Packages");
-  assert.equal(rows.length, 8);
+  const [group] = browseGroups([{ name: "Games", count: 3 }]);
+  const rows = group.rows.filter((r) => r.label !== "All Packages");
+  assert.equal(rows.length, 5);
   for (const r of rows) {
     const stacks = createStacks({ tabs: ["home", "sources"], create: (tab, path) => ({ path }) });
     stacks.sync({ tab: "home", path: ["browse"] });
@@ -62,7 +67,7 @@ test("Browse rows push one page above Browse, so Back returns to Browse", () => 
     assert.deepEqual(stacks.below().path, ["browse"], `${r.label}: Back goes to Browse`);
     assert.equal(stacks.sync({ tab: "home", path: ["browse"] }).kind, "pop");
   }
-  assert.ok(lists.rows.every((r) => r.icon?.src && r.cls === "browse-icon-row") && cats.rows.every((r) => r.icon?.src), "section icons like Collections");
-  const all = lists.rows.find((r) => r.label === "All Packages");
+  assert.ok(group.rows.every((r) => r.icon?.src && r.cls === "browse-icon-row"), "section icons");
+  const all = group.rows.find((r) => r.label === "All Packages");
   assert.equal(all.href, "#/sources/*/section%3A*", "Featured's All Packages route");
 });

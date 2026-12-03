@@ -347,6 +347,23 @@ export const COLLECTIONS = [
 export const collection = (id) => COLLECTIONS.find((c) => c.id === id) ?? null;
 export const collectionsFor = (jailbroken = true) => COLLECTIONS.filter((c) => Boolean(c.jailbreak) === Boolean(jailbroken));
 
+// F490: the Collections that are not a Browse category already (the others repeat Themes, Games...): Browse's page lists
+// them inside its one Categories group, only on the jailbroken build. `after`: the category each follows.
+export const SUB_COLLECTIONS = [
+  { id: "lock-screen", after: "Tweaks" }, { id: "home-screen", after: "Tweaks" }, { id: "keyboard", after: "Tweaks" },
+  { id: "make-it-yours", after: "Themes" },
+];
+export const subCollectionsFor = (jailbroken = true) => (jailbroken ? SUB_COLLECTIONS.map((s) => ({ ...collection(s.id), after: s.after })) : []);
+
+// F490: the line under each category's name on Browse's page.
+export const CATEGORY_SUBTITLES = {
+  Tweaks: "Change how iOS looks and works", Themes: "Icons, looks and SpringBoard themes",
+  Games: "Play on your phone", Emulators: "Run games from older consoles", Entertainment: "Video, music and books",
+  "Photo & Video": "Camera, editing and video", Social: "Chat, social and messaging", Lifestyle: "Daily life and fun",
+  Utilities: "Tools for everyday jobs", Developer: "Terminals and developer tools", Other: "Apps that fit nowhere else",
+  "(No Section)": "Apps whose source gives no category",
+};
+
 // Tweak Roulette's wheels: type (what kind of package, with its section icon), vibe (for fun: no data says what's
 // "silly"), price (Spin always rests on Free; turned by hand, Paid picks a paid one). The apps builds spin app categories.
 export const ROULETTE_TYPES = {

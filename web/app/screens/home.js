@@ -37,7 +37,7 @@ import { serverReachable } from "../signing/library.js";
 import { expiryWarning, expiryWarningDays, resignWindow, signingTile, normalizeServer } from "../core/signing.js";
 import { rememberInstall } from "./signing.js";
 const featuredRefs = () => load("extras").then((m) => m.featuredRefs()); // F313: loaded with the Featured list
-import { browseList, browseListsFor, FRESH_DAYS, collection } from "../core/catalog.js";
+import { browseList, FRESH_DAYS, collection, subCollectionsFor, CATEGORY_SUBTITLES } from "../core/catalog.js";
 import { dayOf, dayTitle } from "../core/changes.js";
 import { isAltKey } from "../core/altstore.js";
 import { homeOffer, debUrl, debAlert, REPO_URL, DISCORD_URL, APP_IPA_URL, APP_NAME, ownBuilds, APP_APT_REPO } from "../core/appoffer.js";
@@ -986,32 +986,39 @@ function renderFeatured(body) {
 
 // ---- Browse (F46) ----------------------------------------------------------------------------------------
 
-// Browse's own page: F124's lists (New, Recently Updated, Popular, Featured, Free Apps / Tweaks / Themes), then the
-// merged categories (core/catalog.js mergeCategories) with their counts. The catalog leaves Themes and Tweaks out
-// while Settings > Device is Not Jailbroken, and so do the lists (browseListsFor).
-// Browse's page is browse.js renderBrowseHome: it draws browseGroups' rows below the Collections.
+// Browse's own page is browse.js renderBrowseHome: it draws browseGroups' group, the merged categories
+// (core/catalog.js mergeCategories) with their counts. The catalog leaves Themes and Tweaks out while
+// Settings > Device is Not Jailbroken.
 
 // Home's Browse tile's second line.
 export const BROWSE_SUBTITLE = "Featured, New, Top 25, Roulette";
 
-// The groups of Browse's page for `cats` ([{ name, count }]): the lists (Free Tweaks and Themes only `jailbroken`),
-// then the categories.
-// Each row has its section icon, as the Collections rows do (browse-icon-row), and the last list row is All Packages.
-const LIST_ICON = { new: "Addons", updated: "Repositories", popular: "Social", featured: "Entertainment",
-  "free-apps": "Utilities", "free-tweaks": "Tweaks", "free-themes": "Themes" };
+// The groups of Browse's page for `cats` ([{ name, count }]). Each row has its section icon (browse-icon-row);
+// the last row is All Packages.
 const iconRow = (row, src) => ({ ...row, icon: { src }, cls: "browse-icon-row" });
 // `iconOf(category name)` gives a category's icon URL (browse.js passes core/sectionicons.js, kept out of Home's static imports).
-export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/sections/unknown.png" } = {}) {
-  const lists = { rows: [...browseListsFor(jailbroken).map((l) => iconRow({ label: l.title, href: format({ tab: "home", path: ["browse", l.id] }) },
-    `icons/sections/${LIST_ICON[l.id] ?? "unknown"}.png`)),
-  iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png")], // the route Featured's row uses
-  footer: `New and Recently Updated reach back ${FRESH_DAYS} days. Popular: the best rated first, then what the most sources list.` };
-  if (!cats.length) return [lists, { footer: "Add a source to browse its packages." }];
-  return [lists, {
-    header: "Categories",
-    rows: cats.map((c) => iconRow({ label: c.name, detail: String(c.count), href: format({ tab: "home", path: ["browse", `category:${c.name}`] }) },
-      iconOf(c.name))),
-  }];
+// F490: one Categories group: Tweaks with Lock Screen, Home Screen and Keyboard, Themes with Make It Yours (jailbroken
+// only), the other categories, then All Packages. `counts`: { collection id: package count } once known.
+export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/sections/unknown.png", counts = {} } = {}) {
+  const subs = subCollectionsFor(jailbroken);
+  const catRow = (c) => iconRow({ label: c.name, subtitle: CATEGORY_SUBTITLES[c.name], detail: String(c.count),
+    href: format({ tab: "home", path: ["browse", `category:${c.name}`] }) }, iconOf(c.name));
+  const subRows = (name) => subs.filter((s) => s.after === name).map((s) => iconRow({ label: s.title, subtitle: s.subtitle,
+    ...(counts[s.id] != null ? { detail: String(counts[s.id]) } : {}), href: format({ tab: "home", path: ["browse", `collection:${s.id}`] }) },
+  `icons/sections/${s.icon}.png`));
+  const rows = [];
+  for (const c of cats) {
+    if (c.name === "Themes" || c.name === "Tweaks") continue;
+    rows.push(catRow(c));
+  }
+  const lead = [];
+  for (const name of ["Tweaks", "Themes"]) {
+    const c = cats.find((x) => x.name === name);
+    if (c) lead.push(catRow(c));
+    lead.push(...subRows(name));
+  }
+  const all = iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png"); // the route Featured's row uses
+  return [{ header: "Categories", rows: [...lead, ...rows, all], ...(cats.length ? {} : { footer: "Add a source to browse its packages." }) }];
 }
 
 // F124: New and Recently Updated under a header per day, newest first (the Changes tab's day titles).
