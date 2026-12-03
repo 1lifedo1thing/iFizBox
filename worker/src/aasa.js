@@ -6,7 +6,7 @@
 import { BUNDLE_ID } from "../../web/app/brand.js";
 
 export const AASA_PATH = "/.well-known/apple-app-site-association";
-export const isAasaPath = (p) => p === AASA_PATH || p === "/apple-app-site-association";
+export const isAasaPath = (p) => p === "/.well-known/apple-app-site-association"; // (worker/test_entry.py reads it)
 
 export const AASA_PATHS = ["/app", "/add"];
 

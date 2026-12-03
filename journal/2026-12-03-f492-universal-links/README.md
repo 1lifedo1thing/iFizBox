@@ -3,8 +3,7 @@
 Done: `https://ifizbox.com/app?id=…&source=…` and `https://ifizbox.com/add?url=…` claim universal links.
 - Entitlements: `native/entitlements.plist` and `native/entitlements-sideload.plist` carry
   `com.apple.developer.associated-domains` = `applinks:ifizbox.com`. Info.plist files need no change.
-- `worker/src/aasa.js` (test: `worker/src/aasa.test.js`) serves `/.well-known/apple-app-site-association` and
-  `/apple-app-site-association` with the components `/app` and `/add`. App IDs come from the Worker variable
+- `worker/src/aasa.js` (test: `worker/src/aasa.test.js`) serves `/.well-known/apple-app-site-association` with the components `/app` and `/add`. App IDs come from the Worker variable
   `AASA_APP_IDS` (comma-separated `TEAMID.com.ryha.ifizbox`), because the team ID depends on the signer. With none
   set, the file claims nothing. `worker/wrangler.ifizbox.toml` lists both paths in `run_worker_first`.
 - `native/sign/Handoff.swift`: `IncomingLink.universal(_:)` turns `https://…/app?…` and `/add?…` into
