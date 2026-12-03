@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **V43** Release 1.2.0. No release-notes/*.md were filed for B540, F486, F487, F488: write the notes from their commits (Q'd badge shows at once for apps queued during an install; Browse page now holds Lists, categories and All Packages, All Categories page gone; Browse row for AltStore apps with no category; Other slice on the App Roulette type wheel), then tools/publish.sh 1.2.0 --notes FILE. | after: all
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
