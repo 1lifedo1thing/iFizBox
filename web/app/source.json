@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.2.1",
+          "date": "2026-12-03T20:03:05Z",
+          "localizedDescription": "Browse now has one Categories group, and the Collections and lists group is gone.\nAn AltStore app's Category row shows the section the app is listed under.\nSaving or reading a kept IPA or signing certificate retries when the browser interrupts it.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.2.1/iFizBox.ipa",
+          "size": 32637276,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.2.0",
           "date": "2026-12-03T18:03:11Z",
           "localizedDescription": "Browse now holds Lists, categories and All Packages, and the All Categories page is gone.\nAltStore apps with no category get their own row in Browse.\nThe App Roulette type wheel has an Other slice.\nSmaller fixes: apps queued during an install show the Q'd badge at once.",
