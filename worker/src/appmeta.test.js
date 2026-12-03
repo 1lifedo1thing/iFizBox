@@ -18,6 +18,8 @@ test("rewrites the card with the app's name, icon and source", async () => {
   assert.match(out, /Does &quot;things&quot; From Fake Source in iFizBox\./);
   assert.match(out, /<meta property="og:url" content="https:\/\/ifizbox\.com\/app\?id=/);
   assert.doesNotMatch(out, /og:image:width/);
+  assert.match(out, /<meta name="twitter:image" content="https:\/\/cdn\.example\.com\/i\.png">/);
+  assert.match(out, /<meta name="twitter:title" content="Cool &lt;App&gt; · Fake Source">/);
 });
 
 test("falls back to the normal page", async () => {

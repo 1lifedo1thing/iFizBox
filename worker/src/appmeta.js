@@ -17,7 +17,7 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g
 // The source's JSON, up to META_MAX_BYTES, within META_TIMEOUT_MS; null when it can't be read.
 async function readSource(href, fetcher) {
   const hit = cache.get(href);
-  if (hit && Date.now() - hit.at < META_TTL_MS) return hit.json;
+  if (hit && Date.now() - hit.at < (hit.json ? META_TTL_MS : 30000)) return hit.json; // a failed read is tried again after 30 s
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), META_TIMEOUT_MS);
   let json = null;
   try {
@@ -75,6 +75,12 @@ export function rewriteCard(html, meta, pageUrl) {
     out = setContent(out, attr, `${pre}description`, meta.description);
   }
   out = setContent(out, "property", "og:url", pageUrl);
+  // index.html has only twitter:card: add the others beside it (a no-op when they exist, setContent above set them)
+  if (!/name="twitter:title"/.test(out)) {
+    const more = [["twitter:title", meta.title], ["twitter:description", meta.description], ...(meta.image ? [["twitter:image", meta.image]] : [])]
+      .map(([k, v]) => `\n  <meta name="${k}" content="${esc(v)}">`).join("");
+    out = out.replace(/<meta\s+name="twitter:card"[^>]*>/, (m) => m + more);
+  }
   if (meta.image) {
     out = setContent(out, "property", "og:image", meta.image);
     out = setContent(out, "name", "twitter:image", meta.image);
