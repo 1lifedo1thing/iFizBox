@@ -128,7 +128,7 @@ export function ownIconFile(bridge = nativeBridge(), mode = detectMode()) {
   return !bridge ? "icons/icon-web-glossy-152.png" : mode === "sideload" ? "icons/icon-lite-glossy-152.png" : "icons/icon-glossy-152.png";
 }
 
-const tileOf =(app) =>APP_TILES[app] ?? { letter: app.charAt(0).toUpperCase(), color: "#5a6270" };
+const tileOf = (app) =>APP_TILES[app] ?? { letter: app.charAt(0).toUpperCase(), color: "#5a6270" };
 
 // The source's own URL, the one a person would paste into Add Source.
 export function sourceUrlOf(source) {

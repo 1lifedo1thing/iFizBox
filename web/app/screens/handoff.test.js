@@ -16,7 +16,7 @@ test("an AltStore source: Copy Link, Add on Another Device, then every AltStore-
   assert.equal(items[1].label, "Copy Source Link");
   assert.equal(items[1].text, "https://alt.example/apps.json");
   assert.equal(items[2].label, "Add on Another Device");
-  assert.equal(items[2].link,`${ORIGIN}/add?url=${encodeURIComponent("https://alt.example/apps.json")}`);
+  assert.equal(items[2].link, `${ORIGIN}/add?url=${encodeURIComponent("https://alt.example/apps.json")}`);
   assert.equal(items.find((i) => i.label === "SideStore").url, `sidestore://source?url=${encodeURIComponent(ALT.uri)}`);
   for (const i of items.slice(3)) {
     assert.match(i.letter, /^[A-Z]$/);
