@@ -1866,7 +1866,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   if (!(await settlePreview(page.pkg))) return null; // F495
   const { id, pkg } = page;
   const st = pkg.stanza;
-  const usual =async () => { await options(route, button); return "options"; };
+  const usual = async () => { await options(route, button); return "options"; };
   const queues = (a) => a?.kind === "add" && a.label !== "Reinstall";
   if (st.kind === "ipa") {
     const state = st.ipa ? await appState(page) : null;

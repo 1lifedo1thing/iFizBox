@@ -578,10 +578,13 @@ const openAppLink = (link) => import("./app-link.js").then((m) => m.openSharedAp
   sourcesScreen: () => loadTabs(["sources"]).then(() => loaded("sources")),
   has: (id) => catalog.ensure().then(() => catalog.package(id, "*")).then(Boolean),
   go: ctx.go,
-  read: (link) => import("./shared-app-preview.js").then((p) => p.readPreviewApp(link, { text: (u) => getBackend().text(u) })), // F495
+  // F495: Install on that page adds the source first, with Add Source's alert and warnings (the adder is set before
+  // any preview exists, so Install never finds it missing).
+  read: (link) => import("./shared-app-preview.js").then((p) => {
+    p.setPreviewAdder((url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })));
+    return p.readPreviewApp(link, { text: (u) => getBackend().text(u) });
+  }),
 })).catch(() => {});
-// F495: Install on that page adds the source first, with Add Source's alert and warnings.
-import("./shared-app-preview.js").then((p) => p.setPreviewAdder((url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })))).catch(() => {});
 globalThis.ifizboxOpenAppLink = openAppLink; // F492: incoming.js, for ifizbox://app?id=…&source=… (a universal link in the app)
 if (appFrom?.source) requestAnimationFrame(() => openAppLink(appFrom));
 
