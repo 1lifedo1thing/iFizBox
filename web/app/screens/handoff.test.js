@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shareItems, sourceUrlOf, APP_TILES, SIDELOAD_TOOLS, headerShareButton, ownIconFile } from "./handoff.js";
+import { NAME } from "../brand.js";
 import { fakeDocument } from "../fakes.test-helper.js";
 
 const ORIGIN = "https://ifizbox.com";
@@ -9,10 +10,10 @@ const APT = { key: "deb:https://repo.example/:./", uri: "https://repo.example/",
 const ALT = { key: "alt:https://alt.example/apps.json", kind: "altstore", uri: "https://alt.example/apps.json" };
 const kinds = (items) => items.filter((i) => i.kind !== "link").map((i) => (i.kind === "open" ? i.label : i.kind));
 
-test("an AltStore source: Copy Link, Add on Another Device, then every AltStore-format sideloader", () => {
+test("an AltStore source: the own link, Copy Source Link, Add on Another Device, then every AltStore-format sideloader", () => {
   const items = shareItems(ALT, { origin: ORIGIN, jailbroken: false });
   assert.deepEqual(kinds(items), ["copy", "qr", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps"]);
-  assert.equal(items[0].kind, "link", "the iFizBox link tile is first");
+  assert.equal(items[0].kind, "link", "the own link tile is first");
   assert.equal(items[1].label, "Copy Source Link");
   assert.equal(items[1].text, "https://alt.example/apps.json");
   assert.equal(items[2].label, "Add on Another Device");
@@ -88,8 +89,8 @@ test("F194: the app page header's Share button opens the share sheet with the so
   globalThis.fetch = () => Promise.reject(new Error("offline in tests")); // the apps' icons: letters instead
   globalThis.localStorage = { getItem: () => null, setItem() {} };
   try {
-    for (const [mode, expected] of [["sideload", ["Share iFizBox link", "Copy Source Link", "Add on Another Device", "AltStore Classic", "AltStore", "SideStore"]],
-      ["jailbreak", ["Share iFizBox link", "Copy Source Link", "Add on Another Device"]]]) {
+    for (const [mode, expected] of [["sideload", [`Share ${NAME} link`, "Copy Source Link", "Add on Another Device", "AltStore Classic", "AltStore", "SideStore"]],
+      ["jailbreak", [`Share ${NAME} link`, "Copy Source Link", "Add on Another Device"]]]) {
       const body = fakeDom();
       const b = headerShareButton(ALT, { app: true, appId: "com.x.y", origin: ORIGIN, mode });
       assert.equal(b.tagName, "BUTTON");
@@ -125,7 +126,7 @@ test("a tweak page has Share on its header too, opening the row menu's package s
   assert.match(page, /storeHeader\(\{[^]*?action: shareHeadButton\(\(\) => showPackageShare\(/);
 });
 
-test("F494: the iFizBox link tile is first and wears the site's own icon file, not the letter tile", () => {
+test("F494: the own link tile is first and wears the site's own icon file, not the letter tile", () => {
   for (const app of [false, true]) {
     const items = shareItems(ALT, { app, appId: "com.x.y", origin: ORIGIN, jailbroken: false });
     assert.equal(items[0].kind, "link");
