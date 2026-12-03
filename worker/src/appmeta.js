@@ -4,6 +4,7 @@
 // into index.html's tags. Anything that goes wrong (no source=, a private host, a slow or big or odd answer, the app
 // not in it) leaves the normal card. Plain string edits, not HTMLRewriter: node.mjs (self-hosted) has none.
 import { blockedHost } from "./ssrf.js";
+import { NAME } from "../../web/app/brand.js";
 
 export const META_MAX_BYTES = 8 * 1024 * 1024, META_TIMEOUT_MS = 5000, META_TTL_MS = 5 * 60 * 1000, META_CACHE_MAX = 64;
 const cache = new Map(); // source URL -> { at, json }
@@ -21,7 +22,7 @@ async function readSource(href, fetcher) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), META_TIMEOUT_MS);
   let json = null;
   try {
-    const r = await fetcher(href, { headers: { Accept: "application/json", "User-Agent": "iFizBox link preview" }, redirect: "follow", signal: ctl.signal });
+    const r = await fetcher(href, { headers: { Accept: "application/json", "User-Agent": `${NAME} link preview` }, redirect: "follow", signal: ctl.signal });
     if (r.ok && Number(r.headers.get("content-length") || 0) <= META_MAX_BYTES && r.body) {
       const reader = r.body.getReader(), parts = [];
       let n = 0;
@@ -58,7 +59,7 @@ export async function appMeta(u, { fetcher = globalThis.fetch } = {}) {
   const cut = (s) => (s.length > 140 ? s.slice(0, 140).replace(/\s+\S*$/, "") + "…" : s);
   const about = cut(text(app.subtitle, 400) || text(app.localizedDescription, 400));
   const icon = httpUrl(app.iconURL ?? "");
-  const lead = sourceName ? `From ${sourceName} in iFizBox.` : "In iFizBox.";
+  const lead = sourceName ? `From ${sourceName} in ${NAME}.` : `In ${NAME}.`;
   return { title: sourceName && sourceName !== name ?`${name} · ${sourceName}` : name, description: about ? `${about} ${lead}` : lead, image: icon && !blockedHost(icon.hostname) ? icon.href : null };
 }
 
