@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B543** (follow-up, high) Shared app link https://ifizbox.com/app?id=com.google.ios.youtube&source=https%3A%2F%2Ffastsign.dev%2Frepo.json gets the generic card and the website's Add Source alert, because the Worker can't read that source: /api/fetch answers {"error":"upstream answered HTTP 403"} (fastsign.dev is behind Cloudflare and refuses the Worker's request; from a desktop it answers 200 to UA 'iFizBox link preview' with Accept: application/json and 403 to curl's UA; no CORS, so the browser can't read it itself), and repo.json is 28.5 MB, over appmeta.js's 8 MB / 5 s cap. Fix both the card (worker/src/appmeta.js: find the one app in a big source without the 8 MB cap, e.g. scan the stream for its bundleIdentifier) and /api/fetch's request headers so such sources answer. Check against the live site after the release with THIS exact link: curl -A facebookexternalhit shows YouTube's title/icon, and the page in Chromium opens YouTube's details with no alert. Don't call it done on apps.altstore.io alone. | files: worker/src/appmeta.js, worker/src/appmeta.test.js, worker/src/index.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
