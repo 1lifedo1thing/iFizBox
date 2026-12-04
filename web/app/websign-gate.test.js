@@ -268,13 +268,12 @@ test("F497: the app link fires only in iPhone Safari on the website, with an id 
   assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, SAFARI.replace("Safari/604.1", "CriOS/120 Safari/604.1")) }), false);
 });
 
-test("F497: it opens ifizbox://app through a hidden iframe, once", () => {
-  const added = [];
-  const doc = { body: { appendChild: (f) => added.push(f) }, createElement: () => ({ style: {}, remove() {} }) };
-  const win = winOf({ document: doc, setTimeout: () => {} });
+test("F498: it opens ifizbox://app by navigating the page to it", () => {
+  const went = [];
+  const win = winOf({ location: { assign: (u) => went.push(u) } });
   const url = tryAppLink({ appFrom: APP_FROM, win });
   assert.equal(url, "ifizbox://app?id=com.google.ios.youtube&source=https%3A%2F%2Ffastsign.dev%2Frepo.json");
-  assert.equal(added.length, 1);
-  assert.equal(added[0].src, url);
+  assert.deepEqual(went, [url]);
   assert.equal(tryAppLink({ appFrom: null, win }), null);
+  assert.equal(went.length, 1);
 });

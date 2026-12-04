@@ -249,19 +249,17 @@ export function shouldTryAppLink({ appFrom, mode = "site", win = globalThis } = 
   return /Safari\//.test(ua);
 }
 
-// Opens the link through a hidden iframe: when the app isn't there Safari shows no "cannot open the page" alert, and
-// the page stays as it is. Returns the link it tried, or null.
+// F498: the hidden iframe of F497 is not honoured by iOS Safari without a tap (nothing opened), so the page now
+// navigates to the link itself, as the page's own load. When the app isn't there Safari shows its "cannot open the
+// page" alert once and the page stays as it is. Returns the link it tried, or null.
 export function tryAppLink({ appFrom, mode, win = globalThis } = {}) {
   if (!shouldTryAppLink({ appFrom, mode, win })) return null;
-  const doc = win.document;
-  if (!doc?.createElement) return null;
+  const loc = win.location;
+  if (!loc) return null;
   const url = appOpenLink(appFrom.id, appFrom.source);
   try {
-    const frame = doc.createElement("iframe");
-    frame.style.display = "none";
-    frame.src = url;
-    (doc.body ?? doc.documentElement).appendChild(frame);
-    win.setTimeout?.(() => frame.remove?.(), 3000);
+    if (typeof loc.assign === "function") loc.assign(url);
+    else loc.href = url;
   } catch { return null; }
   return url;
 }

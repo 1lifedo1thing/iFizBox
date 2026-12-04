@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F498** Next try at The website's /app?id=…&source=… page (a shared app link opened in Safari) tries ifizbox://app?id=…&source=… once on load, so iFizBox opens on that app's details page whatever certificate signed it (F497): another way, after it ended check skipped | files: web/app/app.js, web/app/websign-gate.js, web/app/websign-gate.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
