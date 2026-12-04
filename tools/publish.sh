@@ -3,7 +3,8 @@
 #
 #   tools/publish.sh X.Y.Z [--notes FILE] [--minimum X.Y.Z] [--dry-run]
 #
-#   1. checks: on main, no uncommitted changes, up to date with origin, X.Y.Z newer than the last v* tag; the --notes
+#   0. works in a detached worktree of origin/main of its own: run it from the main checkout or any task worktree
+#   1. checks: X.Y.Z newer than the last v* tag; the --notes
 #      file is in the notes format (tools/publish_notes.py; docs/release.md, "Release notes"), and there is one when
 #      release-notes/*.md has notes waiting (a dry run without --notes prints those as a raw list)
 #   2. writes native/VERSION and the Tweak Index file (web/app/tweak-index.json from the live index, tools/
@@ -18,13 +19,14 @@
 #   5. waits until https://<domain>/repo/ serves X.Y.Z (tools/release.sh --verify-live; release.sh itself already
 #      checked that releases/latest/download/iFizBox.ipa is this release)
 #
-# Needs SWIFT_TOOLCHAIN and IOS_SDK in the environment (the native build: native/README.md), gh logged in to the
+# The native build's SWIFT_TOOLCHAIN and IOS_SDK default to the newest under ~/.local/share/swift and ~/.local/share/ios-sdk
+# (native/README.md). Needs gh logged in to the
 # repo owner's account and wrangler logged in to the site's Cloudflare account (tools/deploy.sh --check-auth).
 # --dry-run builds, prints what would be published and deployed, and changes nothing.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-. native/brand.env # F170: BRAND_NAME; F180: the asset name ($BRAND_NAME.ipa) and the repo
 die() { echo "publish: $*" >&2; exit 1; }
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 
 version="${1:-}"; shift || true
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: tools/publish.sh X.Y.Z [--notes FILE] [--minimum X.Y.Z] [--dry-run]"
@@ -37,14 +39,29 @@ while [ $# -gt 0 ]; do
     *) die "unknown option $1" ;;
   esac
 done
+
+# T94: everything runs in a detached worktree of origin/main of its own, so it works from the main checkout or any
+# task worktree, whatever branch or changes they hold.
+tmp=$(mktemp -d)
+trap 'git -C "$root" worktree remove --force "$tmp/w" >/dev/null 2>&1 || true; git -C "$root" worktree remove --force "$tmp/src" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+git fetch -q --tags origin main || die "can't fetch origin"
+git worktree add -q --detach "$tmp/src" origin/main
+cd "$tmp/src"
+. native/brand.env # F170: BRAND_NAME; F180: the asset name ($BRAND_NAME.ipa) and the repo
 repo="${IFIZBOX_RELEASE_REPO:-$BRAND_GITHUB_REPO}"
 owner="${repo%%/*}"
 
+# the native build's toolchain and SDK: the environment's, else the newest installed ones
+if [ -z "${SWIFT_TOOLCHAIN:-}" ]; then
+  SWIFT_TOOLCHAIN=$(ls -d "$HOME"/.local/share/swift/swift-*-RELEASE-* 2>/dev/null | sort -V | tail -n1 || true)
+fi
+if [ -z "${IOS_SDK:-}" ]; then
+  IOS_SDK=$(ls -d "$HOME"/.local/share/ios-sdk/iPhoneOS*.sdk 2>/dev/null | sort -V | tail -n1 || true)
+fi
+[ -n "$SWIFT_TOOLCHAIN" ] && [ -n "$IOS_SDK" ] || die "no Swift toolchain or iOS SDK: set SWIFT_TOOLCHAIN and IOS_SDK, or install them under ~/.local/share/swift and ~/.local/share/ios-sdk (docs/native.md)"
+export SWIFT_TOOLCHAIN IOS_SDK
+
 # 1. checks
-[ "$(git branch --show-current)" = main ] || die "check out main first"
-[ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your changes first"
-[ -n "${SWIFT_TOOLCHAIN:-}" ] && [ -n "${IOS_SDK:-}" ] || die "SWIFT_TOOLCHAIN and IOS_SDK aren't set (an interactive shell's ~/.bashrc sets them)"
-git pull -q --ff-only origin main || die "main can't fast-forward to origin/main"
 last=$(git tag -l 'v[0-9]*' | sed 's/^v//' | sort -V | tail -n1)
 newest=$(printf '%s\n%s\n' "${last:-0.0.0}" "$version" | sort -V | tail -n1)
 [ "$version" != "${last:-}" ] && [ "$newest" = "$version" ] || die "$version isn't newer than the last release (${last:-none})"
@@ -64,9 +81,6 @@ if [ $dry = 0 ]; then
   tools/deploy.sh --check-auth || die "wrangler can't deploy https://$BRAND_DOMAIN (see above)"
 fi
 
-tmp=$(mktemp -d)
-trap 'git worktree remove --force "$tmp/w" >/dev/null 2>&1 || true; rm -rf "$tmp"; [ $dry = 1 ] && git checkout -q -- native/VERSION' EXIT
-
 # D27: the release notes waiting in release-notes/*.md (one per task; README.md stays). release.sh reads a copy of
 # them as a dry run's notes (when no --notes), and the version commit deletes them, so the next release starts empty.
 mkdir "$tmp/release-notes"
@@ -84,7 +98,12 @@ if [ $dry = 0 ]; then
   [ ${#notefiles[@]} = 0 ] || git rm -q -- "${notefiles[@]}"
   if ! git diff --cached --quiet -- native/VERSION release-notes web/app/tweak-index.json web/app/core/devstats.js; then
     git commit -q -m "Version $version" -- native/VERSION release-notes web/app/tweak-index.json web/app/core/devstats.js
-    git push -q origin main
+    if ! git push -q origin HEAD:main 2>/dev/null; then
+      # main moved on: put the Version commit on top of it once and push again
+      git fetch -q origin main
+      git rebase -q origin/main || die "the Version commit won't rebase onto origin/main: run again"
+      git push -q origin HEAD:main || die "can't push the Version commit to main"
+    fi
   fi
 fi
 
@@ -101,11 +120,14 @@ fi
 # 4. the tag's commit (the build's plus web/app/source.json naming this release) onto main, then the site from the tag.
 # A fast-forward when nothing landed on main meanwhile, else a merge commit; either way the tag is in main's history,
 # so the next release's notes (git describe) start from it.
-git pull -q --ff-only origin main
+git fetch -q origin main
+git checkout -q --detach origin/main
 git merge -q --no-edit -m "Merge $BRAND_NAME $version (v$version): AltStore source" "refs/tags/v$version" ||
   die "v$version is published but won't merge into main: merge it by hand, push, then run tools/deploy.sh v$version"
 python3 tools/altsource.py check >/dev/null
-git push -q origin main
+git push -q origin HEAD:main 2>/dev/null || { git fetch -q origin main && git checkout -q --detach origin/main &&
+  git merge -q --no-edit -m "Merge $BRAND_NAME $version (v$version): AltStore source" "refs/tags/v$version" && git push -q origin HEAD:main; } ||
+  die "v$version is published but can't be pushed to main: merge it by hand, push, then run tools/deploy.sh v$version"
 tools/deploy.sh "v$version" ||
   die "v$version is published but https://$BRAND_DOMAIN wasn't deployed: run tools/deploy.sh v$version, then tools/release.sh --verify-live $version"
 

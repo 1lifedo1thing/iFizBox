@@ -140,15 +140,17 @@ file and doesn't stop the release. A dry run doesn't run it.
 ## Cutting one
 
 Do the simplify step in "Release notes" first, so the notes file exists. One command does all of it:
-`tools/publish.sh X.Y.Z [--notes FILE] [--minimum X.Y.Z] [--dry-run]`. It checks main is
-clean and current and the version is new, checks the `--notes` file, writes the Tweak Index file, commits and pushes `native/VERSION` and that file, builds that exact commit in a clean
+`tools/publish.sh X.Y.Z [--notes FILE] [--minimum X.Y.Z] [--dry-run]`. A release (V) task runs it itself, from its own
+worktree: it works in a detached worktree of `origin/main` of its own, so the branch and changes of the checkout it
+is started from don't matter, and it pushes with `git push origin HEAD:main` (once more after rebasing the Version
+commit when main moved). It checks the version is new, checks the `--notes` file, writes the Tweak Index file, commits and pushes `native/VERSION` and that file, builds that exact commit in a clean
 temporary worktree, publishes it with `tools/release.sh` as the repo owner's GitHub account (whichever gh account
 is active; `tools/release.sh --check-auth` runs first, so a missing login stops it before the version commit is
 pushed; `tools/deploy.sh --check-auth` checks wrangler's login the same way), tags a commit that adds the updated
 `web/app/source.json` to the built one (`release.sh --tag-source`), merges that tag into main and pushes it, deploys
 ifizbox.com from the tag (`tools/deploy.sh vX.Y.Z`, "Deploying the site" below), and then waits for the site with
 `tools/release.sh --verify-live X.Y.Z` (step 6 below): it finishes only once `https://ifizbox.com/repo/` lists the
-new version, and fails when the deploy doesn't serve it within 15 minutes. Run it from an interactive shell (it needs `SWIFT_TOOLCHAIN` and `IOS_SDK`). `--dry-run` builds
+new version, and fails when the deploy doesn't serve it within 15 minutes. `SWIFT_TOOLCHAIN` and `IOS_SDK` default to the newest installed under `~/.local/share/swift` and `~/.local/share/ios-sdk`; it stops only when none exist. `--dry-run` builds
 and prints what would be published and deployed, and changes nothing. There is no release on tag push in CI: the build needs the
 iOS SDK, which can't go on a hosted runner. The steps below are what it runs.
 
