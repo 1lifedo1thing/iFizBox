@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **T92** Check F498 on the iPhone 15 Pro: serve web/app from main over https with tailscale serve (ifizbox.com does not have F497/F498 yet), open its /app?id=<a real app id>&source=<its AltStore source> link from Notes in Safari, and record whether iFizBox opens on that app's details page. If Safari blocks the load-time ifizbox://app navigation, say so in the journal so a visible Open in iFizBox button can be queued. | files: journal/f498-phone-check/notes.md
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
