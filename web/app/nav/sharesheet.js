@@ -88,8 +88,14 @@ export function shareLayout(doc = globalThis.document) {
   return String(v ?? "").trim() === "action" ? "action" : "grid";
 }
 
-async function actionShare(items, cancel) {
-  const nativeIcons = await nativeIconsOf(items);
+function actionShare(items, cancel) {
+  // Sync unless an icon file is not read yet (B542: then the sheet waits for it, once).
+  const wait = items.some((it) => FILE_ICON.test(it.image ?? "") && !dataUrls.has(it.image));
+  if (wait) return nativeIconsOf(items).then((icons) => openAction(items, cancel, icons));
+  return openAction(items, cancel, items.map((it) => nativeIconOf(FILE_ICON.test(it.image ?? "") ? { ...it, image: dataUrls.get(it.image) } : it)));
+}
+
+function openAction(items, cancel, nativeIcons) {
   return showActionSheet({
     buttons: items.map((item) => String(item.label ?? "")),
     icons: items.map(iconOf),
