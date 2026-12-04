@@ -1,28 +1,42 @@
-// F499: an app's details page refetches its source on a pull and draws again (screens/pagerefresh.js).
+// N11: after a run changes what's installed (catalog.onChange), an APT package page still on screen updates its nav
+// bar button (Install <-> Modify) and the history Modify's sheet reads, without being opened again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refreshPage } from "./pagerefresh.js";
+import { refreshPackagePages } from "./browse.js";
 
-function fakeBody({ connected = true } = {}) {
-  const body = { isConnected: connected, children: [{ className: "pull-clip" }, { className: "group" }], cleared: null,
-    replaceChildren(...k) { body.cleared = k; body.children = k; } };
-  return body;
-}
+const apt = (id, connected = true) => ({ body: { isConnected: connected }, id, key: "k", pkg: { stanza: { kind: "deb", package: id } },
+  history: { name: id, versions: [{ version: "1", installed: false, keys: ["k"] }] } });
+const hist = (installed) => ({ name: "x", versions: [{ version: "2", installed, keys: ["k"] }] });
 
-test("F499: the source is refetched, then the page drawn from the newest row; the pull area stays", async () => {
-  const body = fakeBody();
-  const calls = [];
-  const ok = await refreshPage(body, "alt:x", "app1", async (f) => calls.push(["draw", f]),
-    { retry: async (k) => { calls.push(["retry", k]); return true; }, fresh: async () => ({ v: 2 }) });
-  assert.equal(ok, true);
-  assert.deepEqual(calls, [["retry", "alt:x"], ["draw", { v: 2 }]]);
-  assert.deepEqual(body.cleared, [{ className: "pull-clip" }]);
+test("installed now: the page's button becomes Modify and its history is the new one", async () => {
+  const page = apt("tree");
+  const pages = new Map([["#/search/package:tree", page]]);
+  const labels = [];
+  const asked = [];
+  await refreshPackagePages(pages, { history: async (id, key) => { asked.push([id, key]); return hist(true); },
+    label: (body, l) => labels.push([body, l]) });
+  assert.deepEqual(asked, [["tree", "k"]]);
+  assert.deepEqual(labels, [[page.body, "Modify"]]);
+  assert.equal(page.history.versions[0].installed, true);
 });
 
-test("F499: a refresh that did not run, or a page that went away, leaves the page as it is", async () => {
-  const body = fakeBody();
-  assert.equal(await refreshPage(body, "k", "i", async () => assert.fail("drawn"), { retry: async () => false, fresh: async () => ({}) }), false);
-  const gone = fakeBody({ connected: false });
-  assert.equal(await refreshPage(gone, "k", "i", async () => assert.fail("drawn"), { retry: async () => true, fresh: async () => ({}) }), false);
-  assert.equal(body.cleared, null);
+test("removed now: back to Install", async () => {
+  const pages = new Map([["a", apt("tree")]]);
+  const labels = [];
+  await refreshPackagePages(pages, { history: async () => hist(false), label: (_, l) => labels.push(l) });
+  assert.deepEqual(labels, ["Install"]);
+});
+
+test("pages no longer on screen are dropped; AltStore pages and failed lookups are left alone", async () => {
+  const gone = apt("gone", false);
+  const ipa = { ...apt("app"), pkg: { stanza: { kind: "ipa", ipa: {} } } };
+  const broken = apt("broken");
+  const before = broken.history;
+  const pages = new Map([["g", gone], ["i", ipa], ["b", broken]]);
+  const labels = [];
+  await refreshPackagePages(pages, { history: async (id) => { if (id === "broken") throw new Error("worker"); return assert.fail(id); },
+    label: (_, l) => labels.push(l) });
+  assert.deepEqual([...pages.keys()], ["i", "b"]);
+  assert.deepEqual(labels, []);
+  assert.equal(broken.history, before);
 });

@@ -24,7 +24,7 @@ import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
-import { pagePull } from "./pagerefresh.js"; // F499
+import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
