@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **T93** Re-check F498 on the iPhone 15 Pro with an AltStore source iFizBox does NOT have yet (check the app's sources first): serve web/app from main via tailscale serve as T92 did (journal/f498-phone-check/notes.md), open /app?id=<an app in that source>&source=<that source> from the existing test note in Notes (edit its link; keep the note afterwards), tap Open, and record whether iFizBox goes straight to that app's details page or asks to add the source first. Remove the test source afterwards. | files: journal/f498-new-source-check/notes.md
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
