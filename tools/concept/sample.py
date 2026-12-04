@@ -43,6 +43,30 @@ APT = {
     "https://repo.chariz.com/Packages": SRC / "apt-flat-Packages",
 }
 
+# Installed tweaks with a newer version in the sample's Chariz repo, so Changes has enough updates to scroll (its
+# fixtures hold only one or two). Sample only: the shared fixtures stay as the node tests expect them.
+UPDATE_NAMES = ["Aurora", "Velvet", "Ember", "Halo", "Mosaic", "Quill", "Tidal", "Vesper", "Willow", "Zephyr", "Alder", "Basalt", "Cinder", "Dune", "Fable", "Gale"]
+
+
+def _update_id(i):
+    return "concept.sample.update%d" % (i + 1)
+
+
+def _extra_status():
+    return "".join(
+        "\nPackage: %s\nStatus: install ok installed\nSection: Tweaks\nInstalled-Size: 100\n"
+        "Maintainer: Sample Dev <dev@example.com>\nArchitecture: iphoneos-arm64\nVersion: 1.0\nName: %s\n"
+        "Description: a sample tweak with an update\n" % (_update_id(i), n) for i, n in enumerate(UPDATE_NAMES))
+
+
+def _extra_packages():
+    return "".join(
+        "\nPackage: %s\nVersion: 1.%d\nArchitecture: iphoneos-arm64\nSection: Tweaks\nMaintainer: Sample Dev <dev@example.com>\n"
+        "Installed-Size: 100\nName: %s\nDescription: a sample tweak with an update\nFilename: debs/%s_1.%d_iphoneos-arm64.deb\n"
+        "Size: 1000\nMD5sum: 00000000000000000000000000000000\n" % (_update_id(i), i + 1, n, _update_id(i), i + 1)
+        for i, n in enumerate(UPDATE_NAMES))
+
+
 CHARIZ_LIST = "# Chariz, flat\ndeb https://repo.chariz.com/ ./\n"
 
 
@@ -53,6 +77,8 @@ def net(app_dir):
         out[url] = {"type": "application/json", "text": _text(p)}
     for url, p in APT.items():
         out[url] = {"type": "text/plain", "text": _text(p)}
+    flat = "https://repo.chariz.com/Packages"
+    out[flat]["text"] = out[flat]["text"].rstrip("\n") + "\n" + _extra_packages()
     own = Path(app_dir) / "source.json"
     dom = re.search(r'export const DOMAIN = "([^"]+)"', (Path(app_dir) / "brand.js").read_text(encoding="utf-8"))
     if own.exists() and dom:
@@ -66,7 +92,7 @@ def apt():
     sources = [{"path": "/var/jb/etc/apt/sources.list.d/" + p.name, "text": _text(p)}
                for p in sorted(d.iterdir()) if p.suffix in (".list", ".sources")]
     sources.append({"path": "/var/jb/etc/apt/sources.list.d/chariz.list", "text": CHARIZ_LIST})
-    return {"sources": sources, "status": _text(FIX / "prefix/var/lib/dpkg/status")}
+    return {"sources": sources, "status": _text(FIX / "prefix/var/lib/dpkg/status").rstrip("\n") + "\n" + _extra_status()}
 
 
 def names(app_dir):

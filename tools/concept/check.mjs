@@ -8,14 +8,16 @@
 //   node tools/concept/check.mjs PAGE.html [--devices iphone-se,iphone-17-pro-max] [--themes light:classic,dark:gunmetal,ios7:light:white]
 //                                [--modes jailbreak,sideload,site] [--version after|before] [--shots DIR]
 //                                [--viewport 1280x900] [--tap '.tabbar a:nth-child(2)'] [--route '#/sources'] [--probe 'return …']
-//                                [--drag-route '#/home/credits' | none]
+//                                [--drag-route '#/home/credits' | none]  (a details page like '#/changes/package:apt' also gets the pull check)
 //
 // The mouse is a finger in the phone (tools/concept/touch.js), so each run also opens --drag-route and drags its
 // list by mouse: the row pressed shows its pressed state and the app saw a touch (pointerType "touch", touchstart),
 // the list follows the drag, keeps going after the release (momentum) and lets go of the press, and pulling past the
 // top rubber-bands and springs back; a drag from the left edge goes back; on Sources a left drag shows a row's
 // Delete and a tap puts it away (iOS 7 and later: the full-row swipe arms, and dragged back it springs back), and a
-// hold shows the row's menu. Then the device changes to another size and back with the app running, and
+// hold shows the row's menu. Pull to refresh is checked at the top of Changes, Sources and (for a details route) that
+// page: the app's area shows "Pull down to refresh...", then "Release to refresh...", and letting go runs the refresh;
+// the scroll indicator shows while a list scrolls. Then the device changes to another size and back with the app running, and
 // window error events count as errors too, in the page and in the phone (ResizeObserver's loop warning is one).
 // Last, the page is served once more sandboxed (an opaque origin, where IndexedDB's open() throws) and each mode
 // checks that the phone came up on the shell's in-memory IndexedDB, Sources lists its sources and Home's tile isn't
@@ -202,9 +204,10 @@ async function fingerChecks(name) {
     return { ...toPage(row[1].left + row[1].width / 2, row[1].top + row[1].height / 2), range: sc.scrollHeight - sc.clientHeight, hash: w.location.hash };
   })()`);
   if (!check(at && at.range > 20, `${name}: ${DRAG} has a list that scrolls (${at ? at.range + " px" : "none found"})`)) return;
+  // (a page redrawn by its own refresh, after a long pull, has no row left: the row's state is then false)
   const state = () => inApp(`const row = d.querySelector("[data-concept-check]"), sc = d.querySelector("[data-concept-check-list]");
     const kid = sc.firstElementChild, m = kid ? new DOMMatrixReadOnly(getComputedStyle(kid).transform) : null;
-    return { pressed: row.classList.contains("is-pressed"), active: row.classList.contains("concept-active"), top: sc.scrollTop,
+    return { pressed: Boolean(row?.classList.contains("is-pressed")), active: Boolean(row?.classList.contains("concept-active")), top: sc.scrollTop,
       band: m ? Math.round(m.m42) : 0, seen: w.__seen.slice(), hash: w.location.hash, anyPressed: d.querySelectorAll(".is-pressed:not(.sel-ghost), .concept-active").length }`);
 
   // a press: the row goes down, the app saw a touch
@@ -215,6 +218,10 @@ async function fingerChecks(name) {
   check(held.seen.includes("pointerdown:touch") && held.seen.includes("touchstart:"), `${name}: the app saw a touch (${held.seen.join(" ")})`);
   // a quick drag up: the list follows, the press lets go, and it glides on after the release
   for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", at.x, at.y - i * 12); await sleep(10); }
+  // the app's scroll indicator (nav/scroller.js) shows while the list scrolls, in the phone, as on an iPhone
+  const indicator = await inApp(`const i = d.querySelector(".scroll-indicator"), r = i?.getBoundingClientRect(), cs = i && w.getComputedStyle(i);
+    return { on: Boolean(i?.classList.contains("on")), opacity: cs ? Number(cs.opacity) : 0, h: r ? Math.round(r.height) : 0, inside: Boolean(r && r.right <= w.innerWidth + 1 && r.left >= 0) }`);
+  check(indicator.on && indicator.opacity > 0 && indicator.h > 10 && indicator.inside, `${name}: the scroll indicator shows while the list scrolls (${JSON.stringify(indicator)})`);
   await mouse("mouseReleased", at.x, at.y - 72);
   const let_ = await state();
   await sleep(900);
@@ -247,6 +254,68 @@ async function fingerChecks(name) {
   await sleep(1000);
   const popped = await inApp("return w.location.hash");
   check(popped !== at.hash, `${name}: dragging from the left edge went back (${at.hash} -> ${popped})`);
+}
+// Pull to refresh (nav/pullrefresh.js) at the top of a page in the phone: the app's own area shows ("Pull down to
+// refresh...", then "Release to refresh..." past the trigger) and letting go there runs the refresh. A touch in the
+// preview that took the drag for a scroll would show only its grey rubber band and no area.
+async function pullChecks(name, route, label) {
+  if (route.startsWith("tab:")) await tap(`a.tab[data-tab="${route.slice(4)}"]`); // a tab: its own root page
+  else await inApp(`w.location.hash = ${JSON.stringify(route)}`);
+  await sleep(1800);
+  // the scroller under the middle of the phone: the page that is showing (pages stay stacked under the top one)
+  const PAGE_BODY = `const body = d.elementFromPoint(w.innerWidth / 2, w.innerHeight / 2)?.closest(".search-results, .page-body");`;
+  const at = await ev(`(() => { ${FIND}
+    ${PAGE_BODY}
+    if (!body) return null;
+    body.scrollTop = 0;
+    const r = body.getBoundingClientRect();
+    return { ...toPage(r.left + r.width / 2, r.top + Math.min(r.height / 2, 200)), hash: w.location.hash }; })()`);
+  if (!check(at, `${name}: ${label} has a page to pull`)) return;
+  await inApp(`${PAGE_BODY}
+    d.querySelectorAll("[data-concept-pull]").forEach((e) => e.removeAttribute("data-concept-pull"));
+    body.setAttribute("data-concept-pull", "");
+    w.__pullRefreshed = 0;
+    w.addEventListener("ifizbox:refreshing", () => { w.__pullRefreshed++; });
+    new w.MutationObserver(() => { if (d.documentElement.classList.contains("has-reload")) w.__pullRefreshed++; })
+      .observe(d.documentElement, { attributes: true, attributeFilter: ["class"] });
+    new w.MutationObserver(() => { if (body.querySelector(".pull-refresh.refreshing")) w.__pullRefreshed++; })
+      .observe(body, { attributes: true, subtree: true, attributeFilter: ["class"] });`);
+  const area = () => inApp(`const b = d.querySelector("[data-concept-pull]"), c = b.querySelector(".pull-clip"), t = c?.querySelector(".pull-title");
+    const r = c?.querySelector(".pull-refresh")?.getBoundingClientRect(), br = b.getBoundingClientRect();
+    return { on: Boolean(c?.classList.contains("on")), title: t ? t.textContent : null, shown: Boolean(r && r.bottom > br.top + 4 && r.bottom <= br.bottom),
+      refreshed: w.__pullRefreshed, top: b.scrollTop, hash: w.location.hash }`);
+  // Changes: enough updates that the list scrolls, as a phone's would (a list too short to scroll never shows the
+  // preview taking a drag for a scroll)
+  if (route === "tab:changes") {
+    const range = await inApp(`${PAGE_BODY} return body.scrollHeight - body.clientHeight`);
+    check(range > 120, `${name}: ${label} has enough rows to scroll (${range} px)`);
+  }
+  // A finger's first move past the slop is seldom straight down: the second way starts with 7 px aside and 8 down
+  // (10.6 px away, 8 px down: past the preview's slop, short of the app's 10 px pull decision).
+  for (const [how, first] of [["straight down", [0, 15]], ["starting a little sideways", [7, 8]]]) {
+    // the app takes no pull while a refresh's bar is up (nav/pullrefresh.js refreshRunning): wait for a quiet page
+    const quiet = await until(`return !d.documentElement.classList.contains("has-reload")`, 20000);
+    check(quiet, `${name}: ${label}: no refresh bar stays up (a pull would be taken for a refresh running)`);
+    await inApp(`w.__pullRefreshed = 0; const b = d.querySelector("[data-concept-pull]"); b.scrollTop = 0;`);
+    await sleep(500);
+    const x = at.x + first[0];
+    await mouse("mousePressed", at.x, at.y);
+    await mouse("mouseMoved", x, at.y + first[1]);
+    await sleep(16);
+    for (let i = 1; i <= 3; i++) { await mouse("mouseMoved", x, at.y + first[1] + i * 15); await sleep(16); }
+    const small = await area();
+    for (let i = 4; i <= 14; i++) { await mouse("mouseMoved", x, at.y + first[1] + i * 15); await sleep(16); }
+    await sleep(100);
+    const long = await area();
+    await mouse("mouseReleased", x, at.y + first[1] + 210);
+    await sleep(2500);
+    const done = await area();
+    const here = `${name}: ${label}, pulled ${how}`;
+    check(small.on && small.shown && small.title === "Pull down to refresh...", `${here}: a short pull shows "Pull down to refresh..." (${JSON.stringify(small)})`);
+    check(long.on && long.title === "Release to refresh...", `${here}: a long pull shows "Release to refresh..." (${JSON.stringify(long)})`);
+    check(done.refreshed > 0, `${here}: letting go runs the refresh (${done.refreshed} signs)`);
+    await sleep(1500);
+  }
 }
 // On Sources, by the era's Delete (iOS 6's red button, or the full-row swipe of FULL_SWIPE_ERAS), then holding a row
 // shows the Copy URL menu (nav/menu.js longPress).
@@ -361,7 +430,13 @@ for (const mode of MODES) {
         check(tabs > 0 && which && after !== before, `${name}: tapping "${which}" in the tab bar went ${before} -> ${after}`);
       }
       await homeRetap(name);
-      if (DRAG !== "none") { await fingerChecks(name); await rowChecks(name); }
+      if (DRAG !== "none") {
+        await fingerChecks(name);
+        await pullChecks(name, "tab:changes", "Changes");
+        if (/package[:%]/i.test(DRAG)) await pullChecks(name, DRAG, DRAG); // an app's details page pulls (screens/detailspull.js); Credits doesn't
+        await pullChecks(name, "tab:sources", "Sources");
+        await rowChecks(name);
+      }
       await liveResize(device);
       if (PROBE) console.log(`     probe: ${JSON.stringify(await inApp(PROBE))}`);
       for (const m of (await ev("window.__conceptErrors.splice(0)")) ?? []) errors.push("page: " + m);
