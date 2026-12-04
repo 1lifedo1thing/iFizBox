@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B542** (follow-up, high) In the app, the share menu's 'Share iFizBox link' item still draws the letter tile: nav/sharesheet.js nativeIconOf takes only data: URLs, so give it iFizBox's own icon as a data: URL (F494 changed the web sheet only). Check: sharesheet test that the link item's native icon is a data: URL of the app icon. | files: web/app/nav/sharesheet.js, web/app/nav/sharesheet.test.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
