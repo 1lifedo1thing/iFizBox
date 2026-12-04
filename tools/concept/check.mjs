@@ -523,7 +523,7 @@ for (const mode of MODES) {
     const listed = await until(`return d.querySelectorAll(".page.is-top a.cell-inner").length > 5`, Math.max(500, 5000 - (Date.now() - t0)));
     console.log(`     Changes listed after ${Date.now() - t0} ms; timers held in the phone: ${await inApp("return /Math.max/.test(String(w.setTimeout))")}`);
     const shown = await inApp(`return d.querySelector(".page.is-top")?.innerText.replace(/\\s+/g, " ").slice(0, 120) ?? null`);
-    check(listed, `${name}: Changes lists its upgrades (${shown})`);
+    check(listed && /Available Upgrades\s+Available Upgrades/.test(shown ?? ""), `${name}: Changes lists its upgrades under Available Upgrades (${shown})`);
     await pullChecks(name, "tab:changes", "Changes");
   }
   check(!stray.length, `${name}: no requests besides the page` + (stray.length ? ": " + stray.slice(0, 5).join(" ") : ""));
