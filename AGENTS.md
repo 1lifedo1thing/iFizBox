@@ -94,6 +94,11 @@ UI concepts (a screen proposed before it's built) go through the concept skill, 
   lock back as soon as you're done (`trap 'tools/ui-15.sh unlock ME' EXIT` in a script); when a session ends or is
   dropped, the runner frees its task's locks (`runner.toml` `on_exit`: `tools/ui-release.sh`). A lock left behind
   stalls every phone task for its 30-minute stale timeout.
+  Exception (user, 2026-12-04): a change to a touch gesture or touch feedback in `web/app/` (pull to refresh, swipes,
+  edge back, long press, pressed states, segments on touch down) is tested on a real phone before done, with
+  screenshots in the journal taken mid-gesture and after it: the iPhone 7 for the jailbreak build, the iPhone 15 Pro
+  for Lite, through `tools/ui-7.sh` / `tools/ui-15.sh` under their locks. Chromium and the concept preview don't
+  count as proof for these: a pull to refresh passed headless and failed on the user's phone.
 - License: GPL-3.0-or-later. Code taken from GPLv3 projects (Cydia) is fine; never copy code under a license GPLv3 can't include.
 - Write findings worth keeping to `journal/<ID>/notes.md`.
 - A task that changes something users see adds `release-notes/<ID>.md`: one plain sentence on what a user notices or
