@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B552** (follow-up, high) Test pull to refresh on real phones, with screenshots as proof. On the iPhone 7 (jailbreak .deb built from main): pull down on Changes and on an app's details page opened from Changes (an upgrade). On the iPhone 15 Pro (Lite IPA from main): pull down on an AltStore app's details page. For each: a screenshot mid-pull showing 'Pull down to refresh...' / 'Release to refresh...' and one after release showing the refresh ran. If the pull area does not show, find and fix the cause in web/app (nav/pullrefresh.js, screens/detailspull.js, screens/changes.js) and test again. Put the screenshots in the journal. Read docs/iphone7.md and docs/iphone15.md first. | files: web/app/nav/pullrefresh.js, web/app/screens/detailspull.js, web/app/screens/changes.js
 - [ ] **V49** Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all | held: yes
 ### Research (any time, parallel)
 
