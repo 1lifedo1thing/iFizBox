@@ -139,7 +139,7 @@ test("tweak updates: a newer .deb on a source, fetched and kept in place of the 
   assert.deepEqual(await tweakUpdatesFor("com.me.fixture", { rows, store }), []);
 });
 
-test("Installed's Tweak Updates: the signed apps with newer tweaks, updated and queued as re-signs", async () => {
+test("Installed's Tweak Upgrades: the signed apps with newer tweaks, updated and queued as re-signs", async () => {
   const store = memStore();
   await addDebTo("com.me.fixture", st({ version: "1.0" }), new Uint8Array([1]), { store });
   const rows = async () => [{ id: "com.me.fixture", name: "Fixture", version: "1.1", key: "k" }];
@@ -159,14 +159,14 @@ test("Installed's Tweak Updates: the signed apps with newer tweaks, updated and 
   assert.equal(await runTweakUpdates(found, { ask: async () => -1, update: async () => { throw new Error("no"); }, queue: async () => { throw new Error("no"); } }), 0);
 });
 
-test("Installed rows: '2 Tweaks' after a signed app's subtitle, 'Tweak Update' when one is newer, nothing without tweaks", () => withDoc(async () => {
+test("Installed rows: '2 Tweaks' after a signed app's subtitle, 'Tweak Upgrade' when one is newer, nothing without tweaks", () => withDoc(async () => {
   const li = () => { const l = fakeEl("li"); const sub = fakeEl("span"); sub.className = "cell-subtitle"; l.append(sub); l.querySelector = () => sub; return l; };
   const a = li();
   addTweakPill(a, { bundleId: "com.a", tweaks: ["x.deb", "y.dylib"] }, []);
   assert.equal(a.all("tweak-pill")[0].textContent, "2 Tweaks");
   const b = li();
   addTweakPill(b, { bundleId: "com.a", tweaks: ["x.deb"] }, [{ app: { bundleId: "com.a" } }]);
-  assert.equal(b.all("tweak-pill")[0].textContent, "Tweak Update");
+  assert.equal(b.all("tweak-pill")[0].textContent, "Tweak Upgrade");
   assert.ok(b.all("tweak-pill")[0].classList.contains("up"));
   assert.equal(addTweakPill(li(), { bundleId: "com.b" }, []), null);
 }));

@@ -650,12 +650,12 @@ export function dayHeaders(rows, dates, locale) {
 //   manageCounts(rows, selected)    -> { n, resign, update, del, marked, blocked }: the picked rows each toolbar button
 //                                      acts on (Re-sign (n) counts what it signs; it is enabled for blocked ones too)
 //   manageSummary(rows, selected)   -> the grey line above the list: "2 selected · 5 apps · 1 expiring · 3 updates"
-//   manageToolbar(counts)           -> [{ kind, label, disabled }]: Re-sign (n), Update (n), Delete (n)
+//   manageToolbar(counts)           -> [{ kind, label, disabled }]: Re-sign (n), Upgrade (n), Delete (n)
 //   pruneSelection(selected, rows)  -> the selection without ids the list no longer has
 export const MANAGE_PRESETS = ["all", "expiring", "marked", "updates"];
 export const SELECT = "Select…";
 export const DESELECT = "Deselect";
-const PRESET_LABEL = { all: "All Apps", expiring: "Expiring Soon", marked: "Not Signed Here", updates: "With Updates" };
+const PRESET_LABEL = { all: "All Apps", expiring: "Expiring Soon", marked: "Not Signed Here", updates: "With Upgrades" };
 
 export function manageKinds(r) {
   if (!r?.id || r.self) return null;
@@ -708,14 +708,14 @@ export function manageSummary(rows, selected) {
   const expiring = all.filter((r) => manageKinds(r).expiring).length;
   const updates = all.filter((r) => manageKinds(r).update).length;
   return [`${c.n} selected`, all.length === 1 ? "1 app" : `${all.length} apps`, `${expiring} expiring`,
-    updates === 1 ? "1 update" : `${updates} updates`].join(" · ");
+    updates === 1 ? "1 upgrade" : `${updates} upgrades`].join(" · ");
 }
 
 const counted = (label, n) => (n > 0 ? `${label} (${n})` : label);
 export function manageToolbar(c) {
   return [
     { kind: "resign", label: counted("Re-sign", c.resign), disabled: !c.resign && !c.blocked },
-    { kind: "update", label: counted("Update", c.update), disabled: !c.update },
+    { kind: "update", label: counted("Upgrade", c.update), disabled: !c.update },
     { kind: "delete", label: counted("Delete", c.del), disabled: !c.del },
   ];
 }

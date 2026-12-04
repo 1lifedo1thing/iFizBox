@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B547** Wording: a newer version of an app or tweak is an Upgrade everywhere users see it, as in Changes and Modify. Some places still say Update: installed.js's Update / Update App / Update N Apps button and its With Updates filter, tweaks.js's Update / Update N Apps, why.js's Re-sign and Update. Rename those, their tests and GLOSSARY.md's terms. Leave source refreshes as they are (Updating Sources, Update Tweak Index, Updated), and anything about iFizBox itself or the Settings Update Alerts page unless it means a new version of an app. Check: node --test, and grep the screens for leftover user-visible Update labels | files: web/app/screens/installed.js, web/app/screens/tweaks.js, web/app/screens/why.js, GLOSSARY.md | after: B546 | model: sonnet
 - [ ] **V49** Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all
 ### Research (any time, parallel)
 
