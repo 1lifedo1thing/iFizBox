@@ -24,7 +24,7 @@ import { TOO_BIG_FOOTER } from "../signing/toobig.js";
 import { overSiteLimit } from "../core/websign.js";
 import { siteGateRows, markiFizBoxInstalled, websiteInstallsOn } from "../websign-gate.js";
 import { showAlert } from "../nav/alert.js";
-import { showActionSheet } from "../nav/actionsheet.js";
+import { showActionSheet, upgradeIndex } from "../nav/actionsheet.js";
 import { guarded } from "../nav/tapguard.js";
 import { setSourceShare, headerShareButton } from "./handoff.js";
 import { sourceErrorGroup } from "./sourceerror.js"; // B177
@@ -195,7 +195,7 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
   // Modify (installed or queued), as Cydia's: Upgrade/Reinstall, Downgrade (then which version), or Clear.
   const ver = versionButtonOf(modifyActions(state), { id: job.id, installed, newest, iv: state.queued ? null : iv });
   const { buttons } = ver;
-  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, destructiveOf(buttons)) });
+  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, destructiveOf(buttons)), primary: upgradeIndex(buttons) });
   if (i < 0) return true;
   if (ver.run(buttons[i])) return true;
   if (buttons[i] === "Clear") queue.clear(queuedId ?? job.id);
@@ -312,7 +312,7 @@ export async function jailbreakModify(pkg, { install, history = null, ask = show
   const ver = versionButtonOf(jailbreakModifyButtons({ installed, newest, held, older: older.length > 0, history: Boolean(history) && versions.length > 1 }),
     { id: app.bundleIdentifier, installed, newest, held, iv });
   const { buttons } = ver;
-  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, [buttons.indexOf(IGNORE_UPGRADES), buttons.indexOf("Remove")]) });
+  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, [buttons.indexOf(IGNORE_UPGRADES), buttons.indexOf("Remove")]), primary: upgradeIndex(buttons) });
   if (i < 0) return true;
   const b = buttons[i];
   if (ver.run(b)) return true;
@@ -351,7 +351,7 @@ async function siteModify(pkg, source, { ask, store, forget, siteInstall, iv = s
   const ver = versionButtonOf(modifyActions({ installed, newest, older: older.length > 0, onSource: Boolean(same), build: "site" }),
     { id: app.bundleIdentifier, installed, newest, iv });
   const { buttons } = ver;
-  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, destructiveOf(buttons)) });
+  const i = await ask({ title: app.name, buttons, destructive: redWith(buttons, destructiveOf(buttons)), primary: upgradeIndex(buttons) });
   if (i < 0) return true;
   if (ver.run(buttons[i])) return true;
   if (buttons[i] === MARK_NOT_INSTALLED) { await Promise.resolve().then(() => forget(app.bundleIdentifier)).catch(() => {}); return true; }

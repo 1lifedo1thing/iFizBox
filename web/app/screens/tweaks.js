@@ -1262,7 +1262,7 @@ export function addTweaksGroup({ bundleId, name = "", rows = sourceTweakRows, st
 // F305a: Add Tweaks' Search All Repos (screens/findmore.js, loaded when tapped so this module doesn't pull it in).
 export const openSearchAllRepos = (o) => import("./findmore.js").then((m) => m.searchAllRepos(o));
 
-// Installed's pill after a row's subtitle: "2 Tweaks", or "Tweak Update" (up).
+// Installed's pill after a row's subtitle: "2 Tweaks", or "Tweak Upgrade" (up).
 export function tweakPill(text, { up = false } = {}) {
   style();
   return el("span", `tweak-pill${up ? " up" : ""}`, text);
@@ -1288,7 +1288,7 @@ export async function tweakUpdateApps(records, { rows = sourceTweakRows, store =
 export async function runTweakUpdates(found, { ask = showActionSheet, alert = showAlert, hud = null, queue = null, job = null, update = updateTweaks } = {}) {
   if (!found.length) return 0;
   const lines = found.map(({ app, ups }) => `${app.name}: ${ups.map((u) => `${u.title} ${u.to}`).join(", ")}`);
-  const i = await ask({ title: `Re-sign with the newer tweaks?\n${lines.join("\n")}`, buttons: [found.length === 1 ? "Update" : `Update ${found.length} Apps`] });
+  const i = await ask({ title: `Re-sign with the newer tweaks?\n${lines.join("\n")}`, buttons: [found.length === 1 ? "Upgrade" : `Upgrade ${found.length} Apps`] });
   if (i !== 0) return 0;
   const hide = hud ? hud("Downloading Tweaks") : (await import("../nav/hud.js")).showHUD("Downloading Tweaks");
   const ready = [];
@@ -1296,7 +1296,7 @@ export async function runTweakUpdates(found, { ask = showActionSheet, alert = sh
     for (const f of found) { await update(f.app.originalBundleId || f.app.bundleId, f.ups); ready.push(f); }
   } catch (e) {
     hide();
-    await alert({ title: "Can't Update These Tweaks", message: String(e?.message ?? e), buttons: ["OK"] });
+    await alert({ title: "Can't Upgrade These Tweaks", message: String(e?.message ?? e), buttons: ["OK"] });
     if (!ready.length) return 0;
   }
   hide();

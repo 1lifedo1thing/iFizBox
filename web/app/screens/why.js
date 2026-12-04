@@ -71,9 +71,9 @@ export const WHY_POINTS = [
       "Piracy sources are flagged, on Sources and Installed.", "Each app says what it asks iOS for."],
   },
   {
-    id: "resign", title: "Re-sign and Update",
+    id: "resign", title: "Re-sign and Upgrade",
     lines: ["Days left on every app you signed.", "Re-sign All before they expire.",
-      "App updates from your sources, signed the same way."],
+      "App upgrades from your sources, signed the same way."],
     shot: "resign", size: [484, 558], alt: "Signed Apps with days left and Re-sign All",
   },
   {

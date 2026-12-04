@@ -37,3 +37,15 @@ test("a slide-out that throws still answers and takes the sheet away", async () 
   assert.equal(await answer, 0);
   assert.equal(document.body.querySelector(".action-scrim"), null);
 });
+
+test("F500: a primary button is drawn blue, red wins, and Upgrade is found by upgradeIndex", async () => {
+  const { upgradeIndex } = await import("./actionsheet.js");
+  assert.equal(upgradeIndex(["Upgrade", "Remove"]), 0);
+  assert.equal(upgradeIndex(["Reinstall", "Remove"]), -1);
+  const answer = showActionSheet({ buttons: ["Upgrade", "Reinstall", "Remove"], primary: 0, destructive: 2 });
+  assert.match(buttonOf("Upgrade").className, /\bprimary\b/);
+  assert.doesNotMatch(buttonOf("Reinstall").className, /primary|destructive/);
+  assert.match(buttonOf("Remove").className, /destructive/);
+  buttonOf("Cancel").click();
+  await answer;
+});

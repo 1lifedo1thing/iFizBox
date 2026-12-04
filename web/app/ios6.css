@@ -987,3 +987,16 @@ html[data-theme="dark"] .store-segment:active:not(.selected) { background: var(-
 html[data-theme="dark"] .pull-refresh { color: var(--dk-index); }
 html[data-theme="dark"] .pull-text { text-shadow: var(--pull-emboss-dark); }
 /* ==== } look-only ==== */
+
+/* F500: the action sheet's blue button (Upgrade on a Modify sheet), next to the red destructive one in packages.css:
+   the Gloss Blue bar button's paint (sources.css --done-btn), white text; red wins when a button is both. */
+/* ==== look-only { ==== The blue action button */
+html[data-style="ios6"] .action-button.primary,
+html[data-style="ios6"][data-theme="dark"] .action-button.primary:not(:active):not(.is-pressed) {
+  color: #fff; text-shadow: var(--action-destructive-emboss); border-color: var(--done-btn-edge);
+  background: var(--done-btn); background-origin: border-box;
+}
+html[data-style="ios6"] .action-button.primary:active, html[data-style="ios6"] .action-button.primary.is-pressed {
+  background: var(--done-btn-pressed); background-origin: border-box;
+}
+/* ==== } look-only ==== */

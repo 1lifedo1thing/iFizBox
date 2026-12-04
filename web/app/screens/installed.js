@@ -51,7 +51,7 @@
 // list's footer and empty state). Manage: Select… | User/Recent (sorting and headers keep working) | Done; each row
 // gets UIKit's multi-select circle (UIRemoveControlMulti*: a faint ring, red with a white tick when picked, the row
 // pale blue), a grey line above the list counts what is picked and what there is, and a bottom toolbar in the nav
-// bar's colours (myipas.css .myipa-toolbar) has Re-sign (n), Update (n) and Delete (n). Select… opens a sheet of
+// bar's colours (myipas.css .myipa-toolbar) has Re-sign (n), Upgrade (n) and Delete (n). Select… opens a sheet of
 // presets (core/installed.js selectSheet); with every row picked it reads Deselect. Each toolbar action confirms with
 // a sheet, then runs its jobs through the app queue (screens/queue.js runAppQueue) on the progress page, labelled
 // "Re-signing Delta (1 of 3)" with the run's progress on its bar; the list (and its pills) loads again at the end.
@@ -863,7 +863,7 @@ export function appListElement(appSecs, extra, { route, cands = new Map(), signe
   return ul;
 }
 
-// F302a: a signed app's tweaks ("2 Tweaks", signing.installed's names) after its subtitle; "Tweak Update" when one of
+// F302a: a signed app's tweaks ("2 Tweaks", signing.installed's names) after its subtitle; "Tweak Upgrade" when one of
 // them is newer on a Tweak Source (the apps view's tweakUps).
 export function addTweakPill(li, rec, ups = latest.apps.tweakUps) {
   const n = Array.isArray(rec?.tweaks) ? rec.tweaks.length : 0;
@@ -871,7 +871,7 @@ export function addTweakPill(li, rec, ups = latest.apps.tweakUps) {
   const sub = li.querySelector?.(".cell-subtitle");
   if (!sub) return null;
   const up = (ups ?? []).some((f) => f.app?.bundleId === rec.bundleId);
-  const pill = tweakPill(up ? "Tweak Update" : tweakCountText(n), { up });
+  const pill = tweakPill(up ? "Tweak Upgrade" : tweakCountText(n), { up });
   sub.append(pill);
   return pill;
 }
@@ -879,7 +879,7 @@ export function addTweakPill(li, rec, ups = latest.apps.tweakUps) {
 // F302a: the Tweak Updates row above the list (the sideload app), when a signed app's tweak has a newer version.
 function tweakUpdatesTable(appView) {
   const found = appView.tweakUps ?? [];
-  const ul = plain([{ rows: [{ label: "Tweak Updates", subtitle: found.map((f) => f.app.name).join(", "), badge: String(found.length),
+  const ul = plain([{ rows: [{ label: "Tweak Upgrades", subtitle: found.map((f) => f.app.name).join(", "), badge: String(found.length),
     onClick: guarded(async () => { if (await runTweakUpdates(found)) { appView.tweakUps = []; redrawApps(appView); } }) }] }]);
   ul.classList.add("tweak-updates-top");
   return ul;
@@ -1651,7 +1651,7 @@ export function togglePick(id, view = latest.apps) {
   syncManage(view);
 }
 
-// Select…'s sheet (All Apps, Expiring Soon (n), Not Signed Here (n), With Updates (n), Cancel) picks a preset's apps in
+// Select…'s sheet (All Apps, Expiring Soon (n), Not Signed Here (n), With Upgrades (n), Cancel) picks a preset's apps in
 // place of the selection; with every row picked the button is Deselect, which drops it. -> the preset, or null.
 export async function selectButton({ view = latest.apps, sheet = showActionSheet, sync = () => syncManage(view) } = {}) {
   return selectPreset({
@@ -1719,7 +1719,7 @@ function manageToolbarEl() {
   if (manageBar.toolbar) return manageBar.toolbar;
   const el = Object.assign(document.createElement("div"), { className: "manage-toolbar" });
   el.setAttribute("role", "toolbar");
-  const buttons = { resign: barButton("Re-sign", "done manage-resign"), update: barButton("Update", "manage-update"),
+  const buttons = { resign: barButton("Re-sign", "done manage-resign"), update: barButton("Upgrade", "manage-update"),
     delete: barButton("Delete", "manage-delete") };
   for (const [kind, b] of Object.entries(buttons)) b.addEventListener("click", () => { if (manageBar.owner) runManage(kind, { view: manageBar.owner }); });
   el.append(buttons.resign, buttons.update, buttons.delete);
@@ -1748,7 +1748,7 @@ export function manageJobs(kind, picked) {
   return out;
 }
 
-export const MANAGE_VERB = { resign: "Re-signing", update: "Updating" };
+export const MANAGE_VERB = { resign: "Re-signing", update: "Upgrading" };
 
 // The confirm sheet's title and its button for Re-sign and Update.
 // B66: `newest`, how many of the n are a blocked app's newest version installed over it (Re-sign's alert).
@@ -1759,7 +1759,7 @@ export function manageSheet(kind, n, marked = 0, newest = 0) {
     const nw = newest === 0 ? "" : newest === 1 ? " 1 app is installed at its newest version." : ` ${newest} apps are installed at their newest versions.`;
     return { title: `Each app keeps its data.${dl}${nw}`, button: n === 1 ? "Re-sign App" : `Re-sign ${apps}` };
   }
-  return { title: "Each app is updated to its newest version and keeps its data.", button: n === 1 ? "Update App" : `Update ${apps}` };
+  return { title: "Each app is upgraded to its newest version and keeps its data.", button: n === 1 ? "Upgrade App" : `Upgrade ${apps}` };
 }
 
 // B66: Re-sign with picked marked apps it can't sign (core/installed.js manageKinds' `blocked`): an alert names each

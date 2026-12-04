@@ -54,10 +54,10 @@ test("the rows Manage picks: every app but iFizBox's own, with what each toolbar
   assert.equal(k["mine.x"].resign, true);
 });
 
-test("Select…'s presets: All Apps, Expiring Soon (n), Not Signed Here (n), With Updates (n); Deselect once all are picked", () => {
+test("Select…'s presets: All Apps, Expiring Soon (n), Not Signed Here (n), With Upgrades (n); Deselect once all are picked", () => {
   const rows = fixture();
   assert.deepEqual(MANAGE_PRESETS, ["all", "expiring", "marked", "updates"]);
-  assert.deepEqual(selectSheet(rows).map((o) => o.label), ["All Apps", "Expiring Soon (2)", "Not Signed Here (3)", "With Updates (1)"]);
+  assert.deepEqual(selectSheet(rows).map((o) => o.label), ["All Apps", "Expiring Soon (2)", "Not Signed Here (3)", "With Upgrades (1)"]);
   assert.deepEqual(presetIds(rows, "expiring"), ["soon", "dead"]); // inside the re-sign window, and past it
   assert.deepEqual(presetIds(rows, "marked"), ["m", "gone", "up"]);
   assert.deepEqual(presetIds(rows, "updates"), ["up"]);
@@ -86,24 +86,24 @@ test("selectButton: a preset's apps replace the selection; Deselect drops it", a
   assert.equal(synced, 3);
 });
 
-test("toolbar: Re-sign (n), Update (n) counting only picked apps with an update, Delete (n); disabled at 0", () => {
+test("toolbar: Re-sign (n), Upgrade (n) counting only picked apps with an update, Delete (n); disabled at 0", () => {
   const rows = fixture();
   assert.deepEqual(manageToolbar(manageCounts(rows, new Set())), [
-    { kind: "resign", label: "Re-sign", disabled: true }, { kind: "update", label: "Update", disabled: true },
+    { kind: "resign", label: "Re-sign", disabled: true }, { kind: "update", label: "Upgrade", disabled: true },
     { kind: "delete", label: "Delete", disabled: true }]);
   const c = manageCounts(rows, new Set(["soon", "m", "gone", "up", "self"])); // iFizBox's own isn't pickable
   assert.deepEqual(c, { n: 4, resign: 3, update: 1, del: 4, marked: 2, blocked: 1 }); // Gone's version left its source: not counted
-  assert.deepEqual(manageToolbar(c).map((b) => [b.label, b.disabled]), [["Re-sign (3)", false], ["Update (1)", false], ["Delete (4)", false]]);
+  assert.deepEqual(manageToolbar(c).map((b) => [b.label, b.disabled]), [["Re-sign (3)", false], ["Upgrade (1)", false], ["Delete (4)", false]]);
   // B66: Gone alone: Re-sign stays tappable (no count: nothing it can sign as is) and says why when tapped
   assert.deepEqual(manageToolbar(manageCounts(rows, new Set(["gone"]))).map((b) => [b.label, b.disabled]),
-    [["Re-sign", false], ["Update", true], ["Delete (1)", false]]);
+    [["Re-sign", false], ["Upgrade", true], ["Delete (1)", false]]);
 });
 
-test("the grey line: N selected · X apps · Y expiring · Z updates", () => {
+test("the grey line: N selected · X apps · Y expiring · Z upgrades", () => {
   const rows = fixture();
-  assert.equal(manageSummary(rows, new Set()), "0 selected · 7 apps · 2 expiring · 1 update");
-  assert.equal(manageSummary(rows, new Set(["ok", "up"])), "2 selected · 7 apps · 2 expiring · 1 update");
-  assert.equal(manageSummary(rows.slice(0, 1), new Set(["ok"])), "1 selected · 1 app · 0 expiring · 0 updates");
+  assert.equal(manageSummary(rows, new Set()), "0 selected · 7 apps · 2 expiring · 1 upgrade");
+  assert.equal(manageSummary(rows, new Set(["ok", "up"])), "2 selected · 7 apps · 2 expiring · 1 upgrade");
+  assert.equal(manageSummary(rows.slice(0, 1), new Set(["ok"])), "1 selected · 1 app · 0 expiring · 0 upgrades");
   assert.deepEqual([...pruneSelection(new Set(["ok", "deleted", "self"]), rows)], ["ok"]);
 });
 
@@ -134,7 +134,7 @@ test("the confirm sheets: Re-sign says each app keeps its data, and when marked 
   assert.equal(manageSheet("resign", 3, 1).title, "Each app keeps its data. 1 app is downloaded from its source first.");
   assert.equal(manageSheet("resign", 3, 2).title, "Each app keeps its data. 2 apps are downloaded from their sources first.");
   assert.equal(manageSheet("resign", 1).button, "Re-sign App");
-  assert.equal(manageSheet("update", 2).button, "Update 2 Apps");
+  assert.equal(manageSheet("update", 2).button, "Upgrade 2 Apps");
 });
 
 test("bulk Delete follows B46 per app: the sideload app removes what iOS no longer has, keeps what it has", () => {
@@ -159,7 +159,7 @@ test("runManage: each toolbar button confirms, then queues its kind's jobs; Dele
   assert.equal(await runManage("resign", { ...base, sheet: async (o) => { sheet = o; return 0; } }), true);
   assert.deepEqual(sheet, { title: "Each app keeps its data. 2 apps are downloaded from their sources first.", buttons: ["Re-sign 3 Apps"] });
   assert.equal(await runManage("update", { ...base, sheet: async (o) => { sheet = o; return 0; } }), true);
-  assert.deepEqual(sheet.buttons, ["Update App"]);
+  assert.deepEqual(sheet.buttons, ["Upgrade App"]);
   assert.equal(await runManage("update", { ...base, sheet: async () => -1 }), false); // Cancel: nothing runs
   assert.deepEqual(ran, [["resign", ["soon", "m", "up"]], ["update", ["up"]]]);
   const removed = [];
