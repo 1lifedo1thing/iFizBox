@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **R112** (follow-up, high) Do sideloaded mods open their site's universal links? On the iPhone 15 Pro (tools/ui-15.sh): sign a modded or plain YouTube (com.google.ios.youtube) or Instagram IPA with our usual sideload signing (com.ryha.* profile, and if possible an explicit-ID profile), install it, tap a youtube.com / instagram.com link in Notes, and record whether the app opens or Safari does. Read the installed copy's entitlements (associated-domains present?) and what swcd says (log). Then the same for iFizBox with an ifizbox.com/app link. Answer in journal: which signing route, if any, lets a re-signed app take its domain's links, and what that means for ifizbox.com links.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
