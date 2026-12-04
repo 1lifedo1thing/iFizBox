@@ -149,11 +149,15 @@ export function segments(values, labels, current, onPick) {
     b.setAttribute("role", "tab");
     // B450: a tap leaves the focus where it is, so the search field above keeps its keyboard; the click still lands.
     for (const t of ["pointerdown", "mousedown"]) b.addEventListener(t, (e) => e.preventDefault());
-    b.addEventListener("click", () => {
+    const pick = () => {
       if (b.classList.contains("selected")) return;
       select(v);
       onPick(v);
-    });
+    };
+    // B550: like UISegmentedControl, the segment switches on touch down (no pressed look: it is selected at once);
+    // a drag from it still scrolls, and the click that follows finds it selected. A click alone (keyboard) still picks.
+    b.addEventListener("pointerdown", (e) => { if (e.button === 0 || e.button === undefined) pick(); });
+    b.addEventListener("click", pick);
     return b;
   });
   select(current);

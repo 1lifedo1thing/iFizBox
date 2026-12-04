@@ -71,3 +71,22 @@ test("no screen builds a segment button by hand; the old grey .segmented/.segmen
     assert.doesNotMatch(css, /\.segment(?:ed)?(?![-\w])/, `${f.slice(APP.length + 1)} still styles .segmented/.segment`);
   }
 });
+
+test("B550: segments() switch on touch down, as UISegmentedControl does; the click after it picks nothing more", () => {
+  const picked = [];
+  const seg = segments(["a", "b"], {}, "a", (v) => picked.push(v));
+  const down = { type: "pointerdown", button: 0, preventDefault() { this.prevented = true; } };
+  seg.buttons[1].dispatchEvent(down);
+  assert.deepEqual(picked, ["b"], "picked on pointerdown");
+  assert.deepEqual(selected(seg.buttons), ["b"]);
+  assert.ok(down.prevented, "the search field keeps its focus");
+  seg.buttons[1].click();
+  assert.deepEqual(picked, ["b"], "the click that follows picks nothing again");
+  seg.buttons[0].click();
+  assert.deepEqual(picked, ["b", "a"], "a click alone (keyboard, assistive) still picks");
+});
+
+test("B550: no pressed look on a scope bar segment in packages.css", () => {
+  const css = readFileSync(join(APP, "packages.css"), "utf8");
+  assert.doesNotMatch(css, /\.scope-segment:active/);
+});

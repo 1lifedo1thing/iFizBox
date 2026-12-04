@@ -407,7 +407,7 @@ html[data-sheet="card"] { --sheet-radius: 10px; }
 .scope-segment + .scope-segment { border-left-color: var(--scope-seg-divider); }
 .scope-segment:first-child { border-radius: 5px 0 0 5px; }
 .scope-segment:last-child { border-radius: 0 5px 5px 0; }
-.scope-segment.selected, .scope-segment:active, .scope-filter.selected, .scope-filter:active {
+.scope-segment.selected, .scope-filter.selected, .scope-filter:active {
   border-color: var(--scope-seg-selected-edge); border-top-color: var(--scope-seg-selected-edge-top);
   border-bottom-color: var(--scope-seg-selected-edge-bottom); background: var(--scope-seg-selected); background-origin: border-box;
 }
@@ -426,7 +426,7 @@ html[data-theme="dark"] .search-scope { background: linear-gradient(var(--dk-sea
 html[data-theme="dark"] .scope-segment, html[data-theme="dark"] .scope-filter {
   border-color: var(--dk-btn-edge); background: var(--dk-btn); background-origin: border-box;
 }
-html[data-theme="dark"] .scope-segment.selected, html[data-theme="dark"] .scope-segment:active,
+html[data-theme="dark"] .scope-segment.selected,
 html[data-theme="dark"] .scope-filter.selected, html[data-theme="dark"] .scope-filter:active {
   border-color: var(--scope-seg-dark-selected-edge); background: var(--dk-btn-pressed); background-origin: border-box;
 }
