@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F499** App details pages get pull to refresh: pulling down refetches that app's source (as Changes' pull does, nav/pullrefresh.js) and redraws the page with the newest version, size and notes. Both the AltStore app page and the package page. Check: node --test, and a Chromium smoke shot (tools/smoke/open.mjs --swipe) of the pull spinner and the page after it | files: web/app/screens/browse.js, web/app/screens/altstore.js, web/app/nav/pullrefresh.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
