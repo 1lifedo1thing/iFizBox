@@ -164,7 +164,10 @@ export async function upstream(url, { fetcher = fetch, wait = (ms) => new Promis
     if (r.status === 404) r = await fetcher(url, { headers: asked, redirect: "follow", cache: "no-store" });
     // B543: a host behind Cloudflare's bot rules (fastsign.dev) refuses the APT user agent with 403 but answers a plain
     // JSON request from a named client: ask once more that way.
-    if (r.status === 403 && !range) r = await fetcher(url, { headers: { "User-Agent": `${NAME} link preview`, Accept: "application/json" }, redirect: "follow", cf, signal: AbortSignal.timeout(30000) }).catch(() => r);
+    if (r.status === 403 && !range && !releaseFile(url)) {
+      const ctl2 = new AbortController(), timer2 = setTimeout(() => ctl2.abort(), 30000); // for the answer to start only
+      try { r = await fetcher(url, { headers: { "User-Agent": `${NAME} link preview`, Accept: "application/json" }, redirect: "follow", cf, signal: ctl2.signal }); } catch { /* keep the 403 */ } finally { clearTimeout(timer2); }
+    }
     if (r.status !== 429 && r.status < 500) return r;
     const after = Number(r.headers.get("retry-after"));
     await wait(Number.isFinite(after) && after > 0 && after <= 5 ? after * 1000 : 600 * (attempt + 1));
