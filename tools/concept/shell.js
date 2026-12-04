@@ -20,6 +20,22 @@
   var C = window.__concept;
   var post = function (msg) { try { parent.postMessage(Object.assign({ concept: true }, msg), "*"); } catch (e) { /* no parent */ } };
 
+  // The next turn of the event loop, in order. Not setTimeout(f, 0): a browser holds timers to about a second in a
+  // frame it treats as in the background (the Artifact viewer's, where B551 saw the sources never finish), and the
+  // in-memory IndexedDB and the bridge answer through thousands of turns. A message is not held back that way.
+  var tick = (function () {
+    var queue = [], ch = null;
+    try {
+      ch = new MessageChannel();
+      ch.port1.onmessage = function () { var f = queue.shift(); if (f) f(); };
+    } catch (e) { ch = null; }
+    return function (f) {
+      if (!ch) { setTimeout(f, 0); return; }
+      queue.push(f);
+      ch.port2.postMessage(0);
+    };
+  })();
+
   // ---- localStorage: in memory, seeded by the frame page, changes reported back so a reload keeps them
   var data = Object.assign({}, C.storage || {});
   var store = {
@@ -41,7 +57,7 @@
   // load (a theme, device or mode change, Restart): the stores seed their defaults again.
   function memoryIndexedDB() {
     var dbs = new Map();
-    var later = function (f) { setTimeout(f, 0); };
+    var later = typeof tick === "function" ? tick : function (f) { setTimeout(f, 0); }; // idb.test.mjs runs this part alone
     var clone = function (v) { return v === undefined || typeof structuredClone !== "function" ? v : structuredClone(v); };
     function domError(name, msg) { try { return new DOMException(msg, name); } catch (e) { var x = new Error(msg); x.name = name; return x; } }
     function thrownLater(e) { setTimeout(function () { throw e; }, 0); } // an app handler's exception: reported, the run goes on
@@ -339,7 +355,7 @@
         st.setAttribute("data-concept-for", p);
         st.textContent = C.files[p] || "";
         x.after(st);
-        setTimeout(function () { x.dispatchEvent(new Event("load")); }, 0);
+        tick(function () { x.dispatchEvent(new Event("load")); });
         return;
       }
       var src = x.getAttribute("src");
@@ -510,14 +526,14 @@
       var id = next++;
       if (onEvent) streams.set(id, onEvent);
       return new Promise(function (resolve, reject) {
-        setTimeout(function () {
+        tick(function () {
           try {
             var h = handlers[method];
             var v = h ? h(params || {}) : null;
             resolve(v === undefined ? null : v);
           } catch (e) { reject(e instanceof Error ? e : fail("network", String(e))); }
           streams.delete(id);
-        }, 0);
+        });
       });
     },
     emit: function (id, events) {

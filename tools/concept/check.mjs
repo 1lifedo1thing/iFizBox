@@ -58,8 +58,10 @@ const CSP = ["default-src 'none'", "script-src 'unsafe-inline' https://cdnjs.clo
 const SANDBOX_CSP = CSP + "; sandbox allow-scripts allow-forms allow-popups allow-modals";
 const page = await readFile(PAGE);
 const stray = [];
+let viewerPage = "";
 const server = createServer((req, res) => {
   if (req.url === "/" || req.url.startsWith("/?")) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP }).end(page); return; }
+  if (req.url === "/viewer") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP }).end(viewerPage); return; }
   if (req.url === "/sandboxed") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": SANDBOX_CSP }).end(page); return; }
   stray.push(req.url);
   res.writeHead(404).end();
@@ -493,6 +495,37 @@ for (const mode of MODES) {
   const own = await ev(`document.getElementById("errors").textContent`);
   if (own) errors.push("shell: " + own);
   check(!errors.length, `${name}: no errors` + (errors.length ? "\n      " + [...new Set(errors)].slice(0, 8).join("\n      ") : ""));
+  check(!stray.length, `${name}: no requests besides the page` + (stray.length ? ": " + stray.slice(0, 5).join(" ") : ""));
+}
+// The Artifact viewer's way (B551): the published page is the non-standalone one (no <html>/<head>/<body> of its own),
+// which the viewer wraps in a document, and the frame holds it in the background, where a browser keeps timers to about
+// a second. Headless Chromium doesn't, so this pass wraps the page the same way and holds setTimeout to 1 s in every
+// frame: the app has to come up, Changes has to list its upgrades, and a pull has to show "Pull down to refresh...".
+// (The real viewer's frame can't be fetched from here: this stands in for the one thing found to differ, throttled timers.)
+{
+  sandboxed = false;
+  const text = page.toString("utf8");
+  const bare = text.startsWith("<!doctype") ? text.replace(/^[\s\S]*?<body>\n/, "").replace(/\n<\/body><\/html>\s*$/, "\n") : text;
+  viewerPage = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"></head><body>\n${bare}\n</body></html>\n`;
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const st = window.setTimeout; window.setTimeout = (f, d, ...a) => st(f, Math.max(Number(d) || 0, 1000), ...a); })()` });
+  errors = [];
+  stray.length = 0;
+  const name = "viewer";
+  // the page's first load as it opens (no control touched: a second load of the same scripts runs from the browser's cache)
+  // (and with no IndexedDB left from the passes above: the sources' cached indexes would answer without any work)
+  await send("Storage.clearDataForOrigin", { origin: base.replace(/\/$/, ""), storageTypes: "all" });
+  const t0 = Date.now();
+  await send("Page.navigate", { url: base + "viewer" });
+  await sleep(300);
+  if (check(await until(`return d.querySelector(".page") && !d.getElementById("boot")`, 30000), `${name}: the app came up`)) {
+    await tap('a.tab[data-tab="changes"]');
+    // 5 s from the page opening: the shell's own work takes no timers (about 1 s here), a shell that waits on them took 10 s and more
+    const listed = await until(`return d.querySelectorAll(".page.is-top a.cell-inner").length > 5`, Math.max(500, 5000 - (Date.now() - t0)));
+    console.log(`     Changes listed after ${Date.now() - t0} ms; timers held in the phone: ${await inApp("return /Math.max/.test(String(w.setTimeout))")}`);
+    const shown = await inApp(`return d.querySelector(".page.is-top")?.innerText.replace(/\\s+/g, " ").slice(0, 120) ?? null`);
+    check(listed, `${name}: Changes lists its upgrades (${shown})`);
+    await pullChecks(name, "tab:changes", "Changes");
+  }
   check(!stray.length, `${name}: no requests besides the page` + (stray.length ? ": " + stray.slice(0, 5).join(" ") : ""));
 }
 await cleanup();
