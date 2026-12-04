@@ -12,7 +12,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 ### Web: browse and upgrade (in order)
 
 - [ ] **B542** (follow-up, high) In the app, the share menu's 'Share iFizBox link' item still draws the letter tile: nav/sharesheet.js nativeIconOf takes only data: URLs, so give it iFizBox's own icon as a data: URL (F494 changed the web sheet only). Check: sharesheet test that the link item's native icon is a data: URL of the app icon. | files: web/app/nav/sharesheet.js, web/app/nav/sharesheet.test.js | model: sonnet
-- [ ] **V47** Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
