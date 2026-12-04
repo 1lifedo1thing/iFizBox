@@ -24,6 +24,7 @@ import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
+import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
@@ -227,7 +228,9 @@ export function render(body, route, ctx) {
     case "sections": return isAltKey(p.key) ? renderAltSource(body, route, p.key, ctx) : renderSections(body, route, p.key, ctx);
     case "section": return renderList(body, route, () => catalog.list(p.key, p.value), true);
     case "author": return renderAuthor(body, route, p.value);
-    case "package": return renderPackage(body, route, p.key, p.value, ctx);
+    case "package": // F499: pull the page down: its source is fetched again and the page drawn anew
+      pagePull(body, p.key, p.value, (found) => renderPackage(body, route, p.key, p.value, ctx, { found }), ctx);
+      return renderPackage(body, route, p.key, p.value, ctx);
     case "info": return renderInfo(body, p.key, p.value);
     case "pkgsettings": return renderPackageSettings(body, p.value);
     case "files": return renderFiles(body, p.value);
