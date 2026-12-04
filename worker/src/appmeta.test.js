@@ -41,9 +41,25 @@ test("private source hosts are never fetched", async () => {
   assert.equal(f.calls.length, 0);
 });
 
-test("a source over the cap is dropped, and the answer is cached", async () => {
-  const big = { name: "Big", apps: [{ bundleIdentifier: "com.x.App", name: "A", pad: "x".repeat(9 * 1024 * 1024) }] };
-  assert.equal(await appMeta(link("com.x.App", "https://big.example.com/a.json"), { fetcher: fetcherOf(big) }), null);
+test("B543: one app is found in a source far over 8 MB, strings with braces and quotes included", async () => {
+  const filler = (n) => Array.from({ length: n }, (_, i) => ({ bundleIdentifier: `com.fill.a${i}`, name: `F}{ \\"${i}`, localizedDescription: "x".repeat(2000) }));
+  const big = { name: "Big \"Source\"", apps: [...filler(3000), { bundleIdentifier: "com.X.App", name: "Wanted", subtitle: "s{", iconURL: "https://cdn.example.com/w.png" }, ...filler(3000)] };
+  const body = JSON.stringify(big);
+  assert.ok(body.length > 9 * 1024 * 1024);
+  // delivered in odd-sized chunks, so tokens and escapes straddle chunk ends
+  const chunked = new Response(new ReadableStream({ start(c) { const b = new TextEncoder().encode(body); for (let i = 0; i < b.length; i += 7919) c.enqueue(b.slice(i, i + 7919)); c.close(); } }));
+  const m = await appMeta(link("com.x.app", "https://big.example.com/a.json"), { fetcher: async () => chunked });
+  assert.equal(m.title, "Wanted · Big \"Source\"");
+  assert.equal(m.image, "https://cdn.example.com/w.png");
+});
+
+test("B543: source name after the apps, and an app missing from a big source", async () => {
+  const s = JSON.stringify({ apps: [{ bundleIdentifier: "com.a", name: "A" }, { bundleIdentifier: "com.x.App", name: "Cool" }], name: "Late" });
+  assert.equal((await appMeta(link("com.x.App", "https://late.example.com/a.json"), { fetcher: fetcherOf(s) })).title, "Cool · Late");
+  assert.equal(await appMeta(link("com.zzz", "https://late.example.com/a.json"), { fetcher: fetcherOf(s) }), null);
+});
+
+test("the answer is cached", async () => {
   const f = fetcherOf(source), u = link("com.x.App", "https://cache.example.com/a.json");
   await appMeta(u, { fetcher: f }); await appMeta(u, { fetcher: f });
   assert.equal(f.calls.length, 1);

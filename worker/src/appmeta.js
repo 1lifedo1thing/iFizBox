@@ -6,7 +6,7 @@
 import { blockedHost } from "./ssrf.js";
 import { NAME } from "../../web/app/brand.js";
 
-export const META_MAX_BYTES = 8 * 1024 * 1024, META_TIMEOUT_MS = 5000, META_TTL_MS = 5 * 60 * 1000, META_CACHE_MAX = 64;
+export const META_TIMEOUT_MS = 15000, META_TTL_MS = 5 * 60 * 1000, META_CACHE_MAX = 64;
 const cache = new Map(); // source URL -> { at, json }
 
 const httpUrl = (raw) => {
@@ -15,35 +15,77 @@ const httpUrl = (raw) => {
 const text = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// The source's JSON, up to META_MAX_BYTES, within META_TIMEOUT_MS; null when it can't be read.
-async function readSource(href, fetcher) {
-  const hit = cache.get(href);
-  if (hit && Date.now() - hit.at < (hit.json ? META_TTL_MS : 30000)) return hit.json; // a failed read is tried again after 30 s
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), META_TIMEOUT_MS);
-  let json = null;
-  try {
-    const r = await fetcher(href, { headers: { Accept: "application/json", "User-Agent": `${NAME} link preview` }, redirect: "follow", signal: ctl.signal });
-    if (r.ok && Number(r.headers.get("content-length") || 0) <= META_MAX_BYTES && r.body) {
-      const reader = r.body.getReader(), parts = [];
-      let n = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        n += value.byteLength;
-        if (n > META_MAX_BYTES) { reader.cancel().catch(() => {}); parts.length = 0; n = -1; break; }
-        parts.push(value);
+// B543: reads a source's JSON as a stream and keeps only the source's name and the one app with this bundle ID
+// (`want`, lowercased), so a 28 MB source costs the memory of its biggest app. { name, app } (app null when it isn't
+// there), or null when the body isn't a JSON object. An app object over APP_MAX_CHARS is skipped.
+export const APP_MAX_CHARS = 2 * 1024 * 1024;
+export async function scanSource(body, want) {
+  const reader = body.getReader(), dec = new TextDecoder();
+  let depth = 0, inStr = false, esc = false, cap = false, strBuf = "", strFrom = 0;
+  let lastStr = null, key = null, sawColon = false, name = null, app = null, inApps = false, rec = null, recFrom = 0, root = false;
+  const result = () => (root ? { name: name ?? "", app } : null);
+  const parseStr = (raw) => { try { return JSON.parse(`"${raw}"`); } catch { return ""; } };
+  for (;;) {
+    const { done, value } = await reader.read();
+    const chunk = done ? dec.decode() : dec.decode(value, { stream: true });
+    for (let i = 0; i < chunk.length; i++) {
+      const c = chunk.charCodeAt(i);
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === 92) esc = true;
+        else if (c === 34) {
+          inStr = false;
+          if (cap) {
+            const raw = strBuf + chunk.slice(strFrom, i);
+            cap = false;
+            if (sawColon) { if (key === "name" && name === null) name = parseStr(raw); } else lastStr = raw;
+          }
+        }
+        continue;
       }
-      if (n >= 0) {
-        const all = new Uint8Array(n);
-        let at = 0;
-        for (const p of parts) { all.set(p, at); at += p.byteLength; }
-        json = JSON.parse(new TextDecoder().decode(all));
+      if (c === 34) { inStr = true; strBuf = ""; strFrom = i + 1; cap = depth === 1; continue; }
+      if (c === 58 && depth === 1) { key = lastStr; sawColon = true; continue; }
+      if (c === 44 && depth === 1) { key = null; sawColon = false; lastStr = null; continue; }
+      if (c === 123 || c === 91) {
+        depth++;
+        if (depth === 1) { if (c !== 123) return null; root = true; }
+        else if (depth === 2 && c === 91 && key === "apps") inApps = true;
+        else if (depth === 3 && inApps && c === 123) { rec = ""; recFrom = i; }
+      } else if (c === 125 || c === 93) {
+        if (depth === 3 && inApps && c === 125 && rec !== null) {
+          const text = rec + chunk.slice(recFrom, i + 1);
+          rec = null;
+          if (text.length <= APP_MAX_CHARS && text.toLowerCase().includes(want)) {
+            try { const o = JSON.parse(text); if (typeof o?.bundleIdentifier === "string" && o.bundleIdentifier.toLowerCase() === want) app = o; } catch { /* not this one */ }
+          }
+          if (app && name !== null) { reader.cancel().catch(() => {}); return result(); }
+        }
+        if (depth === 2 && c === 93) inApps = false;
+        depth--;
+        if (depth === 1) { key = null; sawColon = false; lastStr = null; }
+        if (depth === 0) { reader.cancel().catch(() => {}); return result(); }
       }
     }
-  } catch { json = null; } finally { clearTimeout(timer); }
+    if (inStr && cap) strBuf += chunk.slice(strFrom);
+    strFrom = 0;
+    if (rec !== null) { rec += chunk.slice(recFrom); recFrom = 0; if (rec.length > APP_MAX_CHARS) rec = ""; }
+    if (done) return result();
+  }
+}
+
+// { name, app } for `want` in the source at href, within META_TIMEOUT_MS; null when it can't be read.
+async function readSource(href, want, fetcher) {
+  const k = `${href}\n${want}`, hit = cache.get(k);
+  if (hit && Date.now() - hit.at < (hit.found ? META_TTL_MS : 30000)) return hit.found; // a failed read is tried again after 30 s
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), META_TIMEOUT_MS);
+  let found = null;
+  try {
+    const r = await fetcher(href, { headers: { Accept: "application/json", "User-Agent": `${NAME} link preview` }, redirect: "follow", signal: ctl.signal });
+    if (r.ok && r.body) found = await scanSource(r.body, want);
+  } catch { found = null; } finally { clearTimeout(timer); }
   if (cache.size >= META_CACHE_MAX) cache.delete(cache.keys().next().value);
-  cache.set(href, { at: Date.now(), json });
-  return json;
+  cache.set(k, { at: Date.now(), found });
+  return found;
 }
 
 // { title, description, image } for the app in the source, or null.
@@ -51,11 +93,10 @@ export async function appMeta(u, { fetcher = globalThis.fetch } = {}) {
   const id = text(u.searchParams.get("id") ?? "", 200);
   const src = httpUrl(u.searchParams.get("source") ?? "");
   if (!id || !src || blockedHost(src.hostname)) return null;
-  const json = await readSource(src.href, fetcher);
-  const apps = Array.isArray(json?.apps) ? json.apps : [];
-  const app = apps.find((a) => a && typeof a.bundleIdentifier === "string" && a.bundleIdentifier.toLowerCase() === id.toLowerCase());
+  const found = await readSource(src.href, id.toLowerCase(), fetcher);
+  const app = found?.app;
   if (!app) return null;
-  const name = text(app.name, 100) || id, sourceName = text(json.name, 100);
+  const name = text(app.name, 100) || id, sourceName = text(found.name, 100);
   const cut = (s) => (s.length > 140 ? s.slice(0, 140).replace(/\s+\S*$/, "") + "…" : s);
   const about = cut(text(app.subtitle, 400) || text(app.localizedDescription, 400));
   const icon = httpUrl(app.iconURL ?? "");
