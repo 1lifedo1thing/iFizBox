@@ -87,7 +87,7 @@ test("B545: a source on the site's own domain is read through ASSETS, not fetch"
   assert.deepEqual(seen, ["https://ifizbox.com/source.json"]);
 });
 
-test("the answer is cached",async () => {
+test("the answer is cached", async () => {
   const f = fetcherOf(source), u = link("com.x.App", "https://cache.example.com/a.json");
   await appMeta(u, { fetcher: f }); await appMeta(u, { fetcher: f });
   assert.equal(f.calls.length, 1);

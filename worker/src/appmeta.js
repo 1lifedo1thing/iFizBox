@@ -4,7 +4,7 @@
 // into index.html's tags. Anything that goes wrong (no source=, a private host, a slow or big or odd answer, the app
 // not in it) leaves the normal card. Plain string edits, not HTMLRewriter: node.mjs (self-hosted) has none.
 import { blockedHost } from "./ssrf.js";
-import { NAME } from "../../web/app/brand.js";
+import { NAME, DOMAIN } from "../../web/app/brand.js";
 
 export const META_TIMEOUT_MS = 15000, META_TTL_MS = 5 * 60 * 1000, META_CACHE_MAX = 64;
 const cache = new Map(); // source URL -> { at, json }
@@ -115,7 +115,7 @@ export async function appMeta(u, { fetcher = globalThis.fetch, assets = null } =
   const id = text(u.searchParams.get("id") ?? "", 200);
   const src = httpUrl(u.searchParams.get("source") ?? "");
   if (!id || !src || blockedHost(src.hostname)) return null;
-  const read = assets && src.hostname === u.hostname ? (href, init) => assets.fetch(new Request(href, init)) : fetcher;
+  const read = assets && [DOMAIN, `www.${DOMAIN}`, u.hostname].includes(src.hostname) ? (href, init) => assets.fetch(new Request(href, init)) : fetcher;
   const found = await readSource(src.href, id.toLowerCase(), read);
   let app = found?.app, sourceName = text(found?.name, 100);
   if (!app) {

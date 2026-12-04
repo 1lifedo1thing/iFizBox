@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B545** (follow-up, high) Shared app links still unfurl as the generic iFizBox card on ifizbox.com (Discord, 2026-12-03, https://ifizbox.com/app?id=com.google.ios.youtube&source=https%3A%2F%2Ffastsign.dev%2Frepo.json). F491/B543's code works locally and in wrangler dev (gives 'YouTube · Alan's Gigantic Repo'), but on Cloudflare the Worker's source read fails: fastsign.dev answers 403 to Worker subrequests even after B543's named-client retry (live /api/fetch of it: 403), and a source on our own domain (https://ifizbox.com/source.json) answers 522 (same-zone subrequest). Fix: (1) a source on DOMAIN is read through env.ASSETS, not fetch; (2) when the source can't be read or the app isn't in it, fall back to the App Store lookup by bundle ID (the Worker's iTunes lookup works live: /api/applookup?bundleId=com.google.ios.youtube) for name, icon and description, source name from the URL host; only then the generic card. Check: node --test with a fake 403 source and a fake lookup; after deploy, curl -A Discordbot the exact link above and the own-source link and show og:title/og:image rewritten. Say plainly in the journal if the live check can't be done before release. | files: worker/src/appmeta.js, worker/src/index.js, worker/src/appmeta.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
