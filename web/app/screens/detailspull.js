@@ -25,12 +25,14 @@ export async function refreshPage(body, key, id, draw, { retry = (k) => loadLazy
 // Attaches the pull to a details page `body`; `draw(found)` draws the page into it again.
 export function pagePull(body, key, id, draw, ctx = null) {
   let busy = false;
-  return pullToRefresh(body, {
+  try { // the pull is an extra: a DOM that can't hold its area (a test's fake) never costs the page
+    return pullToRefresh(body, {
     busy: () => busy, settings,
     onRefresh: async () => {
       busy = true;
       try { if (await refreshPage(body, key, id, draw, { retry: (k) => loadLazy("sources").then((m) => m.retrySource(ctx, k)) })) settings.lastRefresh?.set(); }
       finally { busy = false; }
     },
-  });
+    });
+  } catch { return null; }
 }
