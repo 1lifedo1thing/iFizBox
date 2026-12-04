@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.4.2",
+          "date": "2026-12-04T22:22:33Z",
+          "localizedDescription": "Smaller fixes and improvements.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.4.2/iFizBox.ipa",
+          "size": 32644426,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.1",
           "date": "2026-12-04T02:32:41Z",
           "localizedDescription": "A shared app link now opens the app's page in iFizBox when you open it in iPhone Safari.\nApps from very large sources are found again instead of failing to load.",
