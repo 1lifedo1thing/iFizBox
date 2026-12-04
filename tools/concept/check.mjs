@@ -274,12 +274,15 @@ async function pullChecks(name, route, label) {
   await inApp(`${PAGE_BODY}
     d.querySelectorAll("[data-concept-pull]").forEach((e) => e.removeAttribute("data-concept-pull"));
     body.setAttribute("data-concept-pull", "");
+    (w.__pullOff ?? []).forEach((off) => off()); // the last page's watchers stop counting
     w.__pullRefreshed = 0;
-    w.addEventListener("ifizbox:refreshing", () => { w.__pullRefreshed++; });
-    new w.MutationObserver(() => { if (d.documentElement.classList.contains("has-reload")) w.__pullRefreshed++; })
-      .observe(d.documentElement, { attributes: true, attributeFilter: ["class"] });
-    new w.MutationObserver(() => { if (body.querySelector(".pull-refresh.refreshing")) w.__pullRefreshed++; })
-      .observe(body, { attributes: true, subtree: true, attributeFilter: ["class"] });`);
+    const bump = () => { w.__pullRefreshed++; };
+    const m1 = new w.MutationObserver(() => { if (d.documentElement.classList.contains("has-reload")) bump(); });
+    const m2 = new w.MutationObserver(() => { if (body.querySelector(".pull-refresh.refreshing")) bump(); });
+    w.addEventListener("ifizbox:refreshing", bump);
+    m1.observe(d.documentElement, { attributes: true, attributeFilter: ["class"] });
+    m2.observe(body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+    w.__pullOff = [() => w.removeEventListener("ifizbox:refreshing", bump), () => m1.disconnect(), () => m2.disconnect()];`);
   const area = () => inApp(`const b = d.querySelector("[data-concept-pull]"), c = b.querySelector(".pull-clip"), t = c?.querySelector(".pull-title");
     const r = c?.querySelector(".pull-refresh")?.getBoundingClientRect(), br = b.getBoundingClientRect();
     return { on: Boolean(c?.classList.contains("on")), title: t ? t.textContent : null, shown: Boolean(r && r.bottom > br.top + 4 && r.bottom <= br.bottom),
