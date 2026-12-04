@@ -468,11 +468,32 @@ async function autoHttpNow(upgrades) {
 const listFailure = (e) => ({ title: "Changes", detail: e?.message || String(e) });
 export const LOAD_FAILED_NOTE = "Changes couldn't be loaded. Tap Refresh to try again.";
 
+// B546: the sources being fetched (screens/sources.js: globalThis.ifizboxRefreshing) hold the list back: Changes shows
+// its loading rows until they land, then reads the one fetched copy, which the app page behind a row reads too.
+// `read` runs once the fetch has ended (at once when none runs).
+export async function listAfterFetch({ refreshing = () => globalThis.ifizboxRefreshing > 0, read,
+  settled = () => import("./home.js").then((m) => m.untilRefreshed()) } = {}) {
+  if (refreshing()) await settled();
+  return read();
+}
+
+function showLoading() {
+  state.data = null;
+  for (const v of views.all()) {
+    if (!v.ph && v.results && v.note) { v.ph = placeholder("list"); v.results.append(v.ph); }
+    v.list?.destroy?.();
+    v.list = null;
+    v.note.hidden = true;
+  }
+}
+
 async function load() {
   const seq = ++state.seq;
   let groups, upgrades, installed, resign, vendorSold, autoHttp;
+  if (globalThis.ifizboxRefreshing > 0) showLoading();
   try {
-    await catalog.ensure();
+    await listAfterFetch({ read: () => catalog.ensure() });
+    if (seq !== state.seq) return;
     [groups, upgrades, installed] = await Promise.all([catalog.changes(), catalog.upgrades(ignoredIds()), installedNow()]);
     upgrades = await upgradesWithSelf(upgrades); // F72: the sideload build lists iFizBox's own upgrade here
     upgrades = await withAppUpgrades(upgrades, ignoredIds()); // I3: the apps Install remembered (app-updates.js)
