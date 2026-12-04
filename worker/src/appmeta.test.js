@@ -59,7 +59,35 @@ test("B543: source name after the apps, and an app missing from a big source", a
   assert.equal(await appMeta(link("com.zzz", "https://late.example.com/a.json"), { fetcher: fetcherOf(s) }), null);
 });
 
-test("the answer is cached", async () => {
+const itunes = { results: [{ trackName: "YouTube", description: "Watch videos", artworkUrl512: "https://is1.example.com/yt.png" }] };
+const routed = (src, lookup) => { const calls = []; const f = async (url) => { calls.push(String(url)); return String(url).includes("itunes.apple.com") ? new Response(JSON.stringify(lookup), { status: 200 }) : src(); }; f.calls = calls; return f; };
+
+test("B545: a 403 source falls back to the App Store entry, source named by its host", async () => {
+  const f = routed(() => new Response("no", { status: 403 }), itunes);
+  const m = await appMeta(link("com.google.ios.youtube", "https://fastsign.dev/repo.json"), { fetcher: f });
+  assert.equal(m.title, "YouTube · fastsign.dev");
+  assert.equal(m.image, "https://is1.example.com/yt.png");
+  assert.match(m.description, /Watch videos From fastsign\.dev in iFizBox\./);
+  assert.ok(f.calls.some((c) => c.includes("bundleId=com.google.ios.youtube")));
+});
+
+test("B545: an app missing from a readable source also falls back; no lookup hit gives the generic card", async () => {
+  const f = routed(() => new Response(JSON.stringify(source)), itunes);
+  assert.equal((await appMeta(link("com.not.in.src", "https://miss.example.com/a.json"), { fetcher: f })).title, "YouTube · miss.example.com");
+  const none = routed(() => new Response("no", { status: 403 }), { results: [] });
+  assert.equal(await appMeta(link("com.nothing.here", "https://none.example.com/a.json"), { fetcher: none }), null);
+});
+
+test("B545: a source on the site's own domain is read through ASSETS, not fetch", async () => {
+  const f = async () => { throw new Error("same-zone fetch"); };
+  const seen = [];
+  const assets = { fetch: async (req) => { seen.push(req.url); return new Response(JSON.stringify(source)); } };
+  const m = await appMeta(link("com.x.App", "https://ifizbox.com/source.json"), { fetcher: f, assets });
+  assert.equal(m.title, "Cool <App> · Fake Source");
+  assert.deepEqual(seen, ["https://ifizbox.com/source.json"]);
+});
+
+test("the answer is cached",async () => {
   const f = fetcherOf(source), u = link("com.x.App", "https://cache.example.com/a.json");
   await appMeta(u, { fetcher: f }); await appMeta(u, { fetcher: f });
   assert.equal(f.calls.length, 1);

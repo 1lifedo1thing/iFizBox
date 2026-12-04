@@ -88,15 +88,42 @@ async function readSource(href, want, fetcher) {
   return found;
 }
 
-// { title, description, image } for the app in the source, or null.
-export async function appMeta(u, { fetcher = globalThis.fetch } = {}) {
+// B545: the App Store's entry for a bundle ID, as a source app ({ name, localizedDescription, iconURL }), or null.
+const lookupCache = new Map();
+async function lookupApp(id, fetcher) {
+  if (!/^[A-Za-z0-9.-]{1,155}$/.test(id)) return null;
+  const k = id.toLowerCase(), hit = lookupCache.get(k);
+  if (hit && Date.now() - hit.at < (hit.app ? META_TTL_MS : 30000)) return hit.app;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), META_TIMEOUT_MS);
+  let app = null;
+  try {
+    const r = await fetcher(`https://itunes.apple.com/lookup?${new URLSearchParams({ bundleId: id, country: "us" })}`, { headers: { Accept: "application/json" }, signal: ctl.signal });
+    if (r.ok) {
+      const first = (JSON.parse(await r.text())?.results ?? []).find((x) => x && typeof x === "object" && typeof x.trackName === "string");
+      if (first) app = { name: first.trackName, localizedDescription: first.description, iconURL: first.artworkUrl512 || first.artworkUrl100 };
+    }
+  } catch { app = null; } finally { clearTimeout(timer); }
+  if (lookupCache.size >= META_CACHE_MAX) lookupCache.delete(lookupCache.keys().next().value);
+  lookupCache.set(k, { at: Date.now(), app });
+  return app;
+}
+
+// { title, description, image } for the app in the source, or null. `assets` (env.ASSETS) reads a source on the
+// site's own domain (a Worker can't fetch its own zone); when the source can't be read or lacks the app, the App
+// Store entry stands in, with the source's host as its name.
+export async function appMeta(u, { fetcher = globalThis.fetch, assets = null } = {}) {
   const id = text(u.searchParams.get("id") ?? "", 200);
   const src = httpUrl(u.searchParams.get("source") ?? "");
   if (!id || !src || blockedHost(src.hostname)) return null;
-  const found = await readSource(src.href, id.toLowerCase(), fetcher);
-  const app = found?.app;
-  if (!app) return null;
-  const name = text(app.name, 100) || id, sourceName = text(found.name, 100);
+  const read = assets && src.hostname === u.hostname ? (href, init) => assets.fetch(new Request(href, init)) : fetcher;
+  const found = await readSource(src.href, id.toLowerCase(), read);
+  let app = found?.app, sourceName = text(found?.name, 100);
+  if (!app) {
+    app = await lookupApp(id, fetcher);
+    if (!app) return null;
+    sourceName = src.hostname.replace(/^www\./, "");
+  }
+  const name = text(app.name, 100) || id;
   const cut = (s) => (s.length > 140 ? s.slice(0, 140).replace(/\s+\S*$/, "") + "…" : s);
   const about = cut(text(app.subtitle, 400) || text(app.localizedDescription, 400));
   const icon = httpUrl(app.iconURL ?? "");
@@ -135,10 +162,10 @@ export function rewriteCard(html, meta, pageUrl) {
 }
 
 // The page for /app requests: the site's response with the card rewritten, or the response itself.
-export async function appCard(res, u, { fetcher } = {}) {
+export async function appCard(res, u, { fetcher, assets } = {}) {
   try {
     if (u.pathname !== "/app" || !res.ok || !(res.headers.get("content-type") ?? "").includes("text/html")) return res;
-    const meta = await appMeta(u, { fetcher });
+    const meta = await appMeta(u, { fetcher, assets });
     if (!meta) return res;
     const headers = new Headers(res.headers);
     headers.delete("content-length"); headers.delete("etag");

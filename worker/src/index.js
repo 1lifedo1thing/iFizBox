@@ -964,7 +964,7 @@ export default {
     // Everything else is the website (web/app/, Workers static assets: revalidated on every load, so a phone never
     // keeps an old file). /add?url=… and other app routes fall back to index.html (single-page application).
     // Only /sign and /sign/... are the server's: /signing-client.js and /signing-worker.js are the website's files.
-    if (env.ASSETS && u.pathname === "/app" && req.method === "GET") return appCard(await env.ASSETS.fetch(req), u, { fetcher: env.FETCH ?? globalThis.fetch }); // F491: link preview (src/appmeta.js)
+    if (env.ASSETS && u.pathname === "/app" && req.method === "GET") return appCard(await env.ASSETS.fetch(req), u, { fetcher: env.FETCH ?? globalThis.fetch, assets: env.ASSETS }); // F491: link preview (src/appmeta.js)
     if (env.ASSETS && !/^\/sign(\/|$)/.test(u.pathname)) return env.ASSETS.fetch(req);
     return fail("not_found", `Nothing here. This is ${NAME}'s install server (github.com/${GITHUB_REPO}).`, 404);
   },
