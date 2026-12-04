@@ -42,7 +42,7 @@ import { createPrefsMirror } from "./settings.js";
 import { keepRoute, ROUTE_KEY, routeFailure } from "./core/installroute.js"; // B218
 import { nativeBridge } from "./native.js";
 import { NAME } from "./brand.js";
-import { takeInstallParam, askFromInstallLink, launchRefresh, setSharedAppSource } from "./websign-gate.js";
+import { takeInstallParam, askFromInstallLink, launchRefresh, setSharedAppSource, tryAppLink } from "./websign-gate.js";
 import { notIphonePage } from "./core/platform.js";
 import { showNotIphone } from "./screens/notiphone.js";
 import { handoffRecent } from "./handoffclock.js";
@@ -522,6 +522,7 @@ if (isAppPath(location.pathname)) {
   setSharedAppSource(appFrom?.source); // F493: Install in iFizBox sends the source along
   const at = appFrom ? format({ tab: "search", path: appFrom.source ? [] : [`package:${appFrom.id}`] }) : "";
   history.replaceState(null, "", location.pathname.replace(/app\/?$/, "") + at);
+  tryAppLink({ appFrom, mode: detectMode(), win: window }); // F497: iFizBox opens on the app, if it is there
 }
 // The Home Screen web app opens outside links in a sheet over itself, address bar on top. x-safari-https://… makes
 // iOS hand them to Safari instead, and from there to their own apps (Discord, GitHub). The app's shell sends them

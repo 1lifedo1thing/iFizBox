@@ -247,3 +247,34 @@ test("Install in iFizBox sends ifizbox://app with the shared source, ifizbox://p
   assert.deepEqual(opened, ["ifizbox://package?id=com.a.b",
     "ifizbox://app?id=com.a.b&source=" + encodeURIComponent("https://a.example/apps.json"), "ifizbox://package?id=com.a.b"]);
 });
+
+// ---- F497: shared app link tries the app ------------------------------------------------------------------------
+
+import { shouldTryAppLink, tryAppLink } from "./websign-gate.js";
+
+const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+const APP_FROM = { id: "com.google.ios.youtube", source: "https://fastsign.dev/repo.json" };
+const winOf = (extra = {}, ua = SAFARI) => ({ navigator: { userAgent: ua }, ...extra });
+
+test("F497: the app link fires only in iPhone Safari on the website, with an id and a source", () => {
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf() }), true);
+  assert.equal(shouldTryAppLink({ appFrom: { id: "x" }, win: winOf() }), false);
+  assert.equal(shouldTryAppLink({ appFrom: null, win: winOf() }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, mode: "sideload", win: winOf() }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({ ifizboxNative: {} }) }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({ ifizboxApp: true }) }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, "Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36") }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: { navigator: { userAgent: SAFARI, standalone: true } } }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, SAFARI.replace("Safari/604.1", "CriOS/120 Safari/604.1")) }), false);
+});
+
+test("F497: it opens ifizbox://app through a hidden iframe, once", () => {
+  const added = [];
+  const doc = { body: { appendChild: (f) => added.push(f) }, createElement: () => ({ style: {}, remove() {} }) };
+  const win = winOf({ document: doc, setTimeout: () => {} });
+  const url = tryAppLink({ appFrom: APP_FROM, win });
+  assert.equal(url, "ifizbox://app?id=com.google.ios.youtube&source=https%3A%2F%2Ffastsign.dev%2Frepo.json");
+  assert.equal(added.length, 1);
+  assert.equal(added[0].src, url);
+  assert.equal(tryAppLink({ appFrom: null, win }), null);
+});

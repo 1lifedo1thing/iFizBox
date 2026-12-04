@@ -232,3 +232,36 @@ export async function askFromInstallLink(took, { install, alert = showAlert } = 
   await install?.();
   return "install";
 }
+
+// ---- F497: a shared app link tries the app ----------------------------------------------------------------------
+
+// The /app?id=…&source=… page opened in iPhone Safari tries ifizbox://app?id=…&source=… once, so the app opens on that
+// app's page whatever certificate signed it (a universal link can't: we don't know users' team IDs). Not inside the
+// app's web view, not on the Home Screen web app, not on desktop. -> true when it should fire.
+export function shouldTryAppLink({ appFrom, mode = "site", win = globalThis } = {}) {
+  if (!appFrom?.id || !appFrom?.source || mode !== "site") return false;
+  if (win.ifizboxApp || win.ifizboxNative || win.webkit?.messageHandlers?.ifizbox) return false;
+  if (win.navigator?.standalone) return false;
+  const nav = win.navigator ?? {};
+  const ua = String(nav.userAgent ?? "");
+  if (!/iPhone/.test(ua)) return false;
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) return false; // Safari only
+  return /Safari\//.test(ua);
+}
+
+// Opens the link through a hidden iframe: when the app isn't there Safari shows no "cannot open the page" alert, and
+// the page stays as it is. Returns the link it tried, or null.
+export function tryAppLink({ appFrom, mode, win = globalThis } = {}) {
+  if (!shouldTryAppLink({ appFrom, mode, win })) return null;
+  const doc = win.document;
+  if (!doc?.createElement) return null;
+  const url = appOpenLink(appFrom.id, appFrom.source);
+  try {
+    const frame = doc.createElement("iframe");
+    frame.style.display = "none";
+    frame.src = url;
+    (doc.body ?? doc.documentElement).appendChild(frame);
+    win.setTimeout?.(() => frame.remove?.(), 3000);
+  } catch { return null; }
+  return url;
+}
