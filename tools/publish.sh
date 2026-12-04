@@ -98,7 +98,7 @@ if [ $dry = 0 ]; then
   [ ${#notefiles[@]} = 0 ] || git rm -q -- "${notefiles[@]}"
   if ! git diff --cached --quiet -- native/VERSION release-notes web/app/tweak-index.json web/app/core/devstats.js; then
     git commit -q -m "Version $version" -- native/VERSION release-notes web/app/tweak-index.json web/app/core/devstats.js
-    if ! git push -q origin HEAD:main 2>/dev/null; then
+    if ! git push -q origin HEAD:main; then
       # main moved on: put the Version commit on top of it once and push again
       git fetch -q origin main
       git rebase -q origin/main || die "the Version commit won't rebase onto origin/main: run again"
@@ -125,7 +125,7 @@ git checkout -q --detach origin/main
 git merge -q --no-edit -m "Merge $BRAND_NAME $version (v$version): AltStore source" "refs/tags/v$version" ||
   die "v$version is published but won't merge into main: merge it by hand, push, then run tools/deploy.sh v$version"
 python3 tools/altsource.py check >/dev/null
-git push -q origin HEAD:main 2>/dev/null || { git fetch -q origin main && git checkout -q --detach origin/main &&
+git push -q origin HEAD:main || { git fetch -q origin main && git checkout -q --detach origin/main &&
   git merge -q --no-edit -m "Merge $BRAND_NAME $version (v$version): AltStore source" "refs/tags/v$version" && git push -q origin HEAD:main; } ||
   die "v$version is published but can't be pushed to main: merge it by hand, push, then run tools/deploy.sh v$version"
 tools/deploy.sh "v$version" ||
