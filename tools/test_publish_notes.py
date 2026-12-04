@@ -149,7 +149,7 @@ class Publish(unittest.TestCase):
         r = self.publish(notes=GOOD)
         self.assertEqual(r.returncode, 7, r.stderr)  # the fake release.sh's stop, after the version commit
         self.assertEqual(git(self.repo, "log", "-1", "--format=%s", "origin/main"), "Version 0.2.0")
-        self.assertEqual(git(self.repo, "ls-files", "release-notes"), "release-notes/README.md")
+        self.assertEqual(git(self.repo, "ls-tree", "--name-only", "origin/main", "release-notes/"), "release-notes/README.md")
         with open(self.log) as f:
             self.assertIn("--notes " + os.path.join(self.tmp, "notes.md"), f.read())
         # F466: the failed count kept the committed file and didn't stop the release
