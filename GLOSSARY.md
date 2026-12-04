@@ -365,3 +365,10 @@ _Said_: No-computer first install
 _On screen_: Install Without a Computer
 _In code_: core::phone, tools/setup/core/src/phone.rs, tools/setup/cli/src/minis.rs
 _Avoid_: helper, BariStore route
+
+**Upgrade**:
+A newer version of an app or tweak than the one on the phone, and the action that installs it. A refresh of a source's list is not one
+_Said_: update
+_On screen_: Upgrade; Upgrade App; Upgrade N Apps; With Upgrades; Tweak Upgrade
+_In code_: manageSheet update, manage-update, upgrade
+_Avoid_: Update (for an app or tweak version)
