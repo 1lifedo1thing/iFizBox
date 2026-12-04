@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B544** (follow-up, high) Fix the release of Release: bump the version where the project keeps it, per its versioning rules, move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and… (V47): no release appeared after the merge. Read the workflow's failure log (gh run view --log-failed), fix it and publish the release.
 - [ ] **V48** Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all
 ### Research (any time, parallel)
 
