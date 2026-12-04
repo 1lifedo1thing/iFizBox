@@ -1,7 +1,7 @@
-# V49 release (blocked)
+# V49 release 1.4.2 (done)
 
-Did not release. docs/release.md: tools/publish.sh X.Y.Z runs on main only, pushes main, tags, deploys; needs SWIFT_TOOLCHAIN and IOS_SDK (unset here). No release-notes/*.md wait after v1.4.1 (50 commits since), so the notes would be the empty-case line. There is no CHANGELOG.md and no release workflow in CI (docs/release.md: none on tag push).
+Ran `tools/publish.sh 1.4.2` from this worktree (T94 made that work: own origin/main worktree, toolchain and SDK found by default). No `release-notes/*.md` were waiting, so the notes are the default line. There is no CHANGELOG.md. Result: tag v1.4.2 published as a non-draft release with 7 assets; ifizbox.com deployed from the tag; `--verify-live` saw 1.4.2 in `/repo/source.json` and `/repo/Packages`.
 
-**Not verified**: the release itself, gh run list, gh release view: nothing was published.
+**Not verified**: none (the earlier block, "run it from main in an interactive shell", is obsolete).
 
-Next: run tools/publish.sh from the main checkout in an interactive shell, with notes written for v1.4.1..main.
+Next: none.
