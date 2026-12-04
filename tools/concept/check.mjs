@@ -321,7 +321,7 @@ async function pullChecks(name, route, label) {
   }
 }
 // On Sources, by the era's Delete (iOS 6's red button, or the full-row swipe of FULL_SWIPE_ERAS), then holding a row
-// shows the Copy URL menu (nav/menu.js longPress).
+// shows its share popup or menu (nav/menu.js longPress).
 async function rowChecks(name) {
   await inApp(`w.location.hash = "#/sources"`);
   await sleep(1500);
@@ -335,7 +335,9 @@ async function rowChecks(name) {
   else await redDeleteChecks(name, rows[1], row, hash);
   await mouse("mousePressed", rows[2].x, rows[2].y);
   await sleep(900);
-  const menu = await inApp(`const m = d.querySelector(".menu"); return Boolean(m && m.getClientRects().length)`);
+  // A plain row's hold opens the share popup (iOS 6's .share-sheet, the later eras' .action-sheet); a row with
+  // Refresh or Trust keeps the .menu (screens/sources.js).
+  const menu = await inApp(`const m = d.querySelector(".menu, .share-sheet, .action-sheet"); return Boolean(m && m.getClientRects().length)`);
   await mouse("mouseReleased", rows[2].x, rows[2].y);
   await sleep(300);
   check(menu && (await inApp("return w.location.hash")) === hash, `${name}: holding a row shows its menu (and opens nothing)`);

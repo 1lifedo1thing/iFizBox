@@ -22,7 +22,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **B549** (follow-up, normal) Concept check: 'holding a row shows its menu (and opens nothing)' on Sources fails on main in node tools/concept/check.mjs (every device and theme); find out whether the preview's long press or the check is wrong | files: tools/concept/check.mjs, tools/concept/touch.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js
