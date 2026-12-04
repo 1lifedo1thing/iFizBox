@@ -12,10 +12,10 @@ function fakeBody({ connected = true } = {}) {
 test("F499: the source is refetched, then the page drawn from the newest row; the pull area stays", async () => {
   const body = fakeBody();
   const calls = [];
-  const ok = await refreshPage(body, "alt:x", "app1", async (f) => calls.push(["draw", f]),
-    { retry: async (k) => { calls.push(["retry", k]); return true; }, fresh: async () => ({ v: 2 }) });
+  const ok = await refreshPage(body, "*", "app1", async (f) => calls.push(["draw", f]),
+    { retry: async (k) => { calls.push(["retry", k]); return true; }, fresh: async () => ({ v: 2, key: "alt:x" }) });
   assert.equal(ok, true);
-  assert.deepEqual(calls, [["retry", "alt:x"], ["draw", { v: 2 }]]);
+  assert.deepEqual(calls, [["retry", "alt:x"], ["draw", { v: 2, key: "alt:x" }]]); // the package's source, not the route's "*"
   assert.deepEqual(body.cleared, [{ className: "pull-clip" }]);
 });
 

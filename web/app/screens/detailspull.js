@@ -6,11 +6,14 @@ import { catalog } from "../catalog.js";
 import { settings } from "../settings-store.js";
 import { load as loadLazy } from "../lazy.js";
 
-// Refetches the source of `key`, then redraws `body` with `draw(found)` for the page's newest row.
-// -> true when the page was redrawn. A refresh already running, or a source that did not answer, leaves the page.
+// Refetches the app's source, then redraws `body` with `draw(found)` for the page's newest row. The route's key may be
+// "all sources" (a page opened from Search, Changes or Installed): the source is the one the package row is from.
+// -> true when the page was redrawn. A refresh already running leaves the page; a source that did not answer redraws
+// it from the old list.
 export async function refreshPage(body, key, id, draw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
   fresh = (i, k) => catalog.package(i, k) } = {}) {
-  if (!(await retry(key))) return false;
+  const now = await fresh(id, key);
+  if (!now || !(await retry(now.key ?? key))) return false;
   const found = await fresh(id, key);
   if (!found || !body.isConnected) return false;
   const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
