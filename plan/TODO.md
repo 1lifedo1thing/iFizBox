@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **T94** (follow-up, high) Let a release task run tools/publish.sh itself, so a release never needs the person: (1) drop the on-main/main-checkout checks; work from origin/main in publish.sh's own detached worktree and push with git push origin HEAD:main (retry once on a non-fast-forward by rebasing the Version commit); (2) when SWIFT_TOOLCHAIN/IOS_SDK are unset, default to the newest ~/.local/share/swift/swift-*-RELEASE-* and ~/.local/share/ios-sdk/iPhoneOS*.sdk, and die only if none exist. Check: tools/publish.sh X.Y.Z --dry-run passes from a task worktree with a clean env; update docs/release.md to say a V task runs it. | files: tools/publish.sh, docs/release.md
 - [~] **V49** Release: bump the version where the project keeps it, per its versioning rules (agent-runner's: docs/SETUP.md#versions), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all BLOCKED: BLOCKED: Run the release from the main checkout in a terminal with the iOS toolchain set; this task cannot push main (asked 2026-12-04 16:05)
 ### Research (any time, parallel)
 
