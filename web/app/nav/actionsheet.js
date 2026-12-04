@@ -49,6 +49,9 @@ function picked(opts, index) {
   try { opts.onPick?.(index); } catch (e) { console.error(e); }
 }
 
+// F500: the index of the Upgrade button in a Modify sheet (the blue one), -1 when no upgrade is out.
+export const upgradeIndex = (buttons = []) => buttons.indexOf("Upgrade");
+
 export function showActionSheet(opts = {}) {
   const native = nativeBridge();
   const hasIcons = Boolean(opts.icons?.some(Boolean));
@@ -129,7 +132,7 @@ export function tapRect(now = Date.now()) {
 
 // The bottom sheet: iOS 6's UIActionSheet, restyled by each era's stylesheet.
 function bottomSheet(opts = {}) {
-  const { title = "", buttons = [], cancel = "Cancel", destructive = -1, icons = [] } = opts;
+  const { title = "", buttons = [], cancel = "Cancel", destructive = -1, icons = [], primary = -1 } = opts;
   return new Promise((resolve) => {
     const scrim = document.createElement("div");
     scrim.className = "action-scrim";
@@ -157,7 +160,9 @@ function bottomSheet(opts = {}) {
       parent.append(b);
       return b;
     };
-    buttons.forEach((label, i) => make(label, [].concat(destructive).includes(i) ? "destructive" : "", i));
+    // F500: `primary` (an index or a list): the blue button, Upgrade where an upgrade is out; red wins over blue
+    buttons.forEach((label, i) => make(label, [].concat(destructive).includes(i) ? "destructive"
+      : [].concat(primary).includes(i) ? "primary" : "", i));
     const cancelButton = cancel ? make(cancel, "cancel", -1, sheet) : null;
     dim.addEventListener("click", () => close(-1));
     scrim.append(dim, sheet);

@@ -50,7 +50,7 @@ import { packageLinks, packageGithub, aptShots, sileoShots, sileoRatings, sileoW
 import { storeHeader, headerLine, storeTabs, whatsNewGroup } from "./storepage.js";
 import { reviewsTab } from "./reviews.js";
 import { reviewsApi, reviewsBase, mergeReviews } from "../core/reviews.js";
-import { showActionSheet } from "../nav/actionsheet.js";
+import { showActionSheet, upgradeIndex } from "../nav/actionsheet.js";
 import { showAlert } from "../nav/alert.js"; // B71a
 import { signAndInstall } from "../signing/install.js";
 import { localSigning } from "../signing/common.js";
@@ -745,7 +745,7 @@ export function jbModifyQueue(pkg, source, { queue = appQueue, ask = showActionS
       if (!first || !queue.get(id)) { first = false; return ask(opts); }
       first = false;
       const shift = (d) => (Array.isArray(d) ? d.filter((i) => i >= 0).map((i) => i + 1) : typeof d === "number" && d >= 0 ? d + 1 : d);
-      const i = await ask({ ...opts, buttons: ["Clear", ...opts.buttons], destructive: shift(opts.destructive) });
+      const i = await ask({ ...opts, buttons: ["Clear", ...opts.buttons], destructive: shift(opts.destructive), primary: shift(opts.primary) });
       if (i === 0) { queue.clear(id); return -1; }
       return i < 0 ? i : i - 1;
     },
@@ -1818,7 +1818,7 @@ function recordApp(pkg, source, v) {
 let sheetFrom = null;
 async function sheet(title, actions) {
   const i = await showActionSheet({ title, from: sheetFrom?.isConnected ? sheetFrom : null, buttons: actions.map((a) => a.label),
-    destructive: actions.flatMap((a, j) => (a.red ? [j] : [])) });
+    destructive: actions.flatMap((a, j) => (a.red ? [j] : [])), primary: upgradeIndex(actions.map((a) => a.label)) });
   if (i >= 0) actions[i].run();
 }
 
