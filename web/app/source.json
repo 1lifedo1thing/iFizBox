@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.4.3",
+          "date": "2026-12-05T07:54:39Z",
+          "localizedDescription": "Changes shows each day once, newest first, and each app version once across sources.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.4.3/iFizBox.ipa",
+          "size": 32644975,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.2",
           "date": "2026-12-04T22:22:33Z",
           "localizedDescription": "Smaller fixes and improvements.",
