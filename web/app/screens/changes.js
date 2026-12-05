@@ -403,7 +403,7 @@ export function itemsOf(groups, locale, upgrades = { available: [], ignored: [] 
       items.push({ ...r, change: r.change === "resign" ? "resign" : "upgrade", ...why });
     }
   }
-  for (const g of filterGroups(groups, { query, scope, installed })) {
+  for (const g of filterGroups(groups, { query, scope, installed, now })) {
     const rows = g.rows.filter((r) => !upgraded.has(r.id));
     if (!rows.length) continue;
     items.push({ header: dayTitle(g.day, now, locale) });

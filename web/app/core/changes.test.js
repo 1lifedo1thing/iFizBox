@@ -236,3 +236,21 @@ test("changes store: a second abort reads as a plain sentence, not 'transaction 
   const store = await openSeenStore({ indexedDB: abortingIndexedDB(2), name: "b496b" });
   await assert.rejects(recordRefresh(store, [["r1", "a", "1"]], 1000), (e) => !/transaction aborted/.test(e.message) && /Try refreshing/.test(e.message));
 });
+
+test("changes (B557): two sources carrying one app, days interleaved, refreshed twice: one row per app and version", async () => {
+  const store = await openSeenStore({ indexedDB: fakeIndexedDB() });
+  const now = new Date(2026, 11, 5, 12).getTime();
+  const t = (d, h) => new Date(2026, 11, d, h).getTime();
+  const first = t(1, 8);
+  await recordRefresh(store, [["a", "fb", "1"], ["b", "fb", "1"], ["a", "ot", "1"]], first);
+  const cur = [["a", "fb", "2", t(5, 9)], ["b", "fb", "2", t(2, 9)], ["a", "ot", "2", t(4, 9)], ["b", "ot", "2", t(5, 10)]];
+  await recordRefresh(store, cur, t(5, 11));
+  await recordRefresh(store, cur, t(5, 12));
+  const rows = [{ id: "fb", key: "a", version: "2" }, { id: "ot", key: "a", version: "2" }];
+  const own = [{ id: "fb", key: "b", version: "2" }, { id: "ot", key: "b", version: "2" }];
+  const g = dayGroups(await store.all(), rows, { now, own });
+  assert.equal(new Set(g.map((x) => x.day)).size, g.length);
+  assert.ok(g.every((x, i) => !i || g[i - 1].day > x.day));
+  const ids = g.flatMap((x) => x.rows.map((r) => r.id + r.version + (r.own ? "*" : "")));
+  assert.deepEqual([...ids].sort(), ["fb2", "fb2*", "ot2", "ot2*"]); // one each of the All Sources row and the own copy
+});
