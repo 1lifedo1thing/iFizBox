@@ -200,7 +200,7 @@ export function mergeDays(groups, { now = Date.now() } = {}) {
   const keep = new Map(); // day -> the day as handed in
   for (const g of groups ?? []) {
     const day = Math.min(dayOf(g.day), today);
-    if (!keep.has(day)) keep.set(day, g.day);
+    if (!keep.has(day)) keep.set(day, dayOf(g.day) > today ? today : g.day);
     if (!days.has(day)) days.set(day, []);
     days.get(day).push(...g.rows.map((r, i) => [r, i]));
   }
