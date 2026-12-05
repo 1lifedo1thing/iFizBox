@@ -118,6 +118,20 @@ test("Add IPA: a store ended twice shows the store's sentence as it is", async (
   await assert.rejects(addSiteFile(file, { storage: memStorage(), store, read }), { message: IPA_STORE_FAILED });
 });
 
+test("signing identity: a save whose read failed rejects and keeps the stored identity", async () => {
+  const bad = {};
+  globalThis.indexedDB = endingIndexedDB(bad);
+  try {
+    await saveIdentity({ p12Name: "a.p12", profile: "P" });
+    bad.left = 2; // the read (and its retry) is ended; the write would work
+    await assert.rejects(saveIdentity({ password: "pw" }), { message: IDENTITY_STORE_FAILED });
+    const kept = await loadIdentity();
+    assert.equal(kept.p12Name, "a.p12");
+    assert.equal(kept.profile, "P");
+    assert.equal(kept.password, undefined);
+  } finally { delete globalThis.indexedDB; }
+});
+
 // Signing's identity opens its database through globalThis.indexedDB, a connection for each transaction.
 test("signing identity: retried once, then a plain sentence", async () => {
   const bad = {};
