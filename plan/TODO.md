@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B556** Website signing: saveIdentity must not write when the read failed. signing/identity.js loadIdentity returns null when reading IndexedDB fails, and saveIdentity merges its patch onto that result, so a failed read followed by a working write replaces the saved certificate with only the patch (e.g. only a password), losing the .p12 and profile. Fix: saveIdentity should fail instead of writing when the read failed, keeping the stored identity. (Re-queued: B500, a C76 follow-up, was lost when C76's cancelled work was cleaned up.) Check: node --test web/app/core/idb.test.js with a test where the read fails and the save must reject and keep the stored identity. | files: web/app/signing/identity.js, web/app/core/idb.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
