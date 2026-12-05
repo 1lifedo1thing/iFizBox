@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B558** (follow-up, high) Fix the release of Release: bump the version where the project keeps it, per its versioning rules, move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and… (V50): no release appeared after the merge. Read the workflow's failure log (gh run view --log-failed), fix it and publish the release.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
