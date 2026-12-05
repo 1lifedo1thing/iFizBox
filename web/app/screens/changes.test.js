@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { itemsOf, nav, scopeOf, emptyText, canUpgrade, upgradeLabel, upgradeJobs, upgradeAll } from "./changes.js";
+import { dayOf } from "../core/changes.js";
 import { createQueue } from "../core/queue.js";
 import { pageOf, token } from "./browse.js";
 
@@ -185,3 +186,22 @@ test("Changes (B462): Refresh runs under the reload bar, no Reloading Data HUD; 
   assert.equal(await refreshInBar(ctx, { background: async () => {}, settled: async () => {}, reload: async () => {} }), true);
 });
 
+
+test("Changes (B557): one header per day, newest first, one row per app and version", () => {
+  const now = new Date(2026, 11, 5, 12).getTime();
+  const at = (d, h = 9) => new Date(2026, 11, d, h).getTime();
+  const r = (id, key, seen, own) => ({ id, key, version: "2", seen, ...(own ? { own: true } : {}) });
+  const today = dayOf(now);
+  // groups as a source-by-source build or a double render hands them over: same day twice, out of order, a row on two days
+  const groups = [
+    { day: today - 3 * 86400000, rows: [r("fb", "a", at(2))] },
+    { day: today, rows: [r("fb", "a", at(5, 8))] },
+    { day: today, rows: [r("ot", "a", at(5, 9)), r("ot", "b", at(5, 7), true)] },
+    { day: today - 86400000, rows: [r("mx", "a", at(4))] },
+    { day: today, rows: [r("ot", "a", at(5, 9))] },
+  ];
+  for (const scope of ["all", "installed"]) {
+    const items = itemsOf([...groups, ...groups], "en-US", { available: [], ignored: [] }, { now, scope, installed: new Set(["fb", "ot", "mx"]) });
+    assert.deepEqual(items.map((i) => i.header ?? `${i.id}${i.key}`), ["Today", "ota", "fba", "Yesterday", "mxa"]);
+  }
+});
