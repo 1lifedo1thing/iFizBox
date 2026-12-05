@@ -166,7 +166,7 @@ export function dayGroups(records, rows, { now = Date.now(), days = WINDOW_DAYS,
     if (!groups.has(day)) groups.set(day, []);
     groups.get(day).push({ ...row, change: seen > p.first ? "updated" : "new", seen });
   }
-  return mergeDays([...groups].map(([day, rs]) => ({ day, rows: rs })), { now });
+  return mergeDays([...groups].map(([day, rs]) => ({ day, rows: rs })), { now, ownApart: true });
 }
 
 export function dayTitle(day, now = Date.now(), locale) {
@@ -194,7 +194,8 @@ export function filterRows(rows, { query = "", scope = "all", installed = new Se
 // B557: one header per day (groups of the same day merge), days newest first, and one row per app and version: where
 // several sources carry it (a row and its `own` copy, or a list handed in twice), the first one stays, and the one
 // that is newest within the day goes first (rows already come newest first, so the first seen is the newest).
-export function mergeDays(groups, { now = Date.now() } = {}) {
+// `ownApart`: an `own` row is not a copy of the All Sources row (the scope picks between them later, filterRows).
+export function mergeDays(groups, { now = Date.now(), ownApart = false } = {}) {
   const today = dayOf(now);
   const days = new Map(); // day -> rows
   const keep = new Map(); // day -> the day as handed in
@@ -209,7 +210,7 @@ export function mergeDays(groups, { now = Date.now() } = {}) {
   for (const [day, rs] of [...days].sort((a, b) => b[0] - a[0])) {
     const rows = [];
     for (const [r] of rs.sort((a, b) => (b[0].seen ?? 0) - (a[0].seen ?? 0) || a[1] - b[1])) {
-      const k = `${r.id}\u0000${r.version ?? ""}`;
+      const k = `${r.id}\u0000${r.version ?? ""}${ownApart && r.own ? "\u0000own" : ""}`;
       if (shown.has(k)) continue;
       shown.add(k);
       rows.push(r);

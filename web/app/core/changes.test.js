@@ -251,6 +251,6 @@ test("changes (B557): two sources carrying one app, days interleaved, refreshed 
   const g = dayGroups(await store.all(), rows, { now, own });
   assert.equal(new Set(g.map((x) => x.day)).size, g.length);
   assert.ok(g.every((x, i) => !i || g[i - 1].day > x.day));
-  const ids = g.flatMap((x) => x.rows.map((r) => r.id + r.version));
-  assert.deepEqual([...ids].sort(), ["fb2", "ot2"]);
+  const ids = g.flatMap((x) => x.rows.map((r) => r.id + r.version + (r.own ? "*" : "")));
+  assert.deepEqual([...ids].sort(), ["fb2", "fb2*", "ot2", "ot2*"]); // one each of the All Sources row and the own copy
 });

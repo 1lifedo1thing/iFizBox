@@ -205,3 +205,15 @@ test("Changes (B557): one header per day, newest first, one row per app and vers
     assert.deepEqual(items.map((i) => i.header ?? `${i.id}${i.key}`), ["Today", "ota", "fba", "Yesterday", "mxa"]);
   }
 });
+
+test("Changes (B557): an installed app's own source row does not hide the All Sources row from All", async () => {
+  const { dayGroups } = await import("../core/changes.js");
+  const now = new Date(2026, 11, 5, 12).getTime();
+  const rec = (key, date) => ({ k: key, key, id: "ot", version: "2", first: date, date });
+  const records = [rec("a", now - 86400000), rec("b", now - 1000)];
+  const groups = dayGroups(records, [{ id: "ot", key: "a", version: "2" }], { now, own: [{ id: "ot", key: "b", version: "2" }] });
+  const all = itemsOf(groups, "en-US", undefined, { now, scope: "all" });
+  assert.deepEqual(all.map((i) => i.header ?? `${i.id}${i.key}`), ["Yesterday", "ota"]);
+  const inst = itemsOf(groups, "en-US", undefined, { now, scope: "installed", installed: new Set(["ot"]) });
+  assert.equal(inst.filter((i) => i.id).length, 1);
+});
