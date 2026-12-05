@@ -42,7 +42,9 @@ export async function loadIdentity() {
 
 export async function saveIdentity(patch) {
   if (browserSigning()) {
-    const next = { ...((await loadIdentity()) ?? {}), ...patch, savedAt: Date.now() };
+    // A failed read must not become an empty identity: writing the patch alone would replace the saved certificate.
+    const stored = (await tx("readonly", (st) => st.get(KEY))) ?? null;
+    const next = { ...(stored ?? {}), ...patch, savedAt: Date.now() };
     await tx("readwrite", (st) => st.put(next, KEY));
     known = next;
     if (needsConfirm(next)) confirmSoon(); // F260
