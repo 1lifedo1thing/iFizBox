@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B560** Update notification opens stale pages. User (Lite) got a push that openMX had an update, tapped it: Changes didn't show the update, and openMX's Details still showed the old version (0.24.0, not 0.25.0). We knew about the update (the push said so) and still showed an outdated page. Fix: opening from an update push (and Changes/Details in general) must use the data the update check already has: refresh that source first or wait for it, never draw a version older than the one we know is out. Details of a package with a known newer version shows the new one with its Upgrade button. Find why the push path skips it (app-updates.js / core/appupdates.js vs the Changes and Details data). Check: node --test with a test where a known upgrade exists but the source cache is old; Chromium smoke of the push's route. | files: web/app/app-updates.js, web/app/core/appupdates.js, web/app/screens/details.js, web/app/screens/changes.js | after: B559
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
@@ -22,6 +21,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **B561** (follow-up, normal) Details page opened before a refresh lands keeps the old version; redraw it when the catalog changes | files: web/app/screens/details.js, web/app/screens/browse.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js
