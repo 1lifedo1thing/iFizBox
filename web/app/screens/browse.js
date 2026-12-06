@@ -228,9 +228,15 @@ export function render(body, route, ctx) {
     case "sections": return isAltKey(p.key) ? renderAltSource(body, route, p.key, ctx) : renderSections(body, route, p.key, ctx);
     case "section": return renderList(body, route, () => catalog.list(p.key, p.value), true);
     case "author": return renderAuthor(body, route, p.value);
-    case "package": // F499: pull the page down: its source is fetched again and the page drawn anew
-      pagePull(body, p.key, p.value, (found) => renderPackage(body, route, p.key, p.value, ctx, { found }), ctx);
+    case "package": { // F499: pull the page down: its source is fetched again and the page drawn anew
+      const draw = (found) => renderPackage(body, route, p.key, p.value, ctx, { found });
+      redraws.set(body, (found) => { // B561: the catalog changed under the page
+        body.replaceChildren(...[...body.children].filter((c) => c.className === "pull-clip"));
+        return draw(found);
+      });
+      pagePull(body, p.key, p.value, draw, ctx);
       return renderPackage(body, route, p.key, p.value, ctx);
+    }
     case "info": return renderInfo(body, p.key, p.value);
     case "pkgsettings": return renderPackageSettings(body, p.value);
     case "files": return renderFiles(body, p.value);
@@ -1715,7 +1721,7 @@ const packagePages = new Map();
 
 function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
-  packagePages.set(format(route), { body, route, ...page });
+  packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
   setRightLabel(body, isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed));
 }
@@ -1774,10 +1780,21 @@ installQueue.subscribe(() => {
 // package page left open under the console kept saying Install after its package went in (and Modify after it was
 // removed) until it was opened again (iPhone 7). Each APT page on screen asks for its Version History again, so the
 // nav bar button and Modify's sheet follow what is installed now. AltStore pages keep their own state (altstore.js).
+// B561: a page opened before a refresh landed drew the old row; once the catalog holds another version of it, the
+// page is drawn again from that row (`redraw`, the draw the page's pull to refresh uses).
+const versionOfRow = (st) => st?.ipa ? st.ipa.version : st?.version;
+const redraws = new WeakMap(); // page body -> (found) => draws the page again
+const redrawPage = (p, found) => redraws.get(p.body)?.(found);
 export async function refreshPackagePages(pages = packagePages, { history = (id, key) => catalog.history(id, key ?? ALL),
-  label = setRightLabel } = {}) {
+  label = setRightLabel, fresh = (id, key) => catalog.package(id, key), redraw = redrawPage } = {}) {
   for (const [k, p] of [...pages]) {
     if (!p.body.isConnected) { pages.delete(k); continue; }
+    const now = await fresh(p.id, p.key).catch(() => null);
+    if (now && p.body.isConnected && versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza)) {
+      pages.delete(k);
+      await redraw(p, now); // renderPackage remembers the page again
+      continue;
+    }
     if (p.pkg.stanza.kind === "ipa" || isSideloadTweak(p.pkg.stanza)) continue; // F302: Add to App stays
     const h = await history(p.id, p.key).catch(() => null);
     if (!h || !p.body.isConnected) continue;

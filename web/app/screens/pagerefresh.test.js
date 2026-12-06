@@ -40,3 +40,27 @@ test("pages no longer on screen are dropped; AltStore pages and failed lookups a
   assert.deepEqual(labels, []);
   assert.equal(broken.history, before);
 });
+
+// B561: a page opened before a refresh landed drew the old row; when the catalog changes to a new version it is drawn again.
+test("a newer version in the catalog redraws the page; the same version does not", async () => {
+  const page = apt("tree");
+  page.pkg.stanza.version = "1";
+  const pages = new Map([["a", page]]);
+  const drawn = [];
+  const opts = { history: async () => hist(false), label: () => {}, redraw: (p, found) => drawn.push(found) };
+  await refreshPackagePages(pages, { ...opts, fresh: async () => ({ stanza: { kind: "deb", package: "tree", version: "1" } }) });
+  assert.deepEqual(drawn, []);
+  const newer = { stanza: { kind: "deb", package: "tree", version: "2" } };
+  await refreshPackagePages(pages, { ...opts, fresh: async () => newer });
+  assert.deepEqual(drawn, [newer]);
+});
+
+test("an app's page redraws on a newer version too", async () => {
+  const page = { ...apt("app"), pkg: { stanza: { kind: "ipa", ipa: { version: "1.0" } } } };
+  const pages = new Map([["i", page]]);
+  const drawn = [];
+  const newer = { stanza: { kind: "ipa", ipa: { version: "1.1" } } };
+  await refreshPackagePages(pages, { history: async () => assert.fail("apps keep their state"), label: () => {},
+    redraw: (p, found) => drawn.push(found), fresh: async () => newer });
+  assert.deepEqual(drawn, [newer]);
+});
