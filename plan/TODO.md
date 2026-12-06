@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B559** Changes: Available Upgrades shows in the middle of the list, and the list is drawn twice. User's screenshot (Lite, iPhone, .runner/uploads/20261205-233932-IMG_2784.png): Today, Wednesday Dec 2, then 'Available Upgrades' (openMX 0.25.0), then Today/Wednesday again. Upgrades must be their own category at the very top, once, as Cydia does: take a fresh screenshot of the 4S's Cydia Changes page with an upgrade waiting (tools/ui-4s.sh under its lock) and match its order and header. Likely the list re-renders after the upgrade check lands and appends instead of replacing (virtualised list?). Check: node --test web/app/screens/changes*.test.js with a test where upgrades arrive after the first render; smoke shot of /changes in Chromium after a late upgrade. | files: web/app/screens/changes.js, web/app/app-updates.js, web/app/screens/changes.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
