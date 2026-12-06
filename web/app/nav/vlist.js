@@ -248,6 +248,7 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
       ro?.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(idleTimer);
+      el.remove(); // B559: a list drawn again next to it must not stack under it
     },
   };
 }
