@@ -52,6 +52,7 @@ import { signedIndex } from "../core/signing.js"; // B358
 import { NAME } from "../brand.js"; // B358
 import { IdSet } from "../core/apt.js"; // B411
 import { bindRunCancel } from "../nav/cancelbutton.js"; // F478
+import { refreshing as alertRefreshing } from "../update-alert.js"; // B560
 import { load as loadLazy } from "../lazy.js"; // B462: Sources' refreshInBackground for Refresh
 import { showReloadFailure } from "../nav/reloadbar.js"; // F456
 import { refreshFailures } from "../core/refreshfailures.js"; // F456
@@ -465,13 +466,15 @@ async function autoHttpNow(upgrades) {
   return autoHttpIds(upgrades?.available, sources, { autoInstall, marked: (id) => Boolean(settings.autoMarked?.has(id)) });
 }
 
+// B560: an update alert's refresh counts from the tap, before its sources are marked loading (update-alert.js).
+const alertAwareRefreshing = () => alertRefreshing();
 const listFailure = (e) => ({ title: "Changes", detail: e?.message || String(e) });
 export const LOAD_FAILED_NOTE = "Changes couldn't be loaded. Tap Refresh to try again.";
 
 // B546: the sources being fetched (screens/sources.js: globalThis.ifizboxRefreshing) hold the list back: Changes shows
 // its loading rows until they land, then reads the one fetched copy, which the app page behind a row reads too.
 // `read` runs once the fetch has ended (at once when none runs).
-export async function listAfterFetch({ refreshing = () => globalThis.ifizboxRefreshing > 0, read,
+export async function listAfterFetch({ refreshing = alertAwareRefreshing, read,
   settled = () => import("./home.js").then((m) => m.untilRefreshed()) } = {}) {
   if (refreshing()) await settled();
   return read();
@@ -490,7 +493,7 @@ function showLoading() {
 async function load() {
   const seq = ++state.seq;
   let groups, upgrades, installed, resign, vendorSold, autoHttp;
-  if (globalThis.ifizboxRefreshing > 0) showLoading();
+  if (alertAwareRefreshing()) showLoading();
   try {
     await listAfterFetch({ read: () => catalog.ensure() });
     if (seq !== state.seq) return;

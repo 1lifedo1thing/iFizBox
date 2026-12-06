@@ -50,6 +50,7 @@ import { navButtons, MOVED_CLASS } from "./nav/navbuttons.js";
 import { holdButton } from "./nav/menu.js"; // F346
 import { setNavigator, pageHandle, backFollowsTitle } from "./nav/go.js";
 import { cancelDragTaps, reachedControl } from "./nav/tapguard.js"; // B466, B471
+import { onUpdateAlert } from "./update-alert.js"; // B560
 
 // F266: a Mac, PC or Android phone gets the Not-an-iPhone page first, and the app only starts once it's left (Look
 // Around Anyway, or What Is …? onto the FAQ). Decided by user agent before anything is drawn, so an iPhone, an iPad
@@ -600,7 +601,9 @@ const refreshAtOpen = () => launchRefresh({ mode: detectMode(), settingOn: refre
 refreshAtOpen();
 // B399: an update alert was tapped (Notifications.swift): what it told of is newer than the last refresh, whatever the
 // setting says. A refresh already running (the launch's) is the one.
-addEventListener("ifizbox:update-alert", () => loadTabs(["sources"]).then(() => loaded("sources").refreshInBackground?.(ctx)).catch(() => {}));
+// B560: marked as refreshing at once, so Changes (drawn by the same tap) waits for it (update-alert.js).
+addEventListener("ifizbox:update-alert", () => onUpdateAlert({
+  refresh: () => loadTabs(["sources"]).then(() => loaded("sources").refreshInBackground?.(ctx)) }));
 
 // F313: once the first page is up, the other tabs (their init: Changes' badge), queue.js and ipa-install.js's
 // listeners, then every other lazily loaded module, in the background, so a later tap never waits for one. After a

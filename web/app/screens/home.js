@@ -56,6 +56,7 @@ import { NAME } from "../brand.js";
 import { rowIcon, PAGE_ICONS } from "../icons/rowicons.js";
 import { nativeBridge } from "../native.js";
 import { routeFailure, needsPairing, ROUTE_KEY } from "../core/installroute.js"; // B316
+import { refreshing as refreshingNow } from "../update-alert.js"; // B560
 
 export const title = "Home";
 
@@ -377,10 +378,10 @@ export async function withReloadSpinner(button, work, { disable = false } = {}) 
 // ifizbox:refreshing event), or after `ms` at most, so a refresh that never says it ended can't keep the spinner.
 export function untilRefreshed(ms = 120000) {
   return new Promise((resolve) => {
-    if (!(globalThis.ifizboxRefreshing > 0)) { resolve(); return; }
+    if (!refreshingNow()) { resolve(); return; }
     let timer = null;
     const check = () => {
-      if (globalThis.ifizboxRefreshing > 0) return;
+      if (refreshingNow()) return;
       clearTimeout(timer);
       globalThis.removeEventListener?.("ifizbox:refreshing", check);
       resolve();

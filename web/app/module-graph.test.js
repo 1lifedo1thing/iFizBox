@@ -19,7 +19,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 // F417: core/cellular.js and signing/cellular.js, with signing/route.js: 120.
 // C31: core/storagekeys.js, the storage keys' one module (no imports, a list): 121.
 // F478: nav/cancelbutton.js, Home's Reload turning into Cancel (about 60 lines, no imports): 122.
-const MAX_MODULES = 122;
+// B560: update-alert.js, the tapped update alert's refresh mark (20 lines, no imports; it must be set the moment the
+// alert fires, so it can't load lazily): 123.
+const MAX_MODULES = 123;
 
 // Static imports only: `import x from "…"`, `import "…"`, `export … from "…"` at the start of a line (multi-line
 // lists included). import() calls are not matched.

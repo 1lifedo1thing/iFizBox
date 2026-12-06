@@ -61,7 +61,7 @@ test("app.js starts launch refreshes only through launchRefresh", () => {
   assert.ok(!/refreshOnLaunch\(/.test(src), "app.js calls refreshOnLaunch directly");
   // B399: a tapped update alert is no launch refresh; its one listener may refresh
   const direct = src.split("\n").filter((l) => l.includes("refreshInBackground") && !l.includes("background: ()") &&
-    !l.startsWith('addEventListener("ifizbox:update-alert"'));
+    !l.startsWith('addEventListener("ifizbox:update-alert"') && !l.startsWith("  refresh: () => loadTabs"));
   assert.deepEqual(direct, [], "app.js calls refreshInBackground outside launchRefresh");
   assert.equal(src.match(/refreshAtOpen\(\)/g)?.length, 2, "launch and back-from-background");
 });
