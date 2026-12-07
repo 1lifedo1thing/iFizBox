@@ -628,11 +628,11 @@ function chooseStatus() {
 
 // The newest version of each app on the source it was installed from (null where that source no longer has it, or it
 // has none). B476: never another source's: RyukGram isn't offered AppTesters' Instagram as its upgrade.
-async function candidates(rows) {
+export async function candidates(rows, ask = catalog.appPackage) {
   const out = new Map();
   await Promise.all(rows.map(async (r) => {
     const key = ownKey(r);
-    const p = key ? await catalog.appPackage(r.id, r.name, key).catch(() => null) : null; // B562: its own app there
+    const p = key ? await ask(r.id, r.name, key).catch(() => null) : null; // B562: its own app there
     if (p?.key === key && p.stanza?.version) out.set(r.id, { version: p.stanza.version, key: p.key, pkg: p }); // F222: pkg for Manage's jobs
   }));
   return out;
@@ -1417,12 +1417,13 @@ async function installedRow(id) {
 }
 
 // The app in the source `key` names, else on any source (as candidates(): the source may be gone); null when none has it.
-// B562: with the app's `record`, never another app under its bundle ID (core/appentry.js).
+// B562: with the app's `record`, never another app under its bundle ID: on another source, one by the record's name.
 export async function findApp(id, key, ask = catalog.package, record = null, askOwn = catalog.appPackage) {
   const own = key ? await (record?.name ? askOwn(id, record.name, key) : ask(id, key)).catch(() => null) : null;
   if (own?.key && own.stanza?.version) return own;
   const any = await ask(id, ALL).catch(() => null);
-  return any?.key && any.stanza?.version && (!record || sameEntry(any.stanza.ipa, record)) ? any : null;
+  const other = any?.stanza?.ipa && { ...any.stanza.ipa, shared: true }; // the name must match, shared there or not
+  return any?.key && any.stanza?.version && (!record || sameEntry(other, record)) ? any : null;
 }
 
 const samePackage = (a, b) => a?.key === b?.key && JSON.stringify(a?.stanza) === JSON.stringify(b?.stanza);
@@ -1430,7 +1431,8 @@ export const FIND_WAIT_MS = 150; // a loaded catalog answers within this: Detail
 
 // `row`, `peek`, `find`, `drawSource`, `drawRecord`, `drawMissing`: stand-ins for tests.
 //   view.shown: "source" | "record" | null   view.refresh: the source page's own redraw (renderApp)
-export async function renderInstalledApp(body, route, ctx, { quiet = false, row = installedRow, peek = catalog.peekPackage, find = findApp,
+const peekApp = (id, key, name) => (name ? catalog.peekAppPackage(id, name, key) : catalog.peekPackage(id, key)); // B562
+export async function renderInstalledApp(body, route, ctx, { quiet = false, row = installedRow, peek = peekApp, find = findApp,
   drawSource = drawSourcePage, drawRecord = drawRecordPage, drawMissing = drawMissingPage, wait = FIND_WAIT_MS } = {}) {
   const view = appPages.open(body, { route, ctx });
   if (quiet && view.shown === "source") { view.refresh?.(); return; }
@@ -1451,7 +1453,7 @@ export async function renderInstalledApp(body, route, ctx, { quiet = false, row 
   // An app signed with no record of it came from a URL or My IPAs, not from a source that lists its ID.
   if (r?.signedOnly && !routeKey) { await drawRecord(body, view, r, { loading: false, stale }); return; }
   const found = Promise.resolve().then(() => find(id, key, undefined, r)).catch(() => null);
-  let pkg = key && view.shown !== "record" ? await (r?.name && peek === catalog.peekPackage ? catalog.peekAppPackage(id, r.name, key) : peek(id, key)) : null;
+  let pkg = key && view.shown !== "record" ? await peek(id, key, r?.name) : null;
   if (!(pkg?.key && pkg.stanza?.version)) pkg = null;
   if (stale()) return;
   if (pkg) {

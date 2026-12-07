@@ -203,7 +203,7 @@ function baseName(name) {
   // "iOS 15.0" / "iPadOS 16.1" name a system version, not the app's own.
   return HAS_VERSION.test(tail.replace(/\b(?:i|ipad|watch|tv|mac)?os\s*v?\d+(?:\.\d+)*/gi, "")) ? m[1] : name;
 }
-// B562: what tells the apps under one bundle ID apart, for an installed record's name too (core/appentry.js).
+// B562: what tells the apps under one bundle ID apart, for an installed record's name too (core/altstore.js sameEntry).
 export const entryName = (name) => baseName(str(name)).toLowerCase();
 const entryKey = (app) => `${app.bundleIdentifier}\n${entryName(app.name)}`;
 

@@ -306,7 +306,7 @@ export async function jailbreakModify(pkg, { install, history = null, ask = show
   try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
   if (!rec) return false;
   const installed = rec.version || "";
-  const versions =app.versions.filter((x) => x?.version);
+  const versions = app.versions.filter((x) => x?.version);
   const newest = versions[0]?.version ?? null;
   const older = installed ? uniqueVersions(versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const held = holds.has(app.bundleIdentifier);
@@ -346,7 +346,7 @@ async function siteModify(pkg, source, { ask, store, forget, siteInstall, iv = s
   try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
   if (!rec) return false;
   const installed = rec.version || "";
-  const newest =app.versions[0]?.version ?? null;
+  const newest = app.versions[0]?.version ?? null;
   const older = installed ? uniqueVersions(app.versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const same = markedVersionOnSource(pkg, installed); // F221: Re-sign signs the installed version again in the browser
   const ver = versionButtonOf(modifyActions({ installed, newest, older: older.length > 0, onSource: Boolean(same), build: "site" }),

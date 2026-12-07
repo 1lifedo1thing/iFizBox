@@ -504,7 +504,7 @@ const appMark = (key, id) => `${key}\u0000${id}`;
 export function installedIds(dpkgRows, appRecords) {
   const ids = new Set();
   for (const r of dpkgRows ?? []) if (r?.id) ids.add(r.id);
-  // B562: by its own app's catalog id (core/appentry.js withEntries), not another one's under the same bundle ID
+  // B562: by its own app's catalog id (core/altstore.js withEntries), not another one's under the same bundle ID
   for (const r of appRecords ?? []) { const key = ownKey(r), id = entryId(r); if (id && key) ids.add(appMark(key, id)); }
   return ids;
 }

@@ -574,7 +574,7 @@ export const catalog = {
     const store = await seen();
     if (!store) return [];
     const recs = await withEntries(await apps().then((s) => s.all()).catch(() => []), catalog.appPackage); // B562
-    const own =(await Promise.all(ownPicks(rows, recs).map(([key, id]) => ask("row", [id, key]).catch(() => null)))).filter(Boolean);
+    const own = (await Promise.all(ownPicks(rows, recs).map(([key, id]) => ask("row", [id, key]).catch(() => null)))).filter(Boolean);
     return dayGroups(await store.all(), rows, { now, own });
   },
   // The installed packages as rows (each with `installed`, its version), or null before a status file came.

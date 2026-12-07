@@ -8,7 +8,7 @@ import { dayGroups, filterGroups, ownPicks } from "./core/changes.js";
 import { withAppUpgrades } from "./app-updates.js";
 import { toggleMarked } from "./screens/altstore-marks.js";
 import { queueUpgrades, itemsOf } from "./screens/changes.js";
-import { findApp } from "./screens/installed.js";
+import { findApp, candidates } from "./screens/installed.js";
 import { offers, updatesFor, badgeFor } from "../../worker/src/push.js";
 
 const ID = "com.google.ios.youtube";
@@ -41,8 +41,9 @@ for (const [order, apps] of [["YTKACE listed first", [app("YTKACE", "20.0"), app
     const { up, inScope, records, cat } = await marked({ [KA]: apps });
     assert.deepEqual(offered(up), []);
     assert.deepEqual(inScope, ["YTPlus"]);
-    // Installed's rows ask the catalog the same way
-    assert.equal(cat.appPackage(ID, records[0].name, KA).stanza.version, "19.0");
+    // Installed's rows: the newest on offer is YTPlus's own
+    const rows = await candidates(records, async (id, name, key) => cat.appPackage(id, name, key));
+    assert.equal(rows.get(ID).version, "19.0");
   });
 }
 
@@ -96,6 +97,9 @@ test("Installed's row opens YTPlus's own page, never another app on its bundle I
   assert.equal((await findApp(ID, KA, ask, records[0], own)).stanza.name, "YTPlus");
   cat.remove(KA);
   cat.loadAlt(KB, { name: "B", apps: [app("YTKACE", "20.0"), app("YTLite", "21.0")] });
+  assert.equal(await findApp(ID, KA, ask, records[0], own), null);
+  cat.remove(KB);
+  cat.loadAlt(KB, { name: "B", apps: [app("YTKACE", "20.0")] }); // another source's lone app on the ID
   assert.equal(await findApp(ID, KA, ask, records[0], own), null);
 });
 
