@@ -18,7 +18,7 @@
 //   changeGroups(await store.all(), rows)                              -> [{ seen, rows: [{ ...row, change }] }]
 
 import { isInstalledRow } from "./installed.js";
-import { ownKey } from "./altstore.js";
+import { ownKey, entryId } from "./altstore.js";
 import { idbRunner } from "./cache.js";
 
 const STORE = "seen";
@@ -123,11 +123,12 @@ export function ownPicks(rows, appRecords) {
   const seen = new Set();
   for (const rec of appRecords ?? []) {
     const key = ownKey(rec);
-    if (!rec?.id || !key || !shown.has(rec.id) || shown.get(rec.id) === key) continue;
-    const m = ownMark(key, rec.id);
+    const id = entryId(rec); // B562: its own app's catalog id (withEntries)
+    if (!id || !key || !shown.has(id) || shown.get(id) === key) continue;
+    const m = ownMark(key, id);
     if (seen.has(m)) continue;
     seen.add(m);
-    out.push([key, rec.id]);
+    out.push([key, id]);
   }
   return out;
 }

@@ -87,7 +87,7 @@
 import { parseControl, description, resolveFilename, resolveIcon, matchesArch, compareVersions, DEFAULT_ARCH, parseRelations } from "./apt.js";
 import { parseStatus, installedStanzas, findUpgrades } from "./installed.js";
 import { compat, compatCode, isIncompatible, normalizeDevice, needText } from "./compat.js";
-import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp } from "./altstore.js";
+import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
 import { withIpaInfo } from "./ipainfo.js";
 import { IdMap, IdSet, sameId } from "./apt.js"; // B407: package names compare ignoring case
@@ -994,6 +994,15 @@ export function createCatalog() {
     return { stanza: e.stanza, key: e.row.key, row: slim(e.row), others };
   }
 
+  // B562: the package of an installed app in its own source: `id` is its bundle ID, `name` the record's. Where the
+  // source lists different apps under that ID, the one of that name (null: it lists none by that name any more).
+  function appPackage(id, name, key) {
+    const mine = [...(sources.get(key)?.byId.values() ?? [])].filter((e) => e.app?.bundleIdentifier === id);
+    if (!mine.some((e) => e.app.shared)) return pkg(id, key);
+    const hit = mine.find((e) => sameEntry(e.app, { name, key }));
+    return hit ? pkg(hit.row.id, key) : null;
+  }
+
   // B391: what a source's featured banners may show (screens/extras.js): a hidden tweak's banner stays away too.
   function shows(id, key) {
     return tweakKeys.has(key) ? visibleOf(key).some((r) => sameId(r.id, id)) : Boolean(pkg(id, key));
@@ -1277,7 +1286,7 @@ export function createCatalog() {
     return findUpgrades(installedPkgs, (id) => { const e = all.get(id); return e ? slim(e.row) : null; }, holds, opts);
   }
 
-  return { load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, history, has, versions, row, keys: () => [...sources.keys()],
+  return { load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
     categories, browse, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
@@ -1292,7 +1301,7 @@ export function installedBytes(st) {
 // Runs a catalog operation by name: the worker's entry point. Unknown ops throw.
 export function runCatalog(catalog, op, args = []) {
   const f = { load: catalog.load, loadAlt: catalog.loadAlt, altSource: catalog.altSource, remove: catalog.remove, sections: catalog.sections, list: catalog.list,
-    search: catalog.search, author: catalog.author, package: catalog.package, history: catalog.history, has: catalog.has, keys: catalog.keys, row: catalog.row,
+    search: catalog.search, author: catalog.author, package: catalog.package, appPackage: catalog.appPackage, history: catalog.history, has: catalog.has, keys: catalog.keys, row: catalog.row,
     versions: catalog.versions, setHidden: catalog.setHidden, setHiddenAuthors: catalog.setHiddenAuthors, setBlocked: catalog.setBlocked, setInstalled: catalog.setInstalled,
     installed: catalog.installed, upgrades: catalog.upgrades, setDevice: catalog.setDevice, setIpaInfo: catalog.setIpaInfo, setFilters: catalog.setFilters,
     setTweakVerdicts: catalog.setTweakVerdicts, setTweakKnown: catalog.setTweakKnown, shows: catalog.shows,

@@ -64,7 +64,7 @@ import * as browse from "./browse.js";
 import * as myipas from "./myipas.js";
 import { renderRecordApp, signatureRow } from "./altstore.js"; // B417
 import { DETAILS_TITLE } from "./details.js"; // B417
-import { isAltKey } from "../core/altstore.js"; // B417
+import { isAltKey, sameEntry } from "../core/altstore.js"; // B417; B562
 import { grouped, plain, placeholder, segments, barButton, note } from "../nav/ui.js";
 import { searchBar, pinned, scrollerOf } from "../nav/searchbar.js";
 import { format, mounted, parse } from "../router.js";
@@ -632,7 +632,7 @@ async function candidates(rows) {
   const out = new Map();
   await Promise.all(rows.map(async (r) => {
     const key = ownKey(r);
-    const p = key ? await catalog.package(r.id, key).catch(() => null) : null;
+    const p = key ? await catalog.appPackage(r.id, r.name, key).catch(() => null) : null; // B562: its own app there
     if (p?.key === key && p.stanza?.version) out.set(r.id, { version: p.stanza.version, key: p.key, pkg: p }); // F222: pkg for Manage's jobs
   }));
   return out;
@@ -1417,11 +1417,12 @@ async function installedRow(id) {
 }
 
 // The app in the source `key` names, else on any source (as candidates(): the source may be gone); null when none has it.
-export async function findApp(id, key, ask = catalog.package) {
-  const own = key ? await ask(id, key).catch(() => null) : null;
+// B562: with the app's `record`, never another app under its bundle ID (core/appentry.js).
+export async function findApp(id, key, ask = catalog.package, record = null, askOwn = catalog.appPackage) {
+  const own = key ? await (record?.name ? askOwn(id, record.name, key) : ask(id, key)).catch(() => null) : null;
   if (own?.key && own.stanza?.version) return own;
   const any = await ask(id, ALL).catch(() => null);
-  return any?.key && any.stanza?.version ? any : null;
+  return any?.key && any.stanza?.version && (!record || sameEntry(any.stanza.ipa, record)) ? any : null;
 }
 
 const samePackage = (a, b) => a?.key === b?.key && JSON.stringify(a?.stanza) === JSON.stringify(b?.stanza);
@@ -1449,8 +1450,8 @@ export async function renderInstalledApp(body, route, ctx, { quiet = false, row 
   };
   // An app signed with no record of it came from a URL or My IPAs, not from a source that lists its ID.
   if (r?.signedOnly && !routeKey) { await drawRecord(body, view, r, { loading: false, stale }); return; }
-  const found = Promise.resolve().then(() => find(id, key)).catch(() => null);
-  let pkg = key && view.shown !== "record" ? await peek(id, key) : null;
+  const found = Promise.resolve().then(() => find(id, key, undefined, r)).catch(() => null);
+  let pkg = key && view.shown !== "record" ? await (r?.name && peek === catalog.peekPackage ? catalog.peekAppPackage(id, r.name, key) : peek(id, key)) : null;
   if (!(pkg?.key && pkg.stanza?.version)) pkg = null;
   if (stale()) return;
   if (pkg) {
@@ -1467,7 +1468,8 @@ export async function renderInstalledApp(body, route, ctx, { quiet = false, row 
   else if (!pkg) drawMissing(body, id);
 }
 
-const drawSourcePage = (body, route, pkg, id, ctx) => browse.renderPackage(body, route, pkg.key, id, ctx, { found: pkg });
+const drawSourcePage = (body, route, pkg, id, ctx) => browse.renderPackage(body, route, pkg.key,
+  pkg.stanza?.ipa ? pkg.row?.id ?? id : id, ctx, { found: pkg }); // B562: an app's own entry's id
 const drawMissingPage = (body, id) => body.replaceChildren(grouped([{ rows: [{ label: "Package not found" }], footer: id }]));
 
 async function drawRecordPage(body, view, r, { loading, stale }) {

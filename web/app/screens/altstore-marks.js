@@ -142,7 +142,7 @@ export async function appVersionInstalled(app, { store = apps, signedOf = (id) =
   let rec = null;
   let records = [];
   try { records = await (await store()).all(); } catch { /* no store */ }
-  ({ rec, signed } = pageInstall(records, id, signed, key));
+  ({ rec, signed } = pageInstall(records, id, signed, key, app));
   return rec ? rec.version || "" : signed ? signed.version || "" : null;
 }
 
@@ -217,7 +217,7 @@ async function markedOrSigned(app, store, signedOf, key = null) {
   if (forgetHeld(app.bundleIdentifier)) return false; // B372
   const rec = await markedRecord(app, store);
   const signed = await signatureOf(app, signedOf);
-  const found = pageInstall(rec ? [rec] : [], app.bundleIdentifier, signed, key);
+  const found = pageInstall(rec ? [rec] : [], app.bundleIdentifier, signed, key, app);
   return Boolean(found.rec || found.signed);
 }
 
@@ -229,7 +229,7 @@ export async function toggleMarked(app, pkg, source, { store = apps, signedOf = 
   if (cancelHeldForget(app.bundleIdentifier)) return true;
   const s = await store();
   // B358: by the installed bundle ID first; B483: only this source's (another source's same ID: the tap marks this one)
-  const { rec, signed } = pageInstall(await s.all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key);
+  const { rec, signed } = pageInstall(await s.all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key, app);
   if (rec || signed) {
     const run = () => forget({ id: rec?.id ?? app.bundleIdentifier, signed, signedOnly: !rec }, native ?? nativeBridge(), async (id) => removeInstall(s, id));
     if (body) {
@@ -256,7 +256,7 @@ export async function sectionMarkNotInstalled(app, pkg, source, { store = apps, 
   if (forgetHeld(app.bundleIdentifier)) return true;
   try {
     // nothing left to forget (gone since the row was drawn): never let the toggle mark it installed
-    const found = pageInstall(await (await store()).all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key); // B483
+    const found = pageInstall(await (await store()).all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key, app); // B483
     if (!found.signed && !found.rec) return false;
     return !(await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn }));
   } catch (e) {

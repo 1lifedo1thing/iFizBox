@@ -62,14 +62,35 @@ enum UpdateCheck {
         return s
     }
 
+    // B562: differently named apps under one bundle ID are different apps: offers() keeps each as "id\nname", never as
+    // the id alone, so a watched app is only offered its own entry's version. entryName is altparse.js's: lower case,
+    // without a trailing bracket that holds a version number ("(Plus 1.0.9)"; "iOS 15.0" names the system, not the app).
+    static func entryName(_ name: String) -> String {
+        let s = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let tail = s.range(of: #"\s*(\([^()]*\)|\[[^\[\]]*\])$"#, options: .regularExpression),
+              tail.lowerBound > s.startIndex else { return s.lowercased() }
+        let own = String(s[tail]).replacingOccurrences(of: #"\b(i|ipad|watch|tv|mac)?os\s*v?\d+(\.\d+)*"#, with: "",
+                                                       options: [.regularExpression, .caseInsensitive])
+        let versioned = own.range(of: #"\bv?\d+(\.\d+)+\b|\bv\d+\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return (versioned ? String(s[..<tail.lowerBound]) : s).lowercased()
+    }
+
+    static func namedKey(_ id: String, _ name: String) -> String { "\(id)\n\(entryName(name))" }
+
     // AltStore 2.x lists versions[] newest first; 1.x has one version on the app itself. A version string is
     // `version`, else `marketingVersion` (altstore.js parseVersion).
     static func offers(_ json: Data, ios: String?) -> [String: Offer] {
         guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let apps = root["apps"] as? [Any] else { return [:] }
         var out = [String: Offer]()
+        var names = [String: Set<String>]() // bundle id -> its entries' names
         for case let a as [String: Any] in apps {
             guard let id = text(a["bundleIdentifier"]) else { continue }
+            names[id, default: []].insert(entryName(text(a["name"]) ?? id))
+        }
+        for case let a as [String: Any] in apps {
+            guard let bundle = text(a["bundleIdentifier"]) else { continue }
+            let id = (names[bundle]?.count ?? 0) > 1 ? namedKey(bundle, text(a["name"]) ?? bundle) : bundle
             var versions = (a["versions"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
             if versions.isEmpty { versions = [a] }
             for v in versions {
@@ -77,7 +98,7 @@ enum UpdateCheck {
                 guard runs(min: text(v["minOSVersion"]), max: text(v["maxOSVersion"]), on: ios) else { continue }
                 // The same id listed twice (variants, mirrors): the newest first-runnable version of them counts.
                 if let have = out[id], DebVersion.compare(have.version, ver) >= 0 { break }
-                out[id] = Offer(name: text(a["name"]) ?? id, version: ver)
+                out[id] = Offer(name: text(a["name"]) ?? bundle, version: ver)
                 break
             }
         }
@@ -110,7 +131,8 @@ enum UpdateCheck {
         var seen = Set<String>()
         var out = [Found]()
         for w in watched where !seen.contains(w.id) {
-            guard let o = offers[w.source]?[w.id], DebVersion.compare(o.version, w.version) > 0 else { continue }
+            guard let o = offers[w.source]?[w.id] ?? offers[w.source]?[namedKey(w.id, w.name)],
+                  DebVersion.compare(o.version, w.version) > 0 else { continue }
             seen.insert(w.id)
             out.append(Found(id: w.id, name: w.name, installed: w.version, version: o.version))
         }

@@ -28,7 +28,7 @@ import { pool, withTimeout, healthFields, REFRESH_TIMEOUT, REFRESH_CONCURRENCY }
 import { parseIpaSource } from "./sources/ipa.js";
 import { NAME } from "../brand.js";
 // The parse half lives in core/altparse.js (core/sources/ipa.js imports it from there, not from here: no cycle).
-import { str, httpUrl, looksLikeAltSource } from "./altparse.js";
+import { str, httpUrl, looksLikeAltSource, entryName } from "./altparse.js";
 import { idbRunner } from "./cache.js";
 export { str, httpUrl, tintOf, dateOf, compareOS, runsOn, parseAltSource, appSection, appStanza } from "./altparse.js";
 
@@ -38,6 +38,32 @@ export const altKey = (url) => ALT_PREFIX + url;
 // B476: the source a remembered app record was installed from: its catalog key, else its AltStore source's. No
 // source of its own (My IPAs, a URL): null.
 export const ownKey = (r) => (r?.key && r.key !== "*" ? r.key : typeof r?.source === "string" && r.source ? altKey(r.source) : null);
+
+// B562: which of a source's app entries is the one installed. A source can list different apps under one bundle ID
+// (YTPlus and YTKACE are both com.google.ios.youtube); parseAltSource keeps them apart (`shared`, ids bundleid~name),
+// while an installed record is kept by the bundle ID, which is what the phone knows. The record's name says which entry
+// it came from. An installed or marked app gets updates only from that entry, never from another one on its bundle ID.
+//   sameEntry(app, record)     -> false when `app` (a parsed or catalog app) is another entry than the record's
+//   entryRecord(records, app)  -> the record of `app` among `records` (by bundle ID, sameEntry), or null
+//   await withEntries(records, find) -> the records, `entry` (the catalog id of its app in its own source) set where
+//                                 it isn't the record's id: null when that source has no such entry any more.
+//                                 `find(id, name, key)` is the catalog's appPackage.
+//   entryId(record)            -> `entry`, else the record's id (null: none)
+// A record with no source of its own (My IPAs, a URL) names no entry, so it counts for any.
+export const sameEntry = (app, record) => !app?.shared || !ownKey(record) || entryName(record.name) === entryName(app.name);
+export const entryRecord = (records, app) =>
+  (records ?? []).find((r) => r?.id === app?.bundleIdentifier && sameEntry(app, r)) ?? null;
+export const entryId = (r) => (r?.entry === undefined ? r?.id ?? null : r.entry);
+export async function withEntries(records, find) {
+  return Promise.all((records ?? []).map(async (r) => {
+    const key = r?.id && !r.self ? ownKey(r) : null;
+    if (!key?.startsWith("alt:")) return r;
+    let p;
+    try { p = await find(r.id, r.name, key); } catch { return r; } // the catalog can't say: as before
+    const entry = p ? p.row?.id ?? r.id : null;
+    return entry === r.id ? r : { ...r, entry };
+  }));
+}
 
 // How an app gets onto the phone. iOS installs an IPA over the air only from an itms-services link to a signed
 // manifest, so that is offered only where the source gives one: a downloadURL that already is itms-services://,

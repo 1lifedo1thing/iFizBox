@@ -29,6 +29,7 @@ import { getBackend } from "../backend.js";
 import { showAlert } from "../nav/alert.js";
 import { dayTitle, filterGroups, filterRows, defaultScope } from "../core/changes.js";
 import { apps, installedIds, isInstalledRow, onAppsChange } from "../core/installed.js";
+import { withEntries } from "../core/altstore.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
 import { siteSignedApps, siteSignerNow } from "../core/installed.js"; // F342
 import { settings } from "../settings-store.js";
@@ -312,13 +313,14 @@ async function selfUpgrades(mode) {
   return catalog.upgrades(holds);
 }
 
-export async function queueUpgrades(available = [], { pkgOf = (id) => catalog.package(id), add = null } = {}) {
+export async function queueUpgrades(available = [], { pkgOf = (id, key) => catalog.package(id, key), add = null } = {}) {
   add ??= (await import("./queue.js")).queueApp;
   const jobs = [];
   for (const r of available ?? []) {
     if (!r?.id) continue;
     const sid = r.sourceId || r.id; // B489: an app kept under a custom bundle ID is the source's package
-    const p = await Promise.resolve().then(() => pkgOf(sid)).catch(() => null);
+    // B562: a remembered app's job comes from its own entry in its own source, not All Sources' copy of the bundle ID
+    const p = await Promise.resolve().then(() => pkgOf(r.entry || sid, r.remembered && r.key ? r.key : undefined)).catch(() => null);
     let job = p ? appJob(p, { installed: r.installed ?? null, version: r.version ?? null }) : null;
     if (!job && typeof r.ipa === "string" && /^https?:\/\//.test(r.ipa)) {
       job = { id: r.id, name: r.name ?? null, version: r.version ?? null, installed: r.installed ?? null, url: r.ipa, size: null,
@@ -396,7 +398,7 @@ export function itemsOf(groups, locale, upgrades = { available: [], ignored: [] 
   const upgraded = new Set();
   for (const [header, all] of [["Needs Re-sign", resign ?? []], ["Available Upgrades", upgrades.available], ["Ignored Upgrades", upgrades.ignored]]) {
     const rows = filterRows(all, { query });
-    for (const r of all) upgraded.add(r.id);
+    for (const r of all) upgraded.add(r.entry ?? r.id); // B562: its own app's day row, not the bundle ID's other app
     if (!rows.length) continue;
     items.push({ header });
     for (const r of rows) {
@@ -428,7 +430,7 @@ function decorate(row, item) {
 // Everything installed (dpkg's packages and the apps recorded on the device), as ids; failures count as none.
 async function installedNow() {
   const [rows, recs] = await Promise.all([catalog.installed().catch(() => null), apps().then((s) => s.all()).catch(() => [])]);
-  return installedIds(rows, recs);
+  return installedIds(rows, await withEntries(recs, catalog.appPackage)); // B562
 }
 
 // B19: the available upgrades a vendor sells, which Upgrade (N) leaves out (only where it queues; none on failure).

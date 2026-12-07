@@ -12,7 +12,7 @@
 import { parseControl, description, compareVersions, parseRelations } from "./apt.js";
 import { sectionName, parseAuthor, compareNames, sectionGroup } from "./sections.js"; // C36: not catalog.js, which imports this file
 import { NAME } from "../brand.js";
-import { ownKey } from "./altstore.js";
+import { ownKey, sameEntry, entryId } from "./altstore.js";
 import { nativeBridge } from "../native.js";
 import { IdMap, IdSet, lowerId } from "./apt.js"; // B407: package names compare ignoring case
 import { idbRunner } from "./cache.js";
@@ -223,10 +223,11 @@ export function recordOf(records, id, signed = null) {
 // signed from that source: its credit says which, else the record it stands for. Another source listing the same
 // bundle ID (fastsign's modded X while AppTesters' X is installed) is another app: { rec: null, signed: null }. A record
 // or signature that names no source of its own, or a page with no key, keeps counting (nothing says it is another app).
-//   pageInstall(records, id, signed, key) -> { rec, signed }
-export function pageInstall(records, id, signed = null, key = null) {
+// B562: with `app` (the page's), neither counts on another app the same source lists under that bundle ID (sameEntry).
+//   pageInstall(records, id, signed, key, app) -> { rec, signed }
+export function pageInstall(records, id, signed = null, key = null, app = null) {
   const any = recordOf(records, id, signed);
-  const ours = (r) => { const own = ownKey(r); return !key || !own || own === key; };
+  const ours = (r) => { const own = ownKey(r); return !key || !own || (own === key && sameEntry(app, r)); };
   const rec = any && ours(any) ? any : null;
   const credit = creditOf(signed);
   const sig = !signed ? null : credit && ownKey(credit) ? (ours(credit) ? signed : null) : !any || rec ? signed : null;
@@ -503,7 +504,8 @@ const appMark = (key, id) => `${key}\u0000${id}`;
 export function installedIds(dpkgRows, appRecords) {
   const ids = new Set();
   for (const r of dpkgRows ?? []) if (r?.id) ids.add(r.id);
-  for (const r of appRecords ?? []) { const key = ownKey(r); if (r?.id && key) ids.add(appMark(key, r.id)); }
+  // B562: by its own app's catalog id (core/appentry.js withEntries), not another one's under the same bundle ID
+  for (const r of appRecords ?? []) { const key = ownKey(r), id = entryId(r); if (id && key) ids.add(appMark(key, id)); }
   return ids;
 }
 export const isInstalledRow = (installed, r) => Boolean(r?.id && (installed?.has?.(r.id) || installed?.has?.(appMark(r.key, r.id))));

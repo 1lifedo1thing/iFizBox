@@ -24,6 +24,7 @@ import { repoLayout } from "./core/apt.js";
 import { openIndexCache } from "./core/cache.js";
 import { ALL, freshLists } from "./core/catalog.js";
 import { openSeenStore, recordRefresh, dayGroups, ownPicks } from "./core/changes.js";
+import { withEntries } from "./core/altstore.js";
 import { looksLikeStatus, apps } from "./core/installed.js";
 import { isAltKey } from "./core/altstore.js";
 import { allSaved } from "./core/ipainfo.js";
@@ -554,6 +555,9 @@ export const catalog = {
   // B417: package() from what the worker has now, without waiting for a load (a refresh, the launch's) to end; null
   // where it has none yet. Installed's rows open with it and ask package() for the answer that stands.
   peekPackage: (id, key) => Promise.resolve().then(() => getParser().catalog("package", [id, key])).catch(() => null),
+  // B562: an installed app's own entry in its source (core/catalog.js appPackage), and peekPackage's form of it.
+  appPackage: (id, name, key) => ask("appPackage", [id, name, key]),
+  peekAppPackage: (id, name, key) => Promise.resolve().then(() => getParser().catalog("appPackage", [id, name, key])).catch(() => null),
   shows: (id, key) => ask("shows", [id, key]), // B391: a source's featured banners
   history: (id, key = ALL) => ask("history", [id, key]), // F29: Version History (core/catalog.js history)
   altSource: (key) => ask("altSource", [key]),
@@ -569,8 +573,8 @@ export const catalog = {
     const rows = await ask("list", [ALL, ALL]);
     const store = await seen();
     if (!store) return [];
-    const recs = await apps().then((s) => s.all()).catch(() => []);
-    const own = (await Promise.all(ownPicks(rows, recs).map(([key, id]) => ask("row", [id, key]).catch(() => null)))).filter(Boolean);
+    const recs = await withEntries(await apps().then((s) => s.all()).catch(() => []), catalog.appPackage); // B562
+    const own =(await Promise.all(ownPicks(rows, recs).map(([key, id]) => ask("row", [id, key]).catch(() => null)))).filter(Boolean);
     return dayGroups(await store.all(), rows, { now, own });
   },
   // The installed packages as rows (each with `installed`, its version), or null before a status file came.

@@ -439,7 +439,8 @@ function bindRow(row, item, route) {
   const r = row._;
   row._item = item;
   row.dataset.id = item.id;
-  r.a.href = deeper(route, token("package", item.id));
+  // B562: a remembered app's upgrade opens its own entry in its own source, not another app under the bundle ID
+  r.a.href = deeper(route, item.remembered && item.key ? keyedToken(item.entry ?? item.id, item.key) : token("package", item.id));
   r.name.textContent = item.name;
   r.version.textContent = item.version;
   r.tv.hidden = !item.tvos;
@@ -657,10 +658,11 @@ const queueKind = () => (queueOf() ? "apt" : detectMode() === "sideload" ? "apps
 // queue are read fresh each time. -> rowMenuItems' { id, job, installed, newest, queued }.
 const appRowPkg = new Map(); // id\nkey -> { at, p }
 function appRowPkgOf(item) {
-  const k = `${item.id}\n${item.key || ALL}`;
+  const id = item.entry ?? item.id; // B562
+  const k = `${id}\n${item.key || ALL}`;
   let hit = appRowPkg.get(k);
   if (!hit || Date.now() - hit.at > 20000) {
-    const p = Promise.all([catalog.package(item.id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
+    const p = Promise.all([catalog.package(id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
       .then(([pkg, sources]) => ({ pkg, source: sources.find((s) => s.key === pkg?.key) ?? null }));
     hit = { at: Date.now(), p };
     appRowPkg.set(k, hit);

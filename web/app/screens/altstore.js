@@ -19,6 +19,7 @@ import { currentDevice } from "../device.js";
 import { detectMode } from "../core/settings.js";
 import { apps, recordInstall, removeInstall, onAppsChange } from "../core/installed.js";
 import { pageInstall } from "../core/installed.js"; // B358; B483: by the installed bundle ID, on its own source only
+import { entryRecord } from "../core/altstore.js"; // B562
 import { signAndInstall, isSelfIpa, originalWarning } from "../signing/install.js";
 import { localSigning } from "../signing/common.js";
 import { TOO_BIG_FOOTER } from "../signing/toobig.js";
@@ -227,7 +228,7 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
     if (!held()) {
       let records = [];
       try { records = await (await store()).all(); } catch { /* no store */ }
-      ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key));
+      ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key, app));
     }
     const sigRow = signatureRow(signed); // F91
     const versions = app.versions.map((x) => x.version).filter(Boolean);
@@ -594,7 +595,7 @@ export function updateNewsGroup(app, record, history = null) {
 export function updateNewsSlot(app, history = null, { store = apps, onChange = onAppsChange, alive = () => true } = {}) {
   const slot = el("div", "alt-update-news");
   const draw = () => Promise.resolve().then(store).then((s) => s.all()).then((list) => {
-    const card = updateNewsGroup(app, (list ?? []).find((r) => r?.id === app.bundleIdentifier) ?? null, history);
+    const card = updateNewsGroup(app, entryRecord(list, app), history); // B562
     if (!card && !slot.firstChild) return;
     slideChange(slot, () => slot.replaceChildren(...(card ? [card] : [])));
   }, () => {});
@@ -955,7 +956,7 @@ export async function rowAppJob(pkg, source, { store = apps, mode = detectMode()
   const app = pkg?.stanza?.ipa;
   if (mode !== "sideload" || !app) return null;
   let rec = null;
-  try { rec = (await (await store()).all()).find((r) => r.id === app.bundleIdentifier) ?? null; } catch { /* no store */ }
+  try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
   let phone;
   if (rec && !rec.self) { try { phone = await onPhone(app.bundleIdentifier); } catch { phone = null; } }
   const installed = installedOnPhone(rec, phone);

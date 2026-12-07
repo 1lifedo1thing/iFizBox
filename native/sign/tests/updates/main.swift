@@ -55,7 +55,9 @@ let source = """
     {"version": "3", "maxOSVersion": "16", "downloadURL": "https://a.example/c3.ipa"}]},
   {"name": "Marketing", "bundleIdentifier": "mkt", "versions": [{"marketingVersion": "5.0", "downloadURL": "https://a.example/m.ipa"}]},
   {"name": "Twice", "bundleIdentifier": "twice", "versions": [{"version": "1.0"}]},
-  {"name": "Twice (beta)", "bundleIdentifier": "twice", "versions": [{"version": "1.2"}]},
+  {"name": "Twice (v1.2)", "bundleIdentifier": "twice", "versions": [{"version": "1.2"}]},
+  {"name": "YTKACE", "bundleIdentifier": "yt", "versions": [{"version": "20.0"}]},
+  {"name": "YTPlus", "bundleIdentifier": "yt", "versions": [{"version": "19.0"}]},
   {"name": "No id", "versions": [{"version": "1"}]},
   "junk"
 ]}
@@ -69,7 +71,16 @@ test("an AltStore source read for this phone") {
     check(UpdateCheck.offers(Data(source.utf8), ios: "16.7.2")["capped"]?.version == "3", "16.7.2 is within 16")
     check(o["mkt"]?.version == "5.0", "marketingVersion")
     check(o["twice"]?.version == "1.2", "the newer of an id listed twice")
-    check(o.count == 4, "count \(o.count)")
+    check(o.count == 6, "count \(o.count)")
+    // B562: differently named apps under one ID: each by its own name, none by the ID alone
+    check(o["yt"] == nil && o["yt\nytplus"]?.version == "19.0" && o["yt\nytkace"]?.version == "20.0", "shared id \(o.keys.sorted())")
+    for (name, version, want) in [("YTPlus", "19.0", [String]()), ("YTPlus", "18.0", ["19.0"]), ("Gone", "1.0", [])] {
+        let w = UpdateCheck.Watched(id: "yt", name: name, version: version, source: "s")
+        check(UpdateCheck.updates([w], offers: ["s": o]).map(\.version) == want, "\(name) \(version)")
+    }
+    for (a, b) in [("Facebook (Plus 1.0.9)", "facebook"), ("RyukGram (Duplicate, iOS 15)", "ryukgram (duplicate, ios 15)"), ("App [v2]", "app")] {
+        check(UpdateCheck.entryName(a) == b, "entryName \(a): \(UpdateCheck.entryName(a))")
+    }
     check(UpdateCheck.offers(Data("not json".utf8), ios: "17.0").isEmpty, "bad JSON")
     check(UpdateCheck.offers(Data("[1,2]".utf8), ios: "17.0").isEmpty, "no apps")
     check(UpdateCheck.offers(Data(source.utf8), ios: nil)["com.rileytestut.Delta"]?.version == "1.7", "no iOS: everything runs")

@@ -18,6 +18,7 @@ import { currentDevice } from "../device.js";
 import { detectMode } from "../core/settings.js";
 import { apps, recordInstall, removeInstall, onAppsChange } from "../core/installed.js";
 import { pageInstall } from "../core/installed.js"; // B358; B483: by the installed bundle ID, on its own source only
+import { entryRecord } from "../core/altstore.js"; // B562
 import { signAndInstall, isSelfIpa, originalWarning } from "../signing/install.js";
 import { localSigning } from "../signing/common.js";
 import { TOO_BIG_FOOTER } from "../signing/toobig.js";
@@ -167,7 +168,7 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
   if (!held) {
     let records = [];
     try { records = await (await store()).all(); } catch { /* no store */ }
-    ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key));
+    ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key, app));
   }
   const job = appJob(pkg, { installed: rec ? rec.version || null : null, version, url, source: source ? displayName(source) : null });
   if (!job || !(await ready())) return false;
@@ -258,7 +259,7 @@ export async function appPageJob(pkg, source, { mode = detectMode(), store = app
   if (mode !== "sideload" || !app) return null;
   const held = forgetHeld(app.bundleIdentifier);
   let rec = null;
-  if (!held) try { rec = pageInstall(await (await store()).all(), app.bundleIdentifier, null, pkg?.key).rec; } catch { /* no store */ } // B483
+  if (!held) try { rec = pageInstall(await (await store()).all(), app.bundleIdentifier, null, pkg?.key, app).rec; } catch { /* no store */ } // B483
   const job = appJob(pkg, { installed: rec ? rec.version || null : null, source: source ? displayName(source) : null });
   if (!job) return null;
   const j = rec ? job : await queueOriginalCheck(job, warn);
@@ -302,10 +303,10 @@ export async function jailbreakModify(pkg, { install, history = null, ask = show
   const app = pkg?.stanza?.ipa;
   if (!app) return false;
   let rec = null;
-  try { rec = (await (await store()).all()).find((r) => r.id === app.bundleIdentifier) ?? null; } catch { /* no store */ }
+  try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
   if (!rec) return false;
   const installed = rec.version || "";
-  const versions = app.versions.filter((x) => x?.version);
+  const versions =app.versions.filter((x) => x?.version);
   const newest = versions[0]?.version ?? null;
   const older = installed ? uniqueVersions(versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const held = holds.has(app.bundleIdentifier);
@@ -342,10 +343,10 @@ async function removeAppFromPhone({ id, name }) {
 async function siteModify(pkg, source, { ask, store, forget, siteInstall, iv = settings.ignoredVersions }) {
   const app = pkg.stanza.ipa;
   let rec = null;
-  try { rec = (await (await store()).all()).find((r) => r.id === app.bundleIdentifier) ?? null; } catch { /* no store */ }
+  try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
   if (!rec) return false;
   const installed = rec.version || "";
-  const newest = app.versions[0]?.version ?? null;
+  const newest =app.versions[0]?.version ?? null;
   const older = installed ? uniqueVersions(app.versions).filter((x) => compareVersions(x.version, installed) < 0) : []; // B514b
   const same = markedVersionOnSource(pkg, installed); // F221: Re-sign signs the installed version again in the browser
   const ver = versionButtonOf(modifyActions({ installed, newest, older: older.length > 0, onSource: Boolean(same), build: "site" }),
@@ -387,7 +388,7 @@ export async function appPageCustom(pkg, source, opts, { queue = appQueue, add =
   let job = null;
   if (app && mode === "sideload") {
     let rec = null;
-    try { rec = (await (await store()).all()).find((r) => r.id === app.bundleIdentifier) ?? null; } catch { /* no store */ }
+    try { rec = entryRecord(await (await store()).all(), app); } catch { /* no store */ } // B562
     // B514b: opts.url is the build the row (or its sheet) picked
     job = appJob(pkg, { installed: rec ? rec.version || null : null, version, url: opts?.url ?? null, source: source ? displayName(source) : null });
   }

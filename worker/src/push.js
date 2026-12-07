@@ -30,6 +30,7 @@
 
 import { rateLimiter } from "./account.js";
 import { compareVersions } from "../../web/app/core/apt.js";
+import { entryName } from "../../web/app/core/altparse.js";
 import { NAME, BUNDLE_ID, DOMAIN } from "../../web/app/brand.js";
 
 export const SELF_ID = BUNDLE_ID;
@@ -138,19 +139,31 @@ export function runs(min, max, ios) {
 
 // An AltStore source's JSON -> {bundleId: {name, version}}: each app's newest version that runs on `ios`
 // (Updates.swift offers(_:ios:)).
+// B562: differently named apps under one bundle ID are different apps: each is kept as "id\nname" (offerOf), never as
+// the id alone, so a watched app is only offered its own entry's version.
+const namedKey = (id, name) => `${id}\n${entryName(name || id)}`;
+const offerOf = (byId, w) => byId?.[w.id] ?? byId?.[namedKey(w.id, w.name)];
+
 export function offers(source, ios = "") {
   let root = source;
   if (typeof source === "string") { try { root = JSON.parse(source.replace(/^﻿/, "")); } catch { return {}; } }
   const out = {};
-  for (const a of Array.isArray(root?.apps) ? root.apps : []) {
+  const apps = Array.isArray(root?.apps) ? root.apps : [];
+  const names = new Map(); // bundle id -> its entries' names
+  for (const a of apps) {
     const id = text(a?.bundleIdentifier, 200);
-    if (!id) continue;
+    if (id) names.set(id, (names.get(id) ?? new Set()).add(namedKey(id, text(a.name))));
+  }
+  for (const a of apps) {
+    const bundle = text(a?.bundleIdentifier, 200);
+    if (!bundle) continue;
+    const id = names.get(bundle).size > 1 ? namedKey(bundle, text(a.name)) : bundle;
     let versions = (Array.isArray(a.versions) ? a.versions : []).filter((v) => v && typeof v === "object");
     if (!versions.length) versions = [a];
     for (const v of versions) {
       const ver = text(v.version, 100) ?? text(v.marketingVersion, 100);
       if (!ver || !runs(text(v.minOSVersion, 20), text(v.maxOSVersion, 20), ios)) continue;
-      if (!out[id] || compareVersions(out[id].version, ver) < 0) out[id] = { name: text(a.name, 100) ?? id, version: ver };
+      if (!out[id] || compareVersions(out[id].version, ver) < 0) out[id] = { name: text(a.name, 100) ?? bundle, version: ver };
       break;
     }
   }
@@ -164,7 +177,7 @@ export function updatesFor(device, offersBy) {
   const seen = new Set(), out = [];
   for (const w of device.apps ?? []) {
     if (seen.has(w.id)) continue;
-    const o = offersBy[w.source]?.[w.id];
+    const o = offerOf(offersBy[w.source], w);
     if (!o || compareVersions(o.version, w.version) <= 0) continue;
     seen.add(w.id);
     const key = `${w.id} ${o.version}`;
@@ -182,7 +195,7 @@ export function badgeFor(device, offersBy, pushed = []) {
   const known = new Set(device.known ?? []);
   const ids = new Set((device.counted ?? device.known ?? []).map(keyId).filter(Boolean));
   for (const w of device.apps ?? []) {
-    const o = offersBy[w.source]?.[w.id];
+    const o = offerOf(offersBy[w.source], w);
     if (o && compareVersions(o.version, w.version) > 0 && !known.has(`${w.id} ${o.version}`)) ids.add(w.id);
   }
   return Math.max(ids.size, new Set(pushed.map((u) => u.id)).size);

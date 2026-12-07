@@ -203,7 +203,9 @@ function baseName(name) {
   // "iOS 15.0" / "iPadOS 16.1" name a system version, not the app's own.
   return HAS_VERSION.test(tail.replace(/\b(?:i|ipad|watch|tv|mac)?os\s*v?\d+(?:\.\d+)*/gi, "")) ? m[1] : name;
 }
-const entryKey = (app) => `${app.bundleIdentifier}\n${baseName(app.name).toLowerCase()}`;
+// B562: what tells the apps under one bundle ID apart, for an installed record's name too (core/appentry.js).
+export const entryName = (name) => baseName(str(name)).toLowerCase();
+const entryKey = (app) => `${app.bundleIdentifier}\n${entryName(app.name)}`;
 
 // Dotted version compare, newest first when positive for b.
 function cmpVersion(a, b) {
@@ -280,6 +282,10 @@ export function parseAltSource(input) {
     } else sortByDate(app.versions);
     delete app.merged;
   }
+  // B562: apps that share their bundle ID with another one here (kept even where iOS hides the other later).
+  const perId = new Map();
+  for (const app of apps) perId.set(app.bundleIdentifier, (perId.get(app.bundleIdentifier) ?? 0) + 1);
+  for (const app of apps) if (perId.get(app.bundleIdentifier) > 1) app.shared = true;
   // What core/previews.js appGithub needs to tell a source's own repo from one carrying other people's IPAs:
   // the source's website and how many apps it lists. appStanza carries both onto the ipa next to sourceUrl.
   const website = httpUrl(json.website);

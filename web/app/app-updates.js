@@ -43,7 +43,9 @@ export { ownKey };
 // B489: an app kept under its custom bundle ID (com.me.x) is listed by its source as com.x: `signed` (signing.installed's
 // apps) says so through originalBundleId. The row keeps the record's id; `sourceId` is the source's, which Changes'
 // queueUpgrades builds the job from (the run signs it as com.me.x, B484).
-async function candidates(records, lookup = (id, key) => catalog.package(id, key), signed = []) {
+// B562: the app's own entry there (by the record's name where the source lists several apps under the ID); the row's
+// `entry` is that entry's catalog id where it isn't the bundle ID.
+async function candidates(records, lookup = (id, key, name) => catalog.appPackage(id, name, key), signed = []) {
   const out = new Map();
   let failed = 0;
   const sourceIdOf = (id) => {
@@ -53,9 +55,10 @@ async function candidates(records, lookup = (id, key) => catalog.package(id, key
   await Promise.all(records.filter((r) => r?.id && !r.self && ownKey(r)).map(async (r) => {
     const key = ownKey(r);
     const sid = sourceIdOf(r.id);
-    const p = await Promise.resolve().then(() => lookup(sid, key)).catch(() => { failed++; return null; });
+    const p = await Promise.resolve().then(() => lookup(sid, key, r.name)).catch(() => { failed++; return null; });
     if (p?.key === key && p.stanza?.version) {
-      out.set(r.id, { ...(p.row ?? {}), id: r.id, ...(sid !== r.id ? { sourceId: sid } : {}), version: p.stanza.version, key: p.key });
+      const entry = p.row?.id && p.row.id !== sid ? { entry: p.row.id } : {};
+      out.set(r.id, { ...(p.row ?? {}), id: r.id, ...(sid !== r.id ? { sourceId: sid } : {}), ...entry, version: p.stanza.version, key: p.key });
     }
   }));
   return { cands: out, failed };
