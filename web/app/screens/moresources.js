@@ -150,7 +150,10 @@ function decorate(li, r, ctx, redraw, { find = false } = {}) {
   // An AltStore source not read yet gets its icon from its JSON (read once per visit; tweak repos wait for Refresh).
   if (!r.rec.jailbreak && !r.record.iconURL) {
     loadPreview(r).then((p) => {
-      if (p?.iconURL && li.isConnected) setIcon(li, r.key, sourceIcons({ ...r.record, iconURL: p.iconURL }));
+      // B565: with no iconURL, its first app's icon (appIconURL), as F501's added rows show.
+      if ((p?.iconURL || p?.appIconURL) && li.isConnected) {
+        setIcon(li, r.key, sourceIcons({ ...r.record, iconURL: p.iconURL, appIconURL: p.appIconURL }));
+      }
     }).catch(() => {});
   }
 }
