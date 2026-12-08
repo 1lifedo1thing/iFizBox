@@ -164,9 +164,9 @@ test("a big icon is stored small, and that is what is shown", async () => {
   assert.deepEqual([...seen[0].bytes], [...PNG2]);
 });
 
-test("an icon left alone, a failed decode and a resize with no PNG keep the download", async () => {
+test("an icon left alone, a failed decode, a resize with no PNG or a heavier one keep the download", async () => {
   const url = "https://s.test/icon.jpg";
-  for (const shrink of [async () => null, async () => { throw new Error("cannot decode"); }, async () => new Uint8Array(0)]) {
+  for (const shrink of [async () => null, async () => { throw new Error("cannot decode"); }, async () => new Uint8Array(0), async () => PNG]) {
     const store = mapStore();
     await iconCache({ store, fetchIcon: net({ [url]: JPEG }).fetchIcon, shrink }).load("k", [url]);
     assert.deepEqual([...store.rows.get("k").bytes], [...JPEG]);

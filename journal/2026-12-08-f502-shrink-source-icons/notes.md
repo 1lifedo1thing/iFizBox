@@ -5,7 +5,8 @@ biggest drawn size, the 57 pt source page header), transparency kept.
 
 - `shrinkIcon` in web/app/source-icon.js does the resize (createImageBitmap + canvas, halved in steps so fine lines
   survive). It is injected as `shrink` into web/app/core/iconcache.js.
-- Small icons, a failed decode, or a result that is not a PNG keep the download as is.
+- Small icons, a failed decode, a result that is not a PNG, or a PNG with more bytes than the download (possible
+  from a small JPEG) keep the download as is. Where the web view has no createImageBitmap, that is every icon.
 - Also fixed: a Sources redraw while an icon was still being fetched got nothing (the row stayed a letter) instead
   of waiting for that fetch. This was pre-existing, but the resize step widened the window; found in the Chromium
   check.

@@ -42,11 +42,12 @@ export function iconCache({ store, fetchIcon, shrink = () => null, now = () => D
     try { await store.put(rec); } catch { /* a full or broken store: shown this time, fetched again next time */ }
   }
 
-  // What to store for a download: shrink's PNG, else (nothing to do, it failed, or it gave no PNG) the download.
+  // What to store for a download: shrink's PNG, else (nothing to do, it failed, it gave no PNG, or one with more
+  // bytes than the download, as a small JPEG can) the download.
   async function stored(bytes, type) {
     try {
       const small = await shrink(bytes, type);
-      if (iconType(small) === "image/png") return { type: "image/png", bytes: small };
+      if (iconType(small) === "image/png" && small.length < bytes.length) return { type: "image/png", bytes: small };
     } catch { /* not decodable here: kept as downloaded, the <img> may still draw it */ }
     return { type, bytes };
   }

@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F502** Shrink source icons when they are downloaded: since B563, Sources stores each source's icon exactly as downloaded, up to 4 MB, and every redraw rereads those bytes (19 ms for 4 MB). Before an icon is stored in the icon cache, scale it down (createImageBitmap + canvas, largest side about 3x the biggest size it is drawn at, PNG, keep transparency) and store that instead; leave an icon that is already small as it is; if decoding fails, keep today's behaviour. Check: a node test in core/iconcache.test.js that a big icon is stored small (resize step stubbed); tools/smoke/open.mjs in sideload mode with a 1.4 MB fixture icon shows it sharp in Sources and in a source's page; record the stored size before and after in the journal. | files: web/app/core/iconcache.js, web/app/core/iconcache.test.js, web/app/source-icon.js
 - [ ] **F501** AltStore sources with no iconURL (sidestore.io/apps-v2.json, alt.getutm.app) show a letter in Sources and a bare header on their page. Fall back to the source's first app's iconURL (after the GitHub avatar) in core/sources.js sourceIcons and the altstore.js header. Check: sourceIcons test for an alt source without iconURL; Chromium smoke of Sources shows UTM's app icon. | files: web/app/core/sources.js, web/app/screens/altstore.js, web/app/core/sourcelist.test.js | after: B563 | model: sonnet
 ### Research (any time, parallel)
 
