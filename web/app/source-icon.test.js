@@ -61,6 +61,29 @@ test("app: a cached icon shows with no network call, and a redraw takes it from 
   assert.equal(again.srcs.length, 1);
 }));
 
+// B564: an icon may be 4 MB, so a redraw must not compare it byte by byte. A stored record is known by its url and
+// `at`: bytes changed behind an unchanged pair go unseen, which shows they were not walked.
+test("app: a redraw of the same stored record does not walk the bytes", withImage(async () => {
+  const url = "https://r.test/CydiaIcon.png";
+  const store = mapStore();
+  const stored = (last, at) => store.rows.set("k", { key: "k", url, type: "image/png", bytes: new Uint8Array([...PNG, last]), at });
+  const backend = { kind: "native", iconBytes: async () => { throw new Error("network asked"); } };
+  const draw = async () => { const img = sourceIconImage("k", [url], backend, { store }); await img.done; return img.src; };
+  const t = Date.now();
+  stored(1, t - 3000);
+  const first = await draw();
+  stored(2, t - 3000);
+  assert.equal(await draw(), first, "same url and at: the bytes were compared");
+  // `at` moves on with the same icon (a refresh that failed): the same blob: URL, compared once, then known again
+  stored(1, t - 2000);
+  assert.equal(await draw(), first);
+  stored(2, t - 2000);
+  assert.equal(await draw(), first, "the newer at was not remembered");
+  // a newer record with another icon still shows
+  stored(3, t - 1000);
+  assert.notEqual(await draw(), first);
+}));
+
 test("app: nothing cached and the shell can't answer: https places load the old way, http ones never", withImage(async () => {
   const backend = { kind: "native", assetUrl: (u) => u, iconBytes: async () => { throw Object.assign(new Error("x"), { code: "network" }); } };
   const img = sourceIconImage("k2", ["http://h.test/dists/a/CydiaIcon.png", "https://h.test/CydiaIcon.png"], backend, { store: mapStore() });
