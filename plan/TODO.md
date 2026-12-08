@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B562** Marking YTPlus as installed makes Changes (and the update badge) offer a YTKACE update: a different app with the same bundle ID (com.google.ios.youtube) is treated as the marked app's upgrade. B476 (updates only from the record's own source) and F42/B495 (altparse.js keeps differently named entries in one source as separate apps, ids bundleid~name) should prevent it, so find which path still matches by bundle ID alone: Mark as Installed storing the bare bundle ID instead of the variant's id (altstore-marks.js / altstore-actions.js), the remembered record's key, app-updates.js lookups, or Changes' Installed scope (core/changes.js ownPicks/dayGroups, core/installed.js isInstalledRow, which matches key+id). Rule: an installed or marked app gets updates only from its own app entry (same source, same catalog id), never from another entry sharing the bundle ID, in that source or another. Check: node --test with a source listing YTPlus and YTKACE under one bundle ID (and the two in different sources): mark YTPlus installed, Changes' Installed scope, the badge and Installed's rows show no YTKACE update; a real newer YTPlus version still shows. | files: web/app/screens/altstore-marks.js, web/app/screens/altstore-actions.js, web/app/app-updates.js, web/app/core/changes.js, web/app/core/installed.js, web/app/app-updates.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
