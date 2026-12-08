@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B563** (follow-up, high) Source icons over 256 KB show a letter in Sources: SideStore Team Picks (sidestore.io/assets/icon.png, 264 KB) and StikDebug (1.4 MB PNG) answer too_large from the 256 KB cap in native/Sources/Icons.swift and web/app/core/iconcache.js ICON_MAX_BYTES, so the list stores {none} while the source page (plain img) shows the icon. Raise the cap to 4 MB on both sides (or downscale to row size before storing), and make existing {none} records from before the fix get retried now, not after a day. Check: iconcache test with a 1.4 MB PNG stores it; Chromium smoke of Sources with those two sources shows their icons. | files: native/Sources/Icons.swift, web/app/core/iconcache.js, web/app/core/iconcache.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
