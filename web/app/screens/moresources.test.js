@@ -169,3 +169,28 @@ test("F327: the More Sources badge counts the recommended sources not added yet"
   assert.equal(await more.notAddedCount(), rows.filter((r) => !r.added).length);
   assert.ok(rows.length > 0);
 });
+
+test("B565: a row not added yet whose preview has only appIconURL shows that icon", async () => {
+  const { getBackend } = await import("../backend.js");
+  const { recRows } = await import("./manage.js");
+  const { sourceIcons } = await import("../core/sources.js");
+  // a recommended app source with no icon of its own to start from (no iconURL, no GitHub avatar)
+  const row = (await recRows()).find((r) => !r.added && !r.rec.jailbreak && !sourceIcons(r.record).length);
+  assert.ok(row, "a recommended row with a letter to start from");
+  const backend = getBackend();
+  const was = { text: backend.text, Image: globalThis.Image };
+  const icon = "https://apps.test/first.png";
+  backend.text = async () => JSON.stringify({ name: "S", apps: [{ name: "A", bundleIdentifier: "a.test", iconURL: icon,
+    version: "1", downloadURL: "https://apps.test/a.ipa" }] });
+  globalThis.Image = function Image() { return document.createElement("img"); };
+  try {
+    const { body } = await draw({ tab: "sources", path: ["more"] });
+    const li = body.querySelectorAll(".rec-more-row").find((n) => n.dataset.key === row.key);
+    const img = () => li.querySelector(".cell-icon img");
+    for (let i = 0; i < 100 && !img()?.src; i++) await tick();
+    assert.equal(img()?.src, backend.assetUrl ? backend.assetUrl(icon) : icon);
+  } finally {
+    backend.text = was.text;
+    globalThis.Image = was.Image;
+  }
+});
