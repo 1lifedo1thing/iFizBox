@@ -315,9 +315,10 @@ export function githubAvatarUrl(source) {
 // F44: where a source's icon may be, in order: an AltStore source's own iconURL, an APT source's CydiaIcon.png
 // places (sourceIconUrls), then the GitHub avatar when the source is hosted there. An AltStore source that names
 // an icon gets no avatar after it; a CydiaIcon.png that 404s does (the 404 is the "no icon of its own").
+// F501: an AltStore source with no iconURL has, after the avatar, its first app's icon (the record's appIconURL).
 export function sourceIcons(source) {
   const avatar = githubAvatarUrl(source);
-  if (isAltKey(source?.key)) return source.iconURL ? [source.iconURL] : avatar ? [avatar] : [];
+  if (isAltKey(source?.key)) return source.iconURL ? [source.iconURL] : [avatar, source.appIconURL].filter(Boolean);
   if (isGithubSource(source)) return avatar ? [avatar] : []; // F304: no CydiaIcon.png on a repo's page
   return [...sourceIconUrls(source), ...(avatar ? [avatar] : [])];
 }

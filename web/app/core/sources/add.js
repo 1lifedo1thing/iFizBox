@@ -18,7 +18,7 @@
 // is checked as a flat APT repo (core/sources.js verifySource), then as dist repos under dists/<d>/ for each `dists`
 // candidate. opts: { arch, count, dists: ["stable", …] }.
 import { verifySource, refreshSource, sourceKey, normalizeSourceUrl, SourceError, missing, verificationError } from "../sources.js";
-import { altKey } from "../altstore.js";
+import { altKey, firstAppIcon } from "../altstore.js";
 import { DEFAULT_ARCH, repoLayout, parseRelease } from "../apt.js";
 import { detect, unwrapLink, SourceFormatError, FORMATS } from "./detect.js";
 import { parseIpaSource } from "./ipa.js";
@@ -36,6 +36,7 @@ async function bodyOf(backend, url) {
 function ipaRecord(url, format, parsed, reason = null) {
   const rec = {
     key: altKey(url), kind: "altstore", format, uri: url, name: parsed?.name || null, iconURL: parsed?.iconURL ?? null,
+    appIconURL: firstAppIcon(parsed), // F501
     tintColor: parsed?.tintColor ?? null, count: parsed ? parsed.apps.length : null, updated: Date.now(), error: null,
     identifier: parsed?.identifier || null, // B273: tells a source added twice under two URLs
   };
