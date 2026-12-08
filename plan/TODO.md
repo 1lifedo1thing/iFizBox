@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B563** (follow-up, high) Source icons over 256 KB show a letter in Sources: SideStore Team Picks (sidestore.io/assets/icon.png, 264 KB) and StikDebug (1.4 MB PNG) answer too_large from the 256 KB cap in native/Sources/Icons.swift and web/app/core/iconcache.js ICON_MAX_BYTES, so the list stores {none} while the source page (plain img) shows the icon. Raise the cap to 4 MB on both sides (or downscale to row size before storing), and make existing {none} records from before the fix get retried now, not after a day. Check: iconcache test with a 1.4 MB PNG stores it; Chromium smoke of Sources with those two sources shows their icons. | files: native/Sources/Icons.swift, web/app/core/iconcache.js, web/app/core/iconcache.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
@@ -22,6 +21,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **B564** (follow-up, normal) Redrawing Sources compares each source icon's bytes one by one (web/app/source-icon.js blobSrc/sameBytes); since source icons may now be up to 4 MB (B563) this costs about 7 ms per redraw for StikDebug's 1.4 MB icon and 19 ms at 4 MB (node on the desktop), against an 8.3 ms frame at 120 Hz. Fix idea: skip the compare when it is the same stored record (same url and `at`). Check: a node test in source-icon.test.js that a redraw of the same stored record does not walk the bytes. | files: web/app/source-icon.js, web/app/source-icon.test.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js

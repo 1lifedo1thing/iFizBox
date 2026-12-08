@@ -26,14 +26,10 @@ const sameBytes = (a, b) => a?.length === b?.length && a.every((v, i) => v === b
 
 function blobSrc(key, rec) {
   const had = shown.get(key);
-  // The same stored record (its `at`) needs no byte compare: B563's icons run to MBs, too much for every redraw.
-  if (had && had.url === rec.url && (had.at === rec.at || sameBytes(had.bytes, rec.bytes))) {
-    had.at = rec.at;
-    return had.src;
-  }
+  if (had && had.url === rec.url && sameBytes(had.bytes, rec.bytes)) return had.src;
   // A changed icon gets a new blob: URL; the old one stays valid for rows still showing it (icons rarely change).
   const src = URL.createObjectURL(new Blob([rec.bytes], { type: rec.type }));
-  shown.set(key, { url: rec.url, at: rec.at, bytes: rec.bytes, src });
+  shown.set(key, { url: rec.url, bytes: rec.bytes, src });
   return src;
 }
 
