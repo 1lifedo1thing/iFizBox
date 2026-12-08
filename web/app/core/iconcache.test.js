@@ -226,6 +226,25 @@ test("once per session per source, concurrent rows share one refresh; a URL no l
   assert.equal(rec.url, "https://x.test/new.png");
 });
 
+// B566: a More Sources preview's icon URL is only known after its row is drawn.
+test("a row drawn before its icon URL is known doesn't use up the session's try", async () => {
+  const url = "http://r.test/CydiaIcon.png";
+  const store = mapStore();
+  const n = net({ [url]: PNG });
+  const cache = iconCache({ store, fetchIcon: n.fetchIcon });
+  assert.equal(await cache.load("k", []), null);
+  const seen = [];
+  const rec = await cache.load("k", [url], (r) => seen.push(r));
+  assert.deepEqual(n.calls, [url]);
+  assert.equal(rec.url, url);
+  assert.equal(seen.length, 1);
+  // and an empty list leaves a stored icon as it is, its age included: nothing was asked
+  const at = store.rows.get("k").at;
+  const kept = await iconCache({ store, fetchIcon: n.fetchIcon, now: () => at + 5 }).load("k", []);
+  assert.equal(kept.url, url);
+  assert.equal(store.rows.get("k").at, at);
+});
+
 test("a broken store: the icon still loads, nothing thrown", async () => {
   const store = { get: async () => { throw new Error("db gone"); }, put: async () => { throw new Error("db gone"); } };
   const rec = await iconCache({ store, fetchIcon: net({ "https://r.test/CydiaIcon.png": PNG }).fetchIcon }).load("k", ["https://r.test/CydiaIcon.png"]);

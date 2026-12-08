@@ -89,7 +89,8 @@ export function iconCache({ store, fetchIcon, shrink = () => null, now = () => D
     const rec = await get(key);
     if (rec?.bytes) onIcon(rec);
     // A redraw while the key's refresh still runs (downloading, shrinking) waits for it too.
-    if (!inflight.has(key) && (!stale(rec, list) || tried.has(key))) return rec;
+    // No URL yet (B566: a preview's is found after its row is drawn) asks nothing, so it isn't the session's try.
+    if (!inflight.has(key) && (!list.length || !stale(rec, list) || tried.has(key))) return rec;
     if (!inflight.has(key)) {
       tried.add(key);
       inflight.set(key, refresh(key, list, rec).finally(() => inflight.delete(key)));
