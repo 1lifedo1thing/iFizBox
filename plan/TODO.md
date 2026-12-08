@@ -21,7 +21,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **B566** (follow-up, low) In the app, a source icon found only after the row is drawn (More Sources previews) never goes into the on-device icon cache this session: iconCache load() with an empty URL list still marks the key as tried, so source-icon.js falls back to loading https straight from the web and an http icon stays a letter until relaunch. Fix: an empty list must not mark the key tried. Check: a node test where load(key, []) then load(key, [url]) fetches url. | files: web/app/core/iconcache.js, web/app/core/iconcache.test.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js
