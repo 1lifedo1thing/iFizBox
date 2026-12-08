@@ -1,7 +1,8 @@
 // B58: source icons kept on the device, so Sources and Manage show them at once instead of losing and reloading
 // them on every visit and launch. One record per source key (core/sources.js sourceKey):
 //
-//   { key, url, type, bytes, at }   the icon (PNG or JPEG bytes, checked here too), the URL it came from, when
+//   { key, url, type, bytes, at }   the icon (PNG or JPEG bytes, checked here too), the URL it came from, when. A big
+//                                    one is stored scaled down (F502, `shrink`), not as downloaded
 //   { key, none: true, cap, at }     every place answered with no usable icon (404, not PNG/JPEG, over `cap` bytes)
 //
 // load(key, urls, onIcon) hands the stored icon to onIcon before any network, then refreshes in the background when
@@ -29,7 +30,8 @@ export function iconType(bytes) {
 const same = (a, b) => a?.length === b?.length && a.every((v, i) => v === b[i]);
 
 // store: { get(key) -> record | undefined, put(record) } (openIconStore below, or a Map-backed one in tests).
-export function iconCache({ store, fetchIcon, now = () => Date.now(), maxAge = ICON_MAX_AGE }) {
+// shrink(bytes, type) -> smaller PNG bytes, or null to keep the download as it is (source-icon.js shrinkIcon).
+export function iconCache({ store, fetchIcon, shrink = () => null, now = () => Date.now(), maxAge = ICON_MAX_AGE }) {
   const inflight = new Map(); // key -> the running refresh
   const tried = new Set();    // keys refreshed this session
 
@@ -38,6 +40,15 @@ export function iconCache({ store, fetchIcon, now = () => Date.now(), maxAge = I
   }
   async function put(rec) {
     try { await store.put(rec); } catch { /* a full or broken store: shown this time, fetched again next time */ }
+  }
+
+  // What to store for a download: shrink's PNG, else (nothing to do, it failed, or it gave no PNG) the download.
+  async function stored(bytes, type) {
+    try {
+      const small = await shrink(bytes, type);
+      if (iconType(small) === "image/png") return { type: "image/png", bytes: small };
+    } catch { /* not decodable here: kept as downloaded, the <img> may still draw it */ }
+    return { type, bytes };
   }
 
   async function refresh(key, urls, old) {
@@ -50,7 +61,7 @@ export function iconCache({ store, fetchIcon, now = () => Date.now(), maxAge = I
       }
       const type = iconType(bytes);
       if (!type || bytes.length > ICON_MAX_BYTES) continue;
-      const rec = { key, url, type, bytes, at: now() };
+      const rec = { key, url, ...(await stored(bytes, type)), at: now() };
       await put(rec);
       return rec;
     }
@@ -76,7 +87,8 @@ export function iconCache({ store, fetchIcon, now = () => Date.now(), maxAge = I
     const list = (urls ?? []).filter(Boolean);
     const rec = await get(key);
     if (rec?.bytes) onIcon(rec);
-    if (!stale(rec, list) || tried.has(key)) return rec;
+    // A redraw while the key's refresh still runs (downloading, shrinking) waits for it too.
+    if (!inflight.has(key) && (!stale(rec, list) || tried.has(key))) return rec;
     if (!inflight.has(key)) {
       tried.add(key);
       inflight.set(key, refresh(key, list, rec).finally(() => inflight.delete(key)));

@@ -146,6 +146,50 @@ test("a 1.4 MB PNG is stored and shown", async () => {
   assert.equal(seen.length, 1);
 });
 
+// F502: the resize step is the browser's (source-icon.js shrinkIcon), stubbed here.
+test("a big icon is stored small, and that is what is shown", async () => {
+  const store = mapStore();
+  const url = "https://s.test/big.jpg";
+  const big = new Uint8Array(1_420_180);
+  big.set(JPEG);
+  const asked = [];
+  const shrink = async (bytes, type) => { asked.push([bytes.length, type]); return PNG2; };
+  const seen = [];
+  const rec = await iconCache({ store, fetchIcon: net({ [url]: big }).fetchIcon, shrink }).load("k", [url], (r) => seen.push(r));
+  assert.deepEqual(asked, [[1_420_180, "image/jpeg"]]);
+  assert.deepEqual([...store.rows.get("k").bytes], [...PNG2]);
+  assert.equal(store.rows.get("k").type, "image/png");
+  assert.equal(store.rows.get("k").url, url);
+  assert.deepEqual([...rec.bytes], [...PNG2]);
+  assert.deepEqual([...seen[0].bytes], [...PNG2]);
+});
+
+test("an icon left alone, a failed decode and a resize with no PNG keep the download", async () => {
+  const url = "https://s.test/icon.jpg";
+  for (const shrink of [async () => null, async () => { throw new Error("cannot decode"); }, async () => new Uint8Array(0)]) {
+    const store = mapStore();
+    await iconCache({ store, fetchIcon: net({ [url]: JPEG }).fetchIcon, shrink }).load("k", [url]);
+    assert.deepEqual([...store.rows.get("k").bytes], [...JPEG]);
+    assert.equal(store.rows.get("k").type, "image/jpeg");
+  }
+});
+
+test("a row drawn while the icon is still being shrunk gets it too", async () => {
+  const url = "https://s.test/slow.png";
+  let finish, started;
+  const running = new Promise((r) => { started = r; });
+  const shrink = () => new Promise((r) => { finish = r; started(); });
+  const cache = iconCache({ store: mapStore(), fetchIcon: net({ [url]: PNG }).fetchIcon, shrink });
+  const first = cache.load("k", [url]);
+  await running;
+  const seen = [];
+  const second = cache.load("k", [url], (r) => seen.push([...r.bytes]));
+  await new Promise((r) => setImmediate(r));
+  finish(PNG2);
+  await Promise.all([first, second]);
+  assert.deepEqual(seen, [[...PNG2]]);
+});
+
 test("a {none} from under the old cap is asked again at once; a new one waits the day", async () => {
   const store = mapStore();
   const url = "https://s.test/icon.png";

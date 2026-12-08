@@ -6,6 +6,38 @@
 // and the repo never answered, the <img> walks the URLs itself as before (backend.assetUrl).
 import { iconCache, openIconStore } from "./core/iconcache.js";
 
+// F502: the largest side a stored icon keeps: about 3x the biggest it is drawn, the source page's 57pt (altstore.css
+// .alt-icon).
+export const ICON_SIDE = 180;
+
+// A downloaded icon bigger than ICON_SIDE as a PNG of that size (transparency kept), else null (kept as it is).
+// Throws when the browser can't decode or draw it. Halved step by step: one big step drops fine lines.
+export async function shrinkIcon(bytes, type) {
+  let pic = await createImageBitmap(new Blob([bytes], { type }));
+  const side = Math.max(pic.width, pic.height);
+  if (side <= ICON_SIDE) { pic.close(); return null; }
+  const w = Math.max(1, Math.round(pic.width * ICON_SIDE / side));
+  const h = Math.max(1, Math.round(pic.height * ICON_SIDE / side));
+  const draw = (from, width, height) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(from, 0, 0, width, height);
+    return canvas;
+  };
+  const bitmap = pic;
+  try {
+    while (pic.width >= 2 * w && pic.height >= 2 * h) pic = draw(pic, Math.ceil(pic.width / 2), Math.ceil(pic.height / 2));
+    const out = await new Promise((resolve) => draw(pic, w, h).toBlob(resolve, "image/png"));
+    if (!out) throw new Error("the canvas gave no PNG");
+    return new Uint8Array(await out.arrayBuffer());
+  } finally {
+    bitmap.close();
+  }
+}
+
 let shared = null;   // { cache, backend }
 const shown = new Map(); // key -> { url, at, bytes, src }: this session's blob: URLs, for a redraw with no wait at all
 
@@ -17,7 +49,7 @@ function cacheFor(backend, opts = {}) {
     get: async (k) => (await (storeP ??= openIconStore())).get(k),
     put: async (r) => (await (storeP ??= openIconStore())).put(r),
   };
-  const cache = iconCache({ store: lazy, fetchIcon: (u) => backend.iconBytes(u), ...(opts.now ? { now: opts.now } : {}) });
+  const cache = iconCache({ store: lazy, fetchIcon: (u) => backend.iconBytes(u), shrink: shrinkIcon, ...(opts.now ? { now: opts.now } : {}) });
   if (!opts.store) shared = { cache, backend };
   return cache;
 }
