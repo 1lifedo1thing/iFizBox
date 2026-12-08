@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F501** AltStore sources with no iconURL (sidestore.io/apps-v2.json, alt.getutm.app) show a letter in Sources and a bare header on their page. Fall back to the source's first app's iconURL (after the GitHub avatar) in core/sources.js sourceIcons and the altstore.js header. Check: sourceIcons test for an alt source without iconURL; Chromium smoke of Sources shows UTM's app icon. | files: web/app/core/sources.js, web/app/screens/altstore.js, web/app/core/sourcelist.test.js | after: B563 | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
