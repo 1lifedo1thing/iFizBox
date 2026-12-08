@@ -14,8 +14,11 @@ Timing with node on the desktop, median of 20 redraws, record copied fresh on ea
 - before: 1.4 MB 13.23 ms, 4 MB 54.26 ms
 - after: 0.02 ms for both sizes
 
-The timing covers our JS only, not IndexedDB's own copy of the record.
+The timing covers our JS only, not IndexedDB's own copy of the record. The "before" numbers are higher than the
+task's (about 7 ms and 19 ms); the two harnesses differ and the gap was not looked into.
+
+A record without `at` would match another without it, but `core/iconcache.js`, the only writer, always sets `at`.
 
 Nothing tried failed.
 
-Not verified: timing on a phone. The check was node only; the change is plain JS with no native or touch part.
+**Not verified**: timing on a phone. The check was node only; the change is plain JS with no native or touch part.
