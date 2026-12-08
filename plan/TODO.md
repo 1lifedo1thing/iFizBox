@@ -22,7 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **B565** (follow-up, low) More Sources rows not added yet still show a letter. In moresources.js (about line 151) decorate() passes only the preview's iconURL to sourceIcons and ignores the preview's appIconURL, which an AltStore preview has. After F501, a source with no iconURL shows its first app's icon, so use appIconURL the same way. Add a node test in moresources.test.js: a recommended row whose preview has appIconURL and no iconURL gets that icon. | files: web/app/screens/moresources.js, web/app/screens/moresources.test.js | after: F501 | model: sonnet
+- [ ] **B566** (follow-up, low) In the app, a source icon found only after the row is drawn (More Sources previews) never goes into the on-device icon cache this session: iconCache load() with an empty URL list still marks the key as tried, so source-icon.js falls back to loading https straight from the web and an http icon stays a letter until relaunch. Fix: an empty list must not mark the key tried. Check: a node test where load(key, []) then load(key, [url]) fetches url. | files: web/app/core/iconcache.js, web/app/core/iconcache.test.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js
