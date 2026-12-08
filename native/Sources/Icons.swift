@@ -5,7 +5,7 @@
 // plain TCP (which ATS doesn't govern) for http, URLSession for https.
 //
 // Safety, as the bytes come from any repo over plain http: PNG or JPEG only, checked by magic bytes (no SVG, nothing
-// else; the type is ours, never the server's Content-Type), at most 256 KB, 10 s per request, 3 redirects. The page
+// else; the type is ours, never the server's Content-Type), at most 4 MB, 10 s per request, 3 redirects. The page
 // shows them as a blob: URL in an <img> only.
 //
 // Errors are the bridge's "<code>: <message>": not_found (404/410), upstream (any other HTTP error), bad_type (not
@@ -15,7 +15,7 @@ import Foundation
 import Network
 
 enum SourceIcon {
-    static let maxBytes = 256 << 10
+    static let maxBytes = 4 << 20 // B563: real icons reach 1.4 MB; web/app/core/iconcache.js ICON_MAX_BYTES matches
     static let timeout: TimeInterval = 10
     static let maxRedirects = 3
     static var userAgent: String { "\(Brand.name)/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")" }
@@ -58,7 +58,7 @@ enum SourceIcon {
                 }
                 if status == 404 || status == 410 { return done(.failure(BridgeError("not_found", "HTTP \(status)"))) }
                 if status < 200 || status >= 300 { return done(.failure(BridgeError("upstream", "the repo answered HTTP \(status)"))) }
-                if body.count > maxBytes { return done(.failure(BridgeError("too_large", "more than 256 KB"))) }
+                if body.count > maxBytes { return done(.failure(BridgeError("too_large", "more than 4 MB"))) }
                 guard let type = imageType(body) else { return done(.failure(BridgeError("bad_type", "not a PNG or JPEG"))) }
                 done(.success((type, body)))
             }
@@ -110,14 +110,14 @@ final class HTTPSGet: NSObject, URLSessionDataDelegate {
         location = http?.value(forHTTPHeaderField: "Location")
         if response.expectedContentLength > Int64(SourceIcon.maxBytes) {
             completionHandler(.cancel)
-            return finish(.failure(BridgeError("too_large", "more than 256 KB")))
+            return finish(.failure(BridgeError("too_large", "more than 4 MB")))
         }
         completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         body.append(data)
-        if body.count > SourceIcon.maxBytes { finish(.failure(BridgeError("too_large", "more than 256 KB"))) }
+        if body.count > SourceIcon.maxBytes { finish(.failure(BridgeError("too_large", "more than 4 MB"))) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -191,7 +191,7 @@ final class PlainGet {
         conn?.receive(minimumIncompleteLength: 1, maximumLength: 64 << 10) { [weak self] data, _, isComplete, error in
             guard let self = self, self.done != nil else { return }
             if let data = data { self.buf.append(data) }
-            if self.buf.count > self.cap { return self.finish(.failure(BridgeError("too_large", "more than 256 KB"))) }
+            if self.buf.count > self.cap { return self.finish(.failure(BridgeError("too_large", "more than 4 MB"))) }
             if let r = PlainGet.parse(self.buf, ended: isComplete || error != nil) { return self.finish(r) }
             if let e = error { return self.finish(.failure(BridgeError("network", e.localizedDescription))) }
             if isComplete { return self.finish(.failure(BridgeError("network", "the connection closed early"))) }

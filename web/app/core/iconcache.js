@@ -2,7 +2,7 @@
 // them on every visit and launch. One record per source key (core/sources.js sourceKey):
 //
 //   { key, url, type, bytes, at }   the icon (PNG or JPEG bytes, checked here too), the URL it came from, when
-//   { key, none: true, at }          every place answered with no usable icon (404, not PNG/JPEG, too big)
+//   { key, none: true, cap, at }     every place answered with no usable icon (404, not PNG/JPEG, over `cap` bytes)
 //
 // load(key, urls, onIcon) hands the stored icon to onIcon before any network, then refreshes in the background when
 // the record is more than a day old (or came from a URL no longer on the list): a new icon goes to onIcon again; a
@@ -13,7 +13,7 @@
 // fetchIcon(url) -> { bytes: Uint8Array } or throws an error with a `code` (backend-native.js iconBytes, the shell's
 // net.icon: not_found, upstream, bad_type, too_large = the repo answered; anything else = it didn't).
 export const ICON_MAX_AGE = 24 * 3600 * 1000;
-export const ICON_MAX_BYTES = 256 * 1024;
+export const ICON_MAX_BYTES = 4 * 1024 * 1024; // B563: StikDebug's is 1.4 MB; the shell's SourceIcon.maxBytes matches
 const ANSWERED = new Set(["not_found", "upstream", "bad_type", "too_large"]);
 
 // "image/png" | "image/jpeg" by the bytes' signature, else null (no SVG, no GIF, nothing else).
@@ -60,14 +60,16 @@ export function iconCache({ store, fetchIcon, now = () => Date.now(), maxAge = I
       return old;
     }
     if (answered && urls.length) {
-      const rec = { key, none: true, at: now() };
+      const rec = { key, none: true, cap: ICON_MAX_BYTES, at: now() };
       await put(rec);
       return rec;
     }
     return null;
   }
 
-  const stale = (rec, urls) => !rec || now() - rec.at >= maxAge || now() < rec.at || (rec.bytes && !urls.includes(rec.url));
+  // A {none} found under another size cap says nothing about this one (B563): asked again at once.
+  const stale = (rec, urls) => !rec || now() - rec.at >= maxAge || now() < rec.at || (rec.bytes && !urls.includes(rec.url))
+    || (rec.none && rec.cap !== ICON_MAX_BYTES);
 
   // The icon record for key (null: none known), after onIcon has seen the stored one and, when refreshed, the new one.
   async function load(key, urls, onIcon = () => {}) {

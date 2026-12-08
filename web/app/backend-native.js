@@ -164,7 +164,7 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
     assetUrl: (url) => url,
     // B58: a source icon's bytes through the shell (net.icon, native/Sources/Icons.swift): ATS keeps the web view
     // off plain http, so an <img src=http://…> (BigBoss) never loads. -> { type, bytes } (PNG or JPEG, at most
-    // 256 KB, checked by the shell); errors keep the shell's code (not_found, upstream, bad_type, too_large: the
+    // 4 MB, checked by the shell); errors keep the shell's code (not_found, upstream, bad_type, too_large: the
     // repo answered; network, timeout: it didn't), which source-icon.js's cache tells apart.
     async iconBytes(raw) {
       const url = encodeUrl(String(raw ?? "")); // B149: a raw space fails the shell's URL(string:) before iOS 17

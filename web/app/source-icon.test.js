@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sourceIconImage, resetSourceIcons } from "./source-icon.js";
 import { createNativeBackend } from "./backend-native.js";
+import { ICON_MAX_BYTES } from "./core/iconcache.js";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
@@ -70,7 +71,7 @@ test("app: nothing cached and the shell can't answer: https places load the old 
   assert.equal(http.removed, true);
   // known to have no icon: a letter, no <img> walk
   const store = mapStore();
-  store.rows.set("k4", { key: "k4", none: true, at: Date.now() });
+  store.rows.set("k4", { key: "k4", none: true, cap: ICON_MAX_BYTES, at: Date.now() });
   const none = sourceIconImage("k4", ["https://h.test/CydiaIcon.png"], backend, { store });
   await none.done;
   assert.deepEqual(none.srcs, []);

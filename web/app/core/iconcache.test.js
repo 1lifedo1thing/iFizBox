@@ -3,6 +3,7 @@
 // failed refresh keeps the old icon; PNG/JPEG only; the IndexedDB store round-trips.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { iconCache, iconType, openIconStore, ICON_MAX_AGE, ICON_MAX_BYTES } from "./iconcache.js";
 import { sourceIconUrls, tweakSourcesFrom } from "./sources.js";
 import { fakeIndexedDB } from "../fakes.test-helper.js";
@@ -130,6 +131,40 @@ test("no icon anywhere: remembered for a day; no answer at all: nothing remember
   rec = await iconCache({ store, fetchIcon: net({ [urls[0]]: "network", [urls[1]]: "timeout" }).fetchIcon, now: () => t }).load("off", urls);
   assert.equal(rec, null);
   assert.equal(store.rows.has("off"), false);
+});
+
+// B563: SideStore Team Picks' icon is 264 KB, StikDebug's a 1.4 MB PNG; a 256 KB cap left both as letters.
+const bigPng = (n) => { const b = new Uint8Array(n); b.set(PNG); return b; };
+
+test("a 1.4 MB PNG is stored and shown", async () => {
+  const store = mapStore();
+  const url = "https://s.test/StikDebug.png";
+  const seen = [];
+  const rec = await iconCache({ store, fetchIcon: net({ [url]: bigPng(1_420_180) }).fetchIcon }).load("big", [url], (r) => seen.push(r));
+  assert.equal(rec.type, "image/png");
+  assert.equal(store.rows.get("big").bytes.length, 1_420_180);
+  assert.equal(seen.length, 1);
+});
+
+test("a {none} from under the old cap is asked again at once; a new one waits the day", async () => {
+  const store = mapStore();
+  const url = "https://s.test/icon.png";
+  store.rows.set("k", { key: "k", none: true, at: 1000 }); // as the 256 KB builds wrote it
+  const n = net({ [url]: bigPng(264_104) });
+  const rec = await iconCache({ store, fetchIcon: n.fetchIcon, now: () => 1001 }).load("k", [url]);
+  assert.equal(n.calls.length, 1);
+  assert.equal(rec.bytes.length, 264_104);
+  await iconCache({ store, fetchIcon: net({}).fetchIcon, now: () => 1000 }).load("gone", [url]);
+  const quiet = net({});
+  await iconCache({ store, fetchIcon: quiet.fetchIcon, now: () => 2000 }).load("gone", [url]);
+  assert.equal(quiet.calls.length, 0);
+});
+
+test("the shell's cap (net.icon, Icons.swift) is the cache's: 4 MB", () => {
+  const swift = readFileSync(new URL("../../../native/Sources/Icons.swift", import.meta.url), "utf8");
+  const [, n, shift] = swift.match(/static let maxBytes = (\d+) << (\d+)/);
+  assert.equal(Number(n) << Number(shift), ICON_MAX_BYTES);
+  assert.equal(ICON_MAX_BYTES, 4 << 20);
 });
 
 test("once per session per source, concurrent rows share one refresh; a URL no longer listed refreshes", async () => {
