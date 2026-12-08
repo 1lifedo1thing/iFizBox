@@ -13,7 +13,7 @@ import { mediaUrl } from "./depiction.js";
 import { installOptions } from "../core/altstore.js";
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
-import { displayName, githubAvatarUrl } from "../core/sources.js";
+import { displayName, sourceIcons } from "../core/sources.js";
 import { compat } from "../core/compat.js";
 import { currentDevice } from "../device.js";
 import { detectMode } from "../core/settings.js";
@@ -93,6 +93,13 @@ function img(url, cls) {
   return i;
 }
 
+// F501: img() over several places, the next one tried when one fails to load.
+function firstImg([url, ...rest], cls) {
+  const i = img(url, cls);
+  if (i && rest.length) i.onerror = () => { const next = firstImg(rest, cls); if (next) i.replaceWith(next); else i.remove(); };
+  return i;
+}
+
 const deeper = (route, seg) => format({ tab: route.tab, path: [...route.path, seg] });
 
 // "com.apple.developer.kernel.increased-memory-limit" -> "Increased Memory Limit" (the full name goes below).
@@ -152,7 +159,8 @@ export async function renderAltSource(body, route, key, ctx = null) {
   // same card an APT repo's page draws).
   page.append(sourceHeader({ name: meta.name || (source ? displayName(source) : key), subtitle: meta.subtitle || "",
     banner: img(meta.headerURL, "alt-banner"),
-    iconEl: img(meta.iconURL || (source && githubAvatarUrl(source)), "alt-icon") })); // F44: GitHub avatar fallback
+    // F44, F501: the source's own icon, else the GitHub avatar, else its first app's icon, as its row in Sources.
+    iconEl: firstImg(sourceIcons({ ...source, key, iconURL: meta.iconURL }), "alt-icon") }));
   body.replaceChildren(page);
   // F384: what's in it first. Up to 5 apps right on the page (featured ones first), so a one-app source is never
   // an empty page with a lone All Apps row; All Apps only when there are more than fit. Only apps the source's list

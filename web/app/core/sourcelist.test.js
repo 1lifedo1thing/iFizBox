@@ -8,11 +8,11 @@ import {
   exportText, exportLine, parseImport, reviewImport, entryKeys, orderSources, loadOrder, saveOrder, altLink, ORDER_KEY,
   clipboardText, recommendedRows, recommendedSeed, recommendedInput, listedSource,
 } from "./sourcelist.js";
-import { loadTweakSources, loadAppSources } from "./sources.js";
+import { loadTweakSources, loadAppSources, sourceIcons } from "./sources.js";
 
 const DEFAULT_SOURCES = await loadTweakSources(); // web/app/tweak-sources.json
 const DEFAULT_ALT_SOURCES = await loadAppSources(); // web/app/app-sources.json
-import { seedRecord, normalizeAltUrl, looksLikeAltUrl } from "./altstore.js";
+import { seedRecord, normalizeAltUrl, looksLikeAltUrl, altRecord, parseSource } from "./altstore.js";
 import * as recommended from "./recommended.js";
 
 const { RECOMMENDED_SOURCES } = recommended;
@@ -193,6 +193,21 @@ test("recommended rows: icon falls back to the source's own, then the GitHub ava
   assert.equal(loaded[0].count, 3);
   assert.deepEqual(loaded[1].icons, []);
   assert.equal(loaded[1].count, 0);
+});
+
+test("F501: an AltStore source with no iconURL falls back to the avatar, then its first app's icon", () => {
+  const apps = [{ name: "Bare", bundleIdentifier: "a.bare" },
+    { name: "UTM", bundleIdentifier: "a.utm", iconURL: "https://alt.getutm.app/utm.png" },
+    { name: "Two", bundleIdentifier: "a.two", iconURL: "https://alt.getutm.app/two.png" }];
+  const ipa = (a) => ({ version: "1.0", downloadURL: `https://example.com/${a.name}.ipa`, ...a });
+  const record = (url, json) => altRecord(url, parseSource(null, { name: "S", ...json, apps: json.apps.map(ipa) }));
+  const utm = record("https://alt.getutm.app", { apps });
+  assert.deepEqual(sourceIcons(utm), ["https://alt.getutm.app/utm.png"]);
+  assert.deepEqual(sourceIcons(record("https://fizl0.github.io/apps/source.json", { apps })),
+    ["https://github.com/fizl0.png?size=120", "https://alt.getutm.app/utm.png"]);
+  assert.deepEqual(sourceIcons(record("https://alt.getutm.app", { apps, iconURL: "https://alt.getutm.app/own.png" })),
+    ["https://alt.getutm.app/own.png"]);
+  assert.deepEqual(sourceIcons(record("https://example.com/apps.json", { apps: [apps[0]] })), []);
 });
 
 test("recommended rows: Added once the source is listed, drawn from the listed record", () => {

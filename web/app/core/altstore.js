@@ -141,8 +141,12 @@ export const looksLikeAltUrl = (input) => /^(altstore|sidestore|feather):\/\//i.
 
 // The record the source list keeps: { key, kind: "altstore", uri, name, iconURL, tintColor, count, updated, error,
 // identifier }. B273: `identifier` (the JSON's own, null when it has none) tells a source added twice under two URLs.
+// F501: `appIconURL`, the icon of the first app that has one, for a source with none of its own (sourceIcons).
+export const firstAppIcon = (parsed) => parsed?.apps?.find((a) => a.iconURL)?.iconURL ?? null;
+
 export function altRecord(url, parsed) {
   return { key: altKey(url), kind: "altstore", uri: url, name: parsed.name || null, iconURL: parsed.iconURL,
+    appIconURL: firstAppIcon(parsed),
     tintColor: parsed.tintColor, count: parsed.apps.length, updated: Date.now(), error: null,
     identifier: parsed.identifier || null };
 }
