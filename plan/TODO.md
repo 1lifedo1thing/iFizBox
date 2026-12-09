@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F507** Signed app whose signature has expired or expires soon (its page from Installed): F504's option C (concept K17). The nav bar gets a blue Re-sign that re-signs in one tap, and the gear icon button left of it opens the Modify sheet (Custom Install, Upgrade when one is out, Mark as Not Installed). An update and an expiring signature at once: Upgrade is the blue one (it signs again too). Reuse F504's gear button. Check: node --test, plus a Chromium shot in sideload mode. | files: web/app/screens/installed.js, web/app/screens/altstore.js, web/app/core/appqueue.js | after: F505
 - [ ] **F506** IPA opened from Files or the share sheet (My IPAs) when that bundle ID is already installed: F504's option C (concept K17). Newer than the installed one: blue Upgrade. Same version but a different build (another hash, e.g. a modified copy): blue Replace. The gear icon button left of it opens a sheet with Custom Install and Install a Copy (a new bundle ID, keeping both); Custom Install takes Reinstall's place. Not installed: plain Install, no gear. Builds on B569's exact-IPA check (core/exactipa.js). Reuse F504's gear button. Check: node --test, plus a Chromium shot in sideload mode. | files: web/app/screens/myipas.js, web/app/core/exactipa.js, web/app/signing/install.js | after: F504
 ### Research (any time, parallel)
 

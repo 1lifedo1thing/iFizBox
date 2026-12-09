@@ -62,7 +62,7 @@
 // record's url is library:..., native MyIPAs.fileOf) and re-sign from that file (signing.resign does).
 import * as browse from "./browse.js";
 import * as myipas from "./myipas.js";
-import { renderRecordApp, signatureRow } from "./altstore.js"; // B417
+import { renderRecordApp, signatureRow, resignDueJob, setAppResign, navHooks } from "./altstore.js"; // B417
 import { DETAILS_TITLE } from "./details.js"; // B417
 import { isAltKey, sameEntry } from "../core/altstore.js"; // B417; B562
 import { grouped, plain, placeholder, segments, barButton, note } from "../nav/ui.js";
@@ -98,7 +98,8 @@ import { liveHUD } from "../nav/hud.js";
 import { onPageOpen } from "../nav/pagestate.js";
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { selectPreset } from "../nav/selection.js";
-import { go as navGo, back as navBack } from "../nav/go.js";
+import { go as navGo, back as navBack, handleOf } from "../nav/go.js";
+import { appQueue } from "../app-queue.js"; // F507
 import { flagPiracy, packageWarning, PIRACY_SUBTITLE } from "../core/warnings.js";
 import { scanRequest, malwareFindings, removalIds, orphanFiles, malwareAlert, deleteConfirm } from "../core/known-malware.js";
 import { installQueue } from "../queue.js";
@@ -1487,6 +1488,7 @@ async function drawRecordPage(body, view, r, { loading, stale }) {
   renderRecordApp(body, r, { icon: r.icon || selfIconUrl(r), loading, sections: recordSections(r, { ipa, loading,
     sourceHref: r.key && sources?.some((s) => s.key === r.key) ? format({ tab: "sources", path: [r.key] }) : null,
     onAction: (label) => runAppAction(label, r, { ipa, after: navBack }) }) });
+  decorateRecordNav(body, r, loading); // F507
 }
 
 // The nav bar: Details with Modify, as an installed app's page says; a page drawn from the record offers the hold sheet's
@@ -1500,9 +1502,39 @@ function installedAppNav(route) {
     appSheet(v.record, { sheet: (o) => showActionSheet({ ...o, from: b }), after: navBack }).catch(() => {});
     return true;
   };
+  navHooks.gear = (body, b) => { // F507: the gear beside Re-sign opens the Modify sheet
+    const v = appPages.all().find((p) => p.body === body && p.shown === "record" && p.record);
+    if (v) appSheet(v.record, { sheet: (o) => showActionSheet({ ...o, from: b }), after: navBack }).catch(() => {});
+  };
   return { title: DETAILS_TITLE, right: { label: "Modify",
-    onClick: (e) => { if (!sheetOf(e.currentTarget)) own.right.onClick(e); },
+    onClick: (e) => {
+      if (e.currentTarget.textContent === "Re-sign") { // F507: the blue Re-sign re-signs in one tap
+        const job = appResignJobOf(route);
+        if (job) { // quietly, as the source page's Re-sign does; the button goes back to Modify
+          appQueue.add(job, { quiet: true });
+          const v = appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
+          if (v?.record) decorateRecordNav(v.body, v.record, false);
+          return;
+        }
+      }
+      if (!sheetOf(e.currentTarget)) own.right.onClick(e);
+    },
     onHold: (b) => { if (!sheetOf(b)) own.right.onHold(b); } } };
+}
+
+// F507: the Re-sign job of the record page at `route`, when its signature is due.
+function appResignJobOf(route) {
+  const at = format(route);
+  const v = appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === at);
+  return v ? resignDueJob(v.record.signed) : null;
+}
+
+// F507: a record page whose signature is expired or due shows a blue Re-sign and the gear (altstore.js navHooks).
+function decorateRecordNav(body, r, loading) {
+  const job = !loading && detectMode() === "sideload" && !appQueue.get(r.id) ? resignDueJob(r.signed) : null;
+  setAppResign(body, job);
+  const paint = () => { const b = handleOf(body)?.rightButton((x) => /^(Re-sign|Modify)$/.test(x.textContent)); if (b) navHooks.decorate?.(body, b); return Boolean(b); };
+  if (!paint()) setTimeout(paint, 0);
 }
 
 // The pages drawn from a record look again: their source loaded, or the record changed (B156 wrote it back).
