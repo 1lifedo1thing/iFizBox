@@ -325,7 +325,8 @@ enum Sideload {
                 Apt.reply(c, nil, job.cancelled ? SignBridge.text(SignJob.cancelledError) : (e as? Failed)?.text ?? SignBridge.text(e))
             case .success(let (app, rec)):
                 var j: [String: Any] = ["bundleId": app.bundleID, "originalBundleId": app.originalBundleID, "name": options.shownName(app.name), // B247
-                                        "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e]
+                                        "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e,
+                                        "encryptedExtensions": app.encryptedExtensions]
                 if let x = rec.expires { j["expires"] = ISO8601DateFormatter().string(from: x) }
                 j["device"] = PhoneID.check(profile).json // F236: "unknown" makes a missing app name the likely cause
                 if let s = ipaSha { j["sha256"] = s }

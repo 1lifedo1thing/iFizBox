@@ -322,7 +322,8 @@ enum MyIPAs {
                     Apt.reply(c, nil, job.cancelled ? SignBridge.text(SignJob.cancelledError) : (e as? Sideload.Failed)?.text ?? SignBridge.text(e))
                 case .success(let (app, rec)):
                     var j: [String: Any] = ["bundleId": app.bundleID, "originalBundleId": app.originalBundleID, "name": app.name,
-                                            "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e, "file": file]
+                                            "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e, "file": file,
+                                            "encryptedExtensions": app.encryptedExtensions]
                     if let x = rec.expires { j["expires"] = ISO8601DateFormatter().string(from: x) }
                     Apt.reply(c, j, nil)
                 }

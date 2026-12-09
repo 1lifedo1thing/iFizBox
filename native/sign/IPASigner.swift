@@ -20,6 +20,7 @@ struct SignedApp {
     var certSerial: String? = nil  // F458: the signing certificate's serial (ProfileRefresh.serial)
     var extensionAppIDs: [String] = []        // F463c: a free Apple ID's extensions' application-identifiers (TEAM.id)
     var missingExtensionAppIDs: [String] = [] // F463c: App IDs of extensions left out for want of a profile (no TEAM.)
+    var encryptedExtensions: [String] = []    // F509: extensions left out for being App Store encrypted: "PlugIns/X.appex|<extension point>"
 }
 
 final class IPASigner {
@@ -77,6 +78,25 @@ final class IPASigner {
         var plist: [String: Any]
         var format: PropertyListSerialization.PropertyListFormat
         var kind: String { (dir.dropLast() as Substring).split(separator: ".").last.map(String.init) ?? "" }
+    }
+
+    private struct HeadRead: Error {}
+
+    // F509: whether a Mach-O in the IPA has an App Store encrypted slice (cryptid != 0). Reads only its start (the load
+    // commands of each 64-bit slice), not the whole file.
+    static func cryptid(_ zip: ZipReader, _ e: ZipEntry) -> Bool {
+        var buf = Data()
+        var need = 65536
+        do {
+            try zip.read(e) { d in
+                buf.append(d)
+                if buf.count >= 8, buf.be32(at: 0) == MachO.fatMagic, buf.be32(at: 4) <= 16, buf.count >= 8 + 20 * Int(buf.be32(at: 4)) {
+                    need = MachOEdit.slices(buf).reduce(need) { max($0, $1.0 + min($1.1, 65536)) }
+                }
+                if buf.count >= need { throw HeadRead() }
+            }
+        } catch is HeadRead {} catch { return false }
+        return (try? DecryptedIPA.encrypted(buf)) ?? false
     }
 
     func sign(_ input: URL, to output: URL, progress: ((String, Double) -> Void)? = nil) throws -> SignedApp {
@@ -227,12 +247,31 @@ final class IPASigner {
             }
             cut.append(dir)
         }
+        // F509: an app whose own executable is decrypted but whose extensions are still App Store encrypted (the usual
+        // half-decrypted IPA) installs without those extensions, as Feather and Sideloadly do. The app's own executable
+        // still encrypted keeps the "encrypted" error at signing.
+        var encryptedExtensions = [String]() // "PlugIns/X.appex|com.apple.widgetkit-extension"
+        if let exe = main.plist["CFBundleExecutable"] as? String,
+           let me = zip.entries.last(where: { $0.name == appDir + exe }), !IPASigner.cryptid(zip, me) {
+            for dir in bundles.keys.sorted() where dir.hasSuffix(".appex/") && !cut.contains(where: { dir.hasPrefix($0) }) {
+                guard let b = bundles[dir], let x = b.plist["CFBundleExecutable"] as? String,
+                      let e = zip.entries.last(where: { $0.name == dir + x }), IPASigner.cryptid(zip, e) else { continue }
+                cut.append(dir)
+                let point = (b.plist["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String ?? ""
+                encryptedExtensions.append(String(dir.dropFirst(appDir.count).dropLast()) + "|" + point)
+            }
+        }
         cut = cut.filter { c in !cut.contains { $0 != c && c.hasPrefix($0) } }
+        encryptedExtensions = encryptedExtensions.filter { x in cut.contains { appDir + x.split(separator: "|", omittingEmptySubsequences: false)[0] + "/" == $0 } }
         for c in cut { removed.append(String(c.dropFirst(appDir.count).dropLast())); }
         bundles = bundles.filter { k, _ in !cut.contains { k.hasPrefix($0) } }
         log("App \(appDir.dropFirst(8).dropLast()): \(oldID)" + (newID == oldID ? "" : " -> \(newID)") + ", \(zip.entries.count) files")
         if keep && entID != newID { log("Kept its bundle ID; App ID \(profile.team).\(entID) in the entitlements") }
-        for r in removed { log("Left out \(r)" + (profile.isWildcard || keep ? "" : " (the profile covers one app ID)")) }
+        let encryptedPaths = Set(encryptedExtensions.map { String($0.split(separator: "|", omittingEmptySubsequences: false)[0]) })
+        for r in removed {
+            log("Left out \(r)" + (encryptedPaths.contains(r) ? ": encrypted by the App Store (the app itself is decrypted)"
+                                   : profile.isWildcard || keep ? "" : " (the profile covers one app ID)"))
+        }
         func gone(_ name: String) -> Bool { dropped(name) || cut.contains { SealPath.inside(name, $0) } }
 
         // New bundle IDs: the app's, and the extensions' that start with the app's old one.
@@ -472,7 +511,7 @@ final class IPASigner {
                          appID: "\(profile.team).\(entID)", injected: injected, groupFix: groupFix,
                          certSerial: ProfileRefresh.serial(identity.certificate),
                          extensionAppIDs: own.filter { bundles[$0.key] != nil }.values.map { "\($0.team).\($0.appID)" }.sorted(),
-                         missingExtensionAppIDs: missing)
+                         missingExtensionAppIDs: missing, encryptedExtensions: encryptedExtensions)
     }
 
     private struct Read { let sha1: Data, sha256: Data, macho: Bool }

@@ -80,6 +80,7 @@ import { runOrder, sizeText, SELF_ID } from "./appqueue.js";
 import { NAME } from "../brand.js";
 import { isNewer } from "./selfupdate.js"; // B159: staleSelf
 import { rateText, busyText, HANDOFF, UPLOADING } from "./signing.js"; // B262; B312; B424
+import { leftOutLine } from "./leftout.js"; // F509
 
 // B136: an install that failed must not leave the app recorded as installed (Installed's record decides the Search
 // row's swipe: a recorded, up-to-date app has none). recordWhen(row, onPhone) says when a row's app goes into that
@@ -423,8 +424,11 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     const stale = staleSelf(r, res);
     if (stale) { try { discard({ ...r, token: res.token }); } catch { /* runs out */ } fail(r, stale); return; }
     set(r, { state: "signed", phase: null, fraction: 1, token: res.token, bundleId: res.bundleId ?? r.bundleId,
-      expires: res.expires ?? r.expires, name: r.job?.name ? r.name : res.name || r.name });
+      expires: res.expires ?? r.expires, name: r.job?.name ? r.name : res.name || r.name,
+      leftOut: Array.isArray(res.encryptedExtensions) && res.encryptedExtensions.length ? res.encryptedExtensions : undefined });
     if (!helperRow(r)) log(r, "step", `Signed ${label(r)}`);
+    const lo = leftOutLine("Installing", res.encryptedExtensions);
+    if (lo && !helperRow(r)) log(r, "step", `${label(r)}: ${lo}, encrypted by the App Store`);
     pump();
   }
 
@@ -719,7 +723,7 @@ export function rowStatus(row, opts = {}) {
       return p > 0 && p < 100 ? `Installing ${p}%` : "Installing";
     case "installed":
       if (row.mode === "resign") return row.expires ? `Re-signed, expires ${dateText(row.expires, opts)}` : "Re-signed";
-      if (!row.unsure) return "Installed";
+      if (!row.unsure) return leftOutLine("Installed", row.leftOut) ?? "Installed"; // F509
       return row.finishing ? "Finishing on iOS" : "Sent to iOS"; // B200: handed off, iOS still installing
     case "failed": return row.error ? `Failed: ${row.error}` : "Failed";
     case "cancelled": return "Cancelled";

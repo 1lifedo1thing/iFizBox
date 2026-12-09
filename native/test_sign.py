@@ -116,7 +116,7 @@ def fat32():
     return bytes(body)
 
 
-def rich_ipa(main_binary=None, kit=None, loose=None, extra=None):
+def rich_ipa(main_binary=None, kit=None, loose=None, extra=None, share=None, share_point=None):
     """An app with a framework, a loose dylib, a share extension, localisations, a symlink and leftovers of an old
     signature. `extra`: more files under the app, {relative path: data}, put executable."""
     buf = io.BytesIO()
@@ -143,8 +143,10 @@ def rich_ipa(main_binary=None, kit=None, loose=None, extra=None):
         put(A + "Frameworks/Kit.framework/Kit", kit or macho(6), 0o100755)
         put(A + "Frameworks/libloose.dylib", loose or macho(6), 0o100755)
         put(A + "PlugIns/Share.appex/Info.plist", info("dev.ifizbox.fixture.share", "Share", "Share",
-                                                       CFBundlePackageType="XPC!"))
-        put(A + "PlugIns/Share.appex/Share", macho(), 0o100755)
+                                                       CFBundlePackageType="XPC!",
+                                                       **({"NSExtension": {"NSExtensionPointIdentifier": share_point}}
+                                                          if share_point else {})))
+        put(A + "PlugIns/Share.appex/Share", share or macho(), 0o100755)
         for rel, data in (extra or {}).items():
             put(A + rel, data, 0o100755)
         put("iTunesMetadata.plist", plistlib.dumps({"itemName": "Fixture"}))
@@ -343,6 +345,8 @@ class OnDeviceSigner(unittest.TestCase):
         w("noexe.ipa", small_zip({"Payload/X.app/Info.plist": info("a.b", "X"), "Payload/X.app/hello.txt": "hi"}))
         enc = io.BytesIO(rich_ipa(macho(encrypted=True)))
         w("encrypted.ipa", enc.getvalue())
+        # F509: the app's executable decrypted, its extension still encrypted (the usual half-decrypted IPA)
+        w("half-decrypted.ipa", rich_ipa(share=macho(encrypted=True), share_point="com.apple.widgetkit-extension"))
         cls.binary = os.path.join(cls.tmp, "signtest")
         env = disktmp.swift_env(dict(os.environ), cls.tmp)
         # The ubuntu toolchain wants libncurses.so.6; Arch has only the wide one (as native/build.sh does).
