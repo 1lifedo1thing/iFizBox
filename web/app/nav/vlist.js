@@ -223,6 +223,17 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     if (idle) { clearTimeout(idleTimer); idleTimer = setTimeout(settle, 120); }
   }
 
+  // F503: the rows from `first` on, just added by setItems, come in from a row below (transform and opacity only).
+  function slideIn(first) {
+    requestAnimationFrame(() => { // after setItems' own frame placed them
+      for (const [i, n] of live) {
+        if (i < first) continue;
+        n.animate?.([{ transform: `translateY(${tops[i] + rowHeight}px)`, opacity: 0 }, { transform: `translateY(${tops[i]}px)`, opacity: 1 }],
+          { duration: 350, easing: "cubic-bezier(.25,.8,.25,1)" });
+      }
+    });
+  }
+
   layout(items);
   if (items.length) frame = requestAnimationFrame(update);
   if (idle && items.length) idleTimer = setTimeout(settle, 120);
@@ -231,6 +242,7 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     el,
     setItems,
     collapseItem,
+    slideIn,
     get busy() { return collapsing?.promise ?? null; },
     get size() { return items.length; },
     refresh: () => { for (const [i, n] of live) if (items[i].header == null) bindRow(n, items[i], i); },
