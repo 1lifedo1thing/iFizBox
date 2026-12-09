@@ -546,3 +546,6 @@ html.has-reload :is(.page-body, .sheet-scroll, .search-results, .progress-scroll
 .has-zone { position: relative; }
 .tap-zone { position: absolute; top: 0; bottom: 0; right: 0; width: 92px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .has-zone > button { z-index: 1; }
+/* F504: a package with an update: the gear Modify icon button left of the blue Upgrade (white glyph, as Share) */
+.bar-button.modify-icon-button { min-width: 43px; width: 43px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.bar-button.modify-icon-button::before { content: ""; width: 20px; height: 20px; filter: var(--bar-glyph-emboss); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff'%3E%3Ccircle cx='10' cy='10' r='7.2' stroke-width='3.4' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='10' cy='10' r='4.6' stroke-width='3.6'/%3E%3C/svg%3E") center / 20px no-repeat; }
