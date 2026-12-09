@@ -1364,7 +1364,7 @@ async function install(file, row = null, { copy = false } = {}) {
   if (copy) { // F506: the direct path can't keep both apps; never replace the one on the phone instead
     await showAlert({ title: "Couldn't Install a Copy", message: "A copy is installed through the install queue, which needs a connection to the Signing Server.", buttons: ["OK"] });
     return;
-  }: through the IPA queue's run when the Signing Server answers
+  }
   const name = entry?.options?.name || entry?.name || file.replace(/\.ipa$/i, "");
   await installFromLibrary({ file, name, signed: Boolean(entry?.signed), onInstalled: (r) => {
     if (r?.bundleId) record(r.bundleId, r.name || name, r.version || entry?.version || "", entry?.options?.icon || entry?.icon);
