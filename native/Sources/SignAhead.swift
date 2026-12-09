@@ -290,7 +290,8 @@ enum SignAhead {
                 case .success(let (app, rec)):
                     if let s = spare { try? FileManager.default.removeItem(at: s) } // B337: nothing opens it again
                     var j: [String: Any] = ["bundleId": app.bundleID, "originalBundleId": app.originalBundleID, "name": app.name,
-                                            "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e]
+                                            "version": app.version, "removed": app.removed, "fixedArm64e": app.fixedArm64e,
+                                            "encryptedExtensions": app.encryptedExtensions]
                     if let x = rec.expires { j["expires"] = ISO8601DateFormatter().string(from: x) }
                     if servers.local { j["installed"] = true } // B111: installd has it, no iOS prompt to wait for
                     guard let m = k.mine, let u = URL(string: k.record.url) else { return Apt.reply(c, j, nil) }

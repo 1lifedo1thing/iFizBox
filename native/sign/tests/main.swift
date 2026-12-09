@@ -558,6 +558,26 @@ test("refusals") {
     }
 }
 
+test("F509: an app decrypted but for its extension installs without the extension, and says so") {
+    let profile = try Profile(try fixture("profile.mobileprovision"))
+    let signer = IPASigner(profile: profile, identity: identity)
+    var logged = [String]()
+    signer.log = { logged.append($0) }
+    let out = work.appendingPathComponent("half-decrypted-signed.ipa")
+    let app = try signer.sign(fixtures.appendingPathComponent("half-decrypted.ipa"), to: out)
+    check(app.removed == ["PlugIns/Share.appex"], "removed \(app.removed)")
+    check(app.encryptedExtensions == ["PlugIns/Share.appex|com.apple.widgetkit-extension"], "\(app.encryptedExtensions)")
+    check(logged.contains("Left out PlugIns/Share.appex: encrypted by the App Store (the app itself is decrypted)"), "log \(logged)")
+    let f = try entries(out)
+    check(!f.keys.contains { $0.contains("PlugIns/") }, "no PlugIns left")
+    check(f["Payload/Fixture.app/Fixture"] != nil, "the app is there")
+    // the app's own executable still encrypted: the old error, even with the extension encrypted too
+    do {
+        _ = try signer.sign(fixtures.appendingPathComponent("encrypted.ipa"), to: work.appendingPathComponent("x2.ipa"))
+        check(false, "an encrypted app signed")
+    } catch let e as SignError { check(e.code == "encrypted", "\(e)") }
+}
+
 test("B21: a nested bundle or framework without its executable is sealed as resources, not an error") {
     let profile = try Profile(try fixture("profile.mobileprovision"))
     let signer = IPASigner(profile: profile, identity: identity)
