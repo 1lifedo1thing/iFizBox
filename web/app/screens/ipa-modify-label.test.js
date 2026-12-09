@@ -2,7 +2,7 @@
 // is what's installed: another build or version of the same bundle ID reads Install.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { thisIpaInstalled } from "./myipas.js";
+import { thisIpaInstalled, queuedIdOf, queuedSheet } from "./myipas.js";
 import { trackingSection } from "./altstore.js";
 import { createAppQueue, appNavLabel } from "../core/appqueue.js";
 import { memoryAppStore, pageInstall } from "../core/installed.js";
@@ -35,6 +35,16 @@ test("opened IPA: this file at this version is installed", async () => {
   assert.equal(await thisIpaInstalled(ENTRY, { mode: "jailbreak", native: phone, records }), true);
   assert.equal(await thisIpaInstalled(ENTRY, { mode: "jailbreak", native: phone, records: async () => [] }), false,
     "on the phone some other way");
+});
+
+test("opened IPA: queued, its button's sheet clears it or installs again", async () => {
+  const q = createAppQueue();
+  assert.equal(queuedIdOf(ENTRY.file, q), null);
+  q.add({ id: ID, mode: "install", version: "2.0", library: ENTRY.file });
+  assert.equal(queuedIdOf(ENTRY.file, q), ID);
+  assert.equal(queuedIdOf("Other.ipa", q), null);
+  await queuedSheet(ENTRY.file, { queue: q, sheet: async () => 0 });
+  assert.equal(queuedIdOf(ENTRY.file, q), null);
 });
 
 test("opened IPA: the copy an install saved in My IPAs is the installed one", async () => {

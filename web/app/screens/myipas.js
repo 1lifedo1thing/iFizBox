@@ -132,7 +132,7 @@ export function nav(route) {
     case "browse": return browse.nav(route);
     case "ipa": return { title: DETAILS_TITLE, // B361: the app page's Details, for a file
       // F392: Open when the app is on the phone (Install is then a row of the page)
-      right: { label: barLabel(isInstalled(known.get(p.file))), onClick: () => barTap(p.file) } };
+      right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file))), onClick: () => barTap(p.file) } };
     case "options": return { title: "Sign Options", right: { label: "Save", onClick: (e) => saveOptions(p.file, e.currentTarget) } };
     case "userapps": return { title: USERAPPS_TITLE, style: "plain" }; // F374
     case "userapp": return { title: userAppTitle(p.id) };
@@ -752,7 +752,15 @@ export async function deleteMany(es, { sheet = showActionSheet, isSite = site(),
 
 // ---- F392: the IPA's page: Open in the bar when its app is on the phone, else Install ------------------------------
 
-const barLabel = (installed) => (installed ? "Open" : "Install");
+const barLabel = (installed, queued = false) => (queued ? "Modify" : installed ? "Open" : "Install");
+// B569: Modify while this file is queued, as an app page's button: the queued job's ID, or null.
+export const queuedIdOf = (file, queue = appQueue) => queue.list().find((j) => j.library === file)?.id ?? null;
+export async function queuedSheet(file, { queue = appQueue, sheet = showActionSheet, again = install } = {}) {
+  const id = queuedIdOf(file, queue);
+  const i = await sheet({ title: shownName(known.get(file) ?? { file }), buttons: ["Clear", "Install"] });
+  if (i === 0) queue.clear(id);
+  else if (i === 1) await again(file);
+}
 // B569: only when this exact file and version is what's installed (core/exactipa.js), from the last answer
 // (pageState): another build or version of the same bundle ID reads Install.
 const exact = new Map(); // file -> bool
@@ -768,6 +776,7 @@ export async function thisIpaInstalled(entry, { mode = listMode(), native = nati
     signed: mode === "sideload" && typeof native?.call === "function" ? await read(signed) : [] });
 }
 function barTap(file) {
+  if (queuedIdOf(file)) return queuedSheet(file);
   const entry = known.get(file);
   return entry && isInstalled(entry) ? openApp(entry) : install(file);
 }
@@ -1102,7 +1111,11 @@ async function renderIpa(body, route, file) {
   }
   shown.drawn = JSON.stringify({ entry, identity, installed });
   const bar = handleOf(body)?.rightButton();
-  if (bar) bar.textContent = barLabel(installed);
+  if (bar) {
+    const relabel = () => { bar.textContent = barLabel(installed, Boolean(queuedIdOf(file))); };
+    relabel();
+    const off = appQueue.subscribe(() => { if (body.isConnected) relabel(); else off(); }); // B569
+  }
   const installRow = { label: "Install", onClick: () => install(file), chevron: false };
   if (!entry) {
     body.replaceChildren(grouped([{ rows: [{ label: "Not in My IPAs" }], footer: `${file} was deleted or moved.` }]));

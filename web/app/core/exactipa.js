@@ -25,9 +25,8 @@ export function ipaIsInstalled(entry, { id = null, records = [], signed = [], fr
   if ((signed ?? []).some((a) => a?.originalBundleId === id && a.url && mine(a))) return true;
   const rec = (records ?? []).find((r) => r?.id === id);
   if (!rec) return false;
-  const key = String(rec.key ?? "");
-  const ours = key.startsWith(LIBRARY) ? names(key, entry.file) : Boolean(from);
-  return ours && sameVersion(rec.version, entry.version);
+  const key = String(rec.key ?? ""); // any other record can't say which file it was
+  return key.startsWith(LIBRARY) && names(key, entry.file) && sameVersion(rec.version, entry.version);
 }
 
 function copies(storage) {
