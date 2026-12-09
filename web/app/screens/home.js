@@ -893,7 +893,7 @@ function renderHelp(body) {
       header: "Jailbreaking",
       // ponytail: the site isn't up yet; drop "Coming Soon" once it is.
       rows: [{ label: "jailbreakme.dev", detail: "Coming Soon", chevron: true, onClick: () => window.open(JAILBREAK_INFO_URL, "_blank", "noopener") }],
-      footer: "Which jailbreak works on your iPhone and iOS version, and how to run it.",
+      footer: "A throwback to the old JailbreakMe look, for jailbreaks still to come.",
     },
     {
       header: "Before You Upgrade iOS",
@@ -911,7 +911,6 @@ const THANKS = [
   ["Procursus", "GitHub", "https://github.com/ProcursusTeam", "ProcursusTeam", "For the bootstrap today's jailbreaks run on."],
   ["Dopamine", "@opa334dev", "https://x.com/opa334dev", "opa334", "opa334 and team, for the iOS 15 and 16 jailbreak."],
   ["palera1n", "@palera1n", "https://x.com/palera1n", "palera1n", "For the checkm8 jailbreak."],
-  ["Calif", "@calif_io", "https://x.com/calif_io", "califio", "For the iOS 27.0.1 exploit."],
 ];
 
 // Credits / Thank You (Cydia's credits.html: who it thanks), with what iFizBox is and its version.
