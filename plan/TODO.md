@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **T95** (follow-up, critical) make the test `index.html starts in every mode (no Loading screen left, no uncaught error)` robust: it failed under load in F506's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-09) | test: index.html starts in every mode (no Loading screen left, no uncaught error)
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)

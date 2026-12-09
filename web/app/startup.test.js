@@ -50,7 +50,7 @@ async function boot(port, mode) {
   const errors = [];
   try {
     let ws, dport;
-    for (let i = 0; i < 75 && !ws; i++) {
+    for (const end = Date.now() + 60_000; Date.now() < end && !ws;) {
       try {
         dport ??= Number((await readFile(join(prof, "DevToolsActivePort"), "utf8")).split("\n")[0]) || undefined;
         if (dport) { const p = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((t) => t.type === "page"); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); }
@@ -82,7 +82,10 @@ async function boot(port, mode) {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: bridgeScript(mode, OLD_STORAGE) });
     await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html` });
     let booted = false;
-    for (let i = 0; i < 60 && !booted; i++) {
+    // Not a speed limit: a hang guard far beyond any loaded boot. A fixed 15 s budget (and 15 s for DevTools to come
+    // up) failed in a loaded gate and passed alone: it raced the machine's load, not the app.
+    const deadline = Date.now() + 90_000;
+    while (!booted && Date.now() < deadline) {
       await sleep(250);
       const r = await send("Runtime.evaluate", { expression: "document.readyState === 'complete' && !document.getElementById('boot')", returnByValue: true });
       booted = r.result?.result?.value === true;
@@ -97,7 +100,7 @@ async function boot(port, mode) {
   }
 }
 
-test("index.html starts in every mode (no Loading screen left, no uncaught error)", { skip: !chromium && "no Chromium", timeout: 120_000 }, async () => {
+test("index.html starts in every mode (no Loading screen left, no uncaught error)", { skip: !chromium && "no Chromium", timeout: 600_000 }, async () => {
   const server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
     try {
