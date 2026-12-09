@@ -542,7 +542,9 @@ async function reloadInstalled() {
 // `wait` false (B567, catalog.partial): from what the worker has now, with sources still loading.
 const askWith = (wait) => async (op, args) => {
   await deviceReady; // F382
-  if (wait) await (running ?? ready());
+  const load = running ?? ready();
+  if (wait) await load;
+  else load.catch(() => {}); // B568: starts the first load, waits for none
   await sendStatus();
   if (!hiddenSent) {
     hiddenSent = true;
@@ -642,12 +644,12 @@ function installCounts(now = Date.now()) {
 const DEPICTION_CAP = 100, DEPICTION_PARALLEL = 4, DEPICTION_WAIT = 4000;
 const depictionKept = new Map(); // id -> [average, count] | null
 const depictionBusy = new Set();
-async function depictionRatings(rows, ours, sort) {
+async function depictionRatings(rows, ours, sort, q) {
   const { ratingOf } = sort;
   const ids = [...new Set(rows.map((r) => r.id))].filter((id) => !ratingOf(ours, id) && !depictionKept.has(id) && !depictionBusy.has(id)).slice(0, DEPICTION_CAP);
   if (ids.length) {
-    const queue = (await ask("depictionUrls", [ids])).filter(([id]) => !depictionKept.has(id));
-    for (const id of ids) if (!queue.some(([q]) => q === id)) depictionKept.set(id, null);
+    const queue = (await q("depictionUrls", [ids])).filter(([id]) => !depictionKept.has(id));
+    for (const id of ids) if (!queue.some(([queued]) => queued === id)) depictionKept.set(id, null);
     queue.forEach(([id]) => depictionBusy.add(id));
     const work = async () => {
       for (let one = queue.shift(); one; one = queue.shift()) {
@@ -663,15 +665,15 @@ async function depictionRatings(rows, ours, sort) {
   for (const r of rows) if (depictionKept.get(r.id)) found[r.id] = depictionKept.get(r.id);
   return sort.withDepiction(ours, found);
 }
-async function refineByRating(rows, { sort, ...filters }) {
+async function refineByRating(rows, { sort, ...filters }, q) {
   // loaded only now: one module fewer at startup (app.js's import cap)
-  const [out, ours, mod] = await Promise.all([ask("refine", [rows, filters]), reviewRatings(), import("./core/ratingsort.js")]);
-  return mod.rankByRating(out, await depictionRatings(out, ours, mod).catch(() => ours));
+  const [out, ours, mod] = await Promise.all([q("refine", [rows, filters]), reviewRatings(), import("./core/ratingsort.js")]);
+  return mod.rankByRating(out, await depictionRatings(out, ours, mod, q).catch(() => ours));
 }
 // F455: the App Store's stars for the IPA apps (Popular's third tier): the Worker on the site, Apple itself in the app.
 let storeLoader = null;
-async function storeRatings() {
-  const ids = await ask("storeCandidates");
+async function storeRatings(q) {
+  const ids = await q("storeCandidates");
   if (!ids.length) return {};
   storeLoader ??= import("./core/applookup.js").then((m) => {
     const backend = getBackend(), direct = backend.kind !== "http";
@@ -680,18 +682,86 @@ async function storeRatings() {
   });
   return (await storeLoader)(ids, RATINGS_WAIT);
 }
-async function popularByRating(opts) {
+async function popularByRating(opts, q) {
   const [ours, installs] = await Promise.all([reviewRatings(), installCounts()]);
   const mod = await import("./core/ratingsort.js");
-  const wide = await ask("popular", [{ ...opts, limit: 200, ratings: ours, installs }]);
-  const [ratings, store] = await Promise.all([depictionRatings(wide, ours, mod).catch(() => ours), storeRatings().catch(() => ({}))]);
-  return ask("popular", [{ ...opts, ratings, installs, store }]);
+  const wide = await q("popular", [{ ...opts, limit: 200, ratings: ours, installs }]);
+  const [ratings, store] = await Promise.all([depictionRatings(wide, ours, mod, q).catch(() => ours), storeRatings(q).catch(() => ({}))]);
+  return q("popular", [{ ...opts, ratings, installs, store }]);
+}
+
+// What a package page, Search and Browse ask, through `q` (B568).
+function pageReads(q) {
+  return {
+    sections: (key = ALL, opts) => q("sections", opts ? [key, opts] : [key]),
+    list: (key = ALL, section = ALL) => q("list", [key, section]),
+    search: (text, filters) => q("search", filters ? [text, filters] : [text]), // F35: core/catalog.js search filters
+    author: (name) => q("author", [name]),
+    categories: () => q("categories"), // F46: Home's Browse (core/catalog.js)
+    browse: (category) => q("browse", [category]),
+    popular: (opts) => popularByRating(opts, q), // F450: best rated first
+    // F124, Browse's lists (core/catalog.js): Free Apps / Tweaks / Themes, Featured (refs [{ key, id }]), and New or
+    // Recently Updated (`kind` "new" | "updated") from the Changes tab's records; with no IndexedDB, from the
+    // sources' own version dates only.
+    free: (kind) => q("free", [kind]),
+    featured: (refs) => q("featured", [refs]),
+    collection: (id) => q("collection", [id]), // F154: Browse's Collections (core/catalog.js COLLECTIONS)
+    refine: (rows, opts) => (opts?.sort === "rating" ? refineByRating(rows, opts, q) // F450
+      : q("refine", opts ? [rows, opts] : [rows])), // F426b: a list's filters and sort (core/catalog.js refine)
+    fresh: async (kind, now = Date.now()) => {
+      const rows = await q("list", [ALL, ALL]);
+      const store = await seen();
+      const records = store ? await store.all()
+        : (await q("versions", [])).filter((v) => Number.isFinite(v[3])).map(([, id, version, date]) => ({ id, version, first: date, date }));
+      return freshLists(records, rows, { now })[kind] ?? [];
+    },
+    package: (id, key = ALL) => q("package", [id, key]),
+    history: (id, key = ALL) => q("history", [id, key]), // F29: Version History (core/catalog.js history)
+    altSource: (key) => q("altSource", [key]),
+    deps: (id, key = ALL) => q("deps", [id, key]), // F18: plain-language dependency problems (core/deps.js)
+  };
+}
+
+// B568: a screen without waiting for the slowest source. `read()` (through catalog.partial) is asked once the load is
+// over or has taken EARLY_READ_MS, again each time more sources land and when it ends; `show(answer)` draws each answer
+// that differs from the one drawn. While sources are still out an answer `has` turns down is not drawn (the loading
+// rows stay); `alive()` false stops the redraws. -> settles at the first draw.
+const EARLY_READ_MS = 150;
+function live(read, show, { has = (x) => x?.length > 0, alive = () => true } = {}) {
+  return new Promise((resolve, reject) => {
+    let over = false, failed = null, drawn = null, wake = () => {};
+    const off = catalog.onPartial(() => wake());
+    const done = Promise.resolve(catalog.ensure()).catch((e) => { failed = e; }).then(() => { over = true; wake(); });
+    const follow = async () => {
+      await Promise.race([done, new Promise((r) => setTimeout(r, EARLY_READ_MS))]);
+      for (;;) {
+        const woke = new Promise((r) => { wake = r; });
+        const last = over;
+        if (failed && drawn === null) throw failed;
+        const got = await read();
+        if (drawn !== null && !alive()) return;
+        if (last || has(got)) {
+          const now = JSON.stringify(got) ?? "";
+          if (now !== drawn) { drawn = now; await show(got); resolve(); }
+        }
+        if (last) return;
+        await woke;
+      }
+    };
+    follow().then(resolve, reject).finally(off);
+  });
+}
+
+// B568: the first answer of `read()` that `has` accepts, or what it says once the load is over.
+async function soon(read, has = Boolean) {
+  let answer;
+  await live(read, (got) => { answer = got; }, { has, alive: () => false });
+  return answer;
 }
 
 export const catalog = {
   ensure: () => (first = ensure()),
   status: (key) => loaded.get(key) ?? null,
-  sections: (key = ALL, opts) => ask("sections", opts ? [key, opts] : [key]),
   setHidden,
   setHiddenAuthors,
   setBlocked, // F226
@@ -701,46 +771,25 @@ export const catalog = {
   setDevice,
   setFilters, // F382
   setIpaInfo, // F160
-  list: (key = ALL, section = ALL) => ask("list", [key, section]),
-  search: (q, filters) => ask("search", filters ? [q, filters] : [q]), // F35: core/catalog.js search filters
-  author: (name) => ask("author", [name]),
-  categories: () => ask("categories"), // F46: Home's Browse (core/catalog.js)
-  browse: (category) => ask("browse", [category]),
-  popular: (opts) => popularByRating(opts), // F450: best rated first
-  // F124, Browse's lists (core/catalog.js): Free Apps / Tweaks / Themes, Featured (refs [{ key, id }]), and New or
-  // Recently Updated (`kind` "new" | "updated") from the Changes tab's records; with no IndexedDB, from the
-  // sources' own version dates only.
-  free: (kind) => ask("free", [kind]),
-  featured: (refs) => ask("featured", [refs]),
-  collection: (id) => ask("collection", [id]), // F154: Browse's Collections (core/catalog.js COLLECTIONS)
-  refine: (rows, opts) => (opts?.sort === "rating" ? refineByRating(rows, opts) // F450
-    : ask("refine", opts ? [rows, opts] : [rows])), // F426b: a list's filters and sort (core/catalog.js refine)
   roulette: (opts) => ask("roulette", opts ? [opts] : []), // F154: Tweak Roulette's pool (core/catalog.js roulettePool)
-  fresh: async (kind, now = Date.now()) => {
-    const rows = await ask("list", [ALL, ALL]);
-    const store = await seen();
-    const records = store ? await store.all()
-      : (await ask("versions", [])).filter((v) => Number.isFinite(v[3])).map(([, id, version, date]) => ({ id, version, first: date, date }));
-    return freshLists(records, rows, { now })[kind] ?? [];
-  },
-  package: (id, key = ALL) => ask("package", [id, key]),
   // B417: package() from what the worker has now, without waiting for a load (a refresh, the launch's) to end; null
   // where it has none yet. Installed's rows open with it and ask package() for the answer that stands.
   peekPackage: (id, key) => Promise.resolve().then(() => getParser().catalog("package", [id, key])).catch(() => null),
   // B562: an installed app's own entry in its source (core/catalog.js appPackage), and peekPackage's form of it.
   // F51, B567: appPackage, changes, installed, upgrades (listReads).
   ...listReads(ask),
-  partial: listReads(askWith(false)), // B567: the same, without waiting for a load under way
+  ...pageReads(ask),
+  // B567, B568: the same questions, without waiting for a load under way.
+  partial: { ...listReads(askWith(false)), ...pageReads(askWith(false)) },
+  live,
+  soon,
   loading: () => Boolean(running),
   setLoadTimeout: (ms) => { loadTimeout = ms; }, // for tests
   // B567: called while a load is under way, each time more sources' packages arrived; returns unsubscribe.
   onPartial: (f) => { partialListeners.add(f); return () => partialListeners.delete(f); },
   peekAppPackage: (id, name, key) => Promise.resolve().then(() => getParser().catalog("appPackage", [id, name, key])).catch(() => null),
   shows: (id, key) => ask("shows", [id, key]), // B391: a source's featured banners
-  history: (id, key = ALL) => ask("history", [id, key]), // F29: Version History (core/catalog.js history)
-  altSource: (key) => ask("altSource", [key]),
   has: (names) => ask("has", [names]),
-  deps: (id, key = ALL) => ask("deps", [id, key]), // F18: plain-language dependency problems (core/deps.js)
   aptProblems: (output) => ask("aptProblems", [output]), // N4: apt's refusal in F18's words (Confirm sheet)
   queueInfo: (ids) => ask("queueInfo", [ids]), // N4: { id: { name, restart } } for the install queue
   runInfo: (items) => ask("runInfo", [items]), // F234: links, hashes, sizes and dependencies for the queue run

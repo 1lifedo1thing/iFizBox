@@ -40,12 +40,11 @@ test("B305: RyukGram's Installed row says RyukGram and opens RyukGram's entry, n
   const page = parse(href.slice(href.indexOf("#")));
   assert.deepEqual(browse.pageOf(page), { key: RYUK, page: "package", value: ID });
 
-  const was = { ensure: catalog.ensure, package: catalog.package, history: catalog.history };
+  const was = { ensure: catalog.ensure, partial: catalog.partial };
   const backend = getBackend();
   const sources = backend.sources;
   catalog.ensure = async () => {};
-  catalog.package = async (id, key = ALL) => (id === ID ? PKGS[key] ?? null : null);
-  catalog.history = async () => null;
+  catalog.partial = { ...was.partial, package: async (id, key = ALL) => (id === ID ? PKGS[key] ?? null : null), history: async () => null };
   backend.sources = async () => [{ key: RYUK, url: RYUK.slice(4), name: "RyukSign" }, { key: TESTERS, url: TESTERS.slice(4), name: "AppTesters" }];
   try {
     const body = fakePage();

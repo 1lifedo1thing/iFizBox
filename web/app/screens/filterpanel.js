@@ -110,7 +110,7 @@ export function openFilterPanel({ filters: f, anchor, alive, changed, closed, so
   async function load() {
     try {
       const type = settings.deviceType();
-      const [list, data] = await Promise.all([getBackend().sources(), sectionRows ? null : catalog.sections(ALL)]);
+      const [list, data] = await Promise.all([getBackend().sources(), sectionRows ? null : catalog.partial.sections(ALL)]); // B568
       sources = sourceChoices(list, type, loadOrder());
       if (data) sections = data.sections.map((s) => s.name);
       // A source picked under the other device type, now hidden: back to All Sources.

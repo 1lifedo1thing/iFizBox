@@ -18,9 +18,9 @@ const rows = [
 ];
 
 async function draw(name, found) {
-  const was = { ensure: catalog.ensure, author: catalog.author };
+  const was = { ensure: catalog.ensure, partial: catalog.partial };
   catalog.ensure = async () => {};
-  catalog.author = async (n) => (n === name ? found : []);
+  catalog.partial = { ...was.partial, author: async (n) => (n === name ? found : []) };
   try {
     const page = fakePage();
     const route = { tab: "search", path: [`author:${name}`] };
