@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B578** Credits and Help wording (user 2026-12-09). 1) Remove the Calif row from THANKS in web/app/screens/home.js (it won't be a full jailbreak, so no thanks for the iOS 27.0.1 exploit). 2) The Help page's Jailbreaking group (jailbreakme.dev row): change its footer to say jailbreakme.dev is just a UI throwback to JailbreakMe for future jailbreaks, not a guide to which jailbreak fits your iPhone. One short iOS 6 footer sentence, e.g. 'A throwback to the old JailbreakMe look, for jailbreaks still to come.' Keep the row and Coming Soon. Check: node --test, and smoke shots of Credits and Help (tools/smoke/open.mjs). Add release-notes/<ID>.md. | files: web/app/screens/home.js | model: sonnet
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
