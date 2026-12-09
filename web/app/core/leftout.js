@@ -9,7 +9,6 @@ const KINDS = [
   [/keyboard/i, "keyboards"],
   [/message/i, "Messages"],
   [/watchkit/i, "the Watch app"],
-  [/livenotification|activity/i, "live activities"],
 ];
 
 // "widgets and rich notifications" for the points given (each kind once; "other extensions" for the unknown).

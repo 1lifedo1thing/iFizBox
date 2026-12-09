@@ -343,7 +343,7 @@ class OnDeviceSigner(unittest.TestCase):
         # own missing executable is still refused.
         shutil.copy(os.path.join(ROOT, "web", "fixtures", "missing-exe.ipa"), os.path.join(cls.fx, "missing-exe.ipa"))
         w("noexe.ipa", small_zip({"Payload/X.app/Info.plist": info("a.b", "X"), "Payload/X.app/hello.txt": "hi"}))
-        enc = io.BytesIO(rich_ipa(macho(encrypted=True)))
+        enc = io.BytesIO(rich_ipa(macho(encrypted=True), share=macho(encrypted=True)))  # main and extension encrypted
         w("encrypted.ipa", enc.getvalue())
         # F509: the app's executable decrypted, its extension still encrypted (the usual half-decrypted IPA)
         w("half-decrypted.ipa", rich_ipa(share=macho(encrypted=True), share_point="com.apple.widgetkit-extension"))

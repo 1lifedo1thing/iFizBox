@@ -427,7 +427,7 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
       expires: res.expires ?? r.expires, name: r.job?.name ? r.name : res.name || r.name,
       leftOut: Array.isArray(res.encryptedExtensions) && res.encryptedExtensions.length ? res.encryptedExtensions : undefined });
     if (!helperRow(r)) log(r, "step", `Signed ${label(r)}`);
-    const lo = leftOutLine("Installing", res.encryptedExtensions);
+    const lo = leftOutLine(r.mode === "resign" ? "Re-signing" : "Installing", res.encryptedExtensions);
     if (lo && !helperRow(r)) log(r, "step", `${label(r)}: ${lo}, encrypted by the App Store`);
     pump();
   }
