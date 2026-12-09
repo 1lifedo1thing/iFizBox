@@ -20,8 +20,9 @@
 //                                            installs an app (F334, signing/browser.js)
 // A note: { id, text, guide } (guide: link to the guide, GUIDE_ROUTE).
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { targetBundleId } from "./websign.js";
+import { targetBundleId, IFIZBOX_ID } from "./websign.js";
 import { KEYS } from "./storagekeys.js";
+import { NAME } from "../brand.js";
 
 export const KEEP_KEY = "keepBundleId";
 export const GUIDE_ID = "keep-bundle-id";
@@ -173,6 +174,15 @@ export const INSTALL_WARNING_BUTTONS = ["Cancel", "Install"];
 export const installWarningText = (warnings) => (Array.isArray(warnings) ? warnings : [])
   .map((w) => String(w ?? "").trim()).filter(Boolean).join("\n\n");
 
+// F508: iFizBox re-signing itself with an explicit profile (not a wildcard) while the ID is kept: its signature's App ID
+// then differs from its bundle ID, and iOS gives it no access to an .ipa opened from Files (OpenRescue.swift).
+export function selfOpenNote(info, { keep = true } = {}) {
+  const f = profileFacts(info);
+  if (!keep || !f || f.wildcard || !f.appId || info?.app?.bundleId !== IFIZBOX_ID) return null;
+  return { id: "self-open", guide: false,
+    text: `An IPA you open from Files will ask to be chosen again, because this signature's App ID differs from ${NAME}'s bundle ID.` };
+}
+
 // Custom Install's Keep Bundle ID group (signing-sheet.js) for a signing.inspect answer: { notes, guide } with the
 // original-app note while the ID is kept (the old way installs a copy beside it, replacing nothing).
 export function sheetNotes(info, { keep = true, installed = false, ours = false, name = "" } = {}) {
@@ -182,6 +192,8 @@ export function sheetNotes(info, { keep = true, installed = false, ours = false,
   if (notify) notes.unshift(notify);
   const orig = keep ? originalNote(who, { installed, ours }) : null;
   if (orig) notes.unshift(orig);
+  const self = selfOpenNote(info, { keep });
+  if (self) notes.push(self);
   return { notes, guide: notes.some((n) => n.guide) };
 }
 

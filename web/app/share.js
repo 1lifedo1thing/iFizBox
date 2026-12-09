@@ -90,7 +90,9 @@ export async function handleShared(url, { native = globalThis.ifizboxNative, ale
 // file iOS handed over does. Cancel, or nothing picked: nothing changes.
 export const PICK_TITLE = "Choose the IPA";
 export const pickText = (name) =>
-  `iOS opened ${name} in ${NAME} but didn't let it read the file. Choose it once more to open it.`;
+  `iOS opened ${name} in ${NAME} but didn't let it read the file. Choose it once more to open it. ` +
+  `It opens straight when ${NAME} is installed with a signature whose App ID matches its bundle ID ` +
+  `(AltStore or SideStore, or Keep Bundle IDs off).`;
 
 async function pickAgain(s, { native, alert }) {
   const { index } = await alert({ title: PICK_TITLE, message: pickText(s.name), buttons: ["Cancel", "Choose"], cancel: 0 });
