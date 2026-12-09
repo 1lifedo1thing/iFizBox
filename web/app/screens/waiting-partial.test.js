@@ -1,4 +1,4 @@
-// B571: an AltStore source's own page, Wish List and Add Tweaks' sources don't wait for the slowest source: they open
+// B571, B572: an AltStore source's own page, Wish List and Add Tweaks' sources don't wait for the slowest source: they open
 // with the rows the loaded sources have and draw again as the rest land.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from "node:test";
@@ -22,6 +22,7 @@ globalThis.document.createElement = (tag) => {
 
 const { getBackend } = await import("../backend.js");
 
+globalThis.innerWidth = 320;
 const key = (n) => `alt:https://example.test/${n}.json`;
 const uri = (n) => `https://example.test/${n}.json`;
 const body = (n) => JSON.stringify({ name: n, identifier: `test.${n}`, apps: [{ name: `App ${n}`,
@@ -72,4 +73,47 @@ test("Wish List opens with the rows it has, then draws the source that lands", a
 
 test("Add Tweaks' source list answers from the loaded sources", async () => {
   assert.equal(await ended(sourceTweakRows()), true);
+});
+
+// B572: a row's hold menu and its swipe act with the rows the loaded sources have, while "stuck" never answers.
+async function stuckRow() {
+  if (!records.some((r) => r.key === key("slow"))) {
+    records.push({ key: key("slow"), kind: "altstore", uri: uri("slow"), name: "slow", updated: Date.now(), error: null });
+    catalog.ensure();
+    await settle();
+  }
+  backend.queue = () => {};
+  const page = Object.assign(fakePage(), { clientHeight: 800, scrollTop: 0 });
+  const rows = [{ id: "pkg.one", name: "One", key: key("one"), version: "1.0", section: "x" }];
+  const list = browse.packageList(page, { tab: "home", path: [] }, rows);
+  await settle();
+  const row = list.el.querySelector(".pkg-row");
+  row._.a.setAttribute("href", "#/x");
+  Object.defineProperty(row, "isConnected", { value: true });
+  row.getBoundingClientRect = () => ({ left: 0, top: 300, width: 320, height: 44, bottom: 344 });
+  return { list, row };
+}
+const touch = (row, x) => ({ target: row, clientX: x, clientY: 10, pointerId: 1, isPrimary: true, button: 0 });
+
+test("a row's hold menu opens at once while a source never answers", async () => {
+  const { list, row } = await stuckRow();
+  assert.equal(catalog.loading(), true);
+  list.el.fire("pointerdown", touch(row, 100));
+  await new Promise((r) => setTimeout(r, 1200));
+  const menu = globalThis.document.body.children.find((c) => c.className === "menu" || /menu/.test(c.className ?? ""));
+  assert.ok(menu, "the hold menu is up");
+  list.el.fire("pointerup", touch(row, 100));
+});
+
+test("a row's swipe queues it at once while a source never answers", async () => {
+  const { installQueue } = await import("../queue.js");
+  const { list, row } = await stuckRow();
+  list.el.fire("pointerdown", touch(row, 300));
+  await settle();
+  list.el.fire("pointermove", touch(row, 285));
+  list.el.fire("pointermove", touch(row, 100));
+  await settle();
+  list.el.fire("pointerup", touch(row, 100));
+  await settle();
+  assert.ok(installQueue.get("pkg.one"), "the swipe queued the row");
 });

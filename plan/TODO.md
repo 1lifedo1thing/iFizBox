@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B572** Rows still wait for the slowest source in their hold menu and swipe while sources load (left over from B571). Make both use catalog.live / catalog.partial as Details does (B568), so they act at once with the rows they have. Check: node --test with a source that never resolves (hold menu and swipe both open); the swipe is a gesture, so also screenshots on the iPhone 7 mid-swipe and after it. | files: web/app/screens/browse.js, web/app/screens/waiting-partial.test.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
