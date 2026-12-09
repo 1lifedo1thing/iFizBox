@@ -1621,8 +1621,14 @@ import { fileURLToPath } from "node:url";
   assert.equal(rateOf({ HOST_RATE: "3" }, "host"), 3);
   assert.equal(rateOf({ HOST_RATE: "x" }, "host"), 10);
   // the Nth request in a minute gets 429, per route and per address, defaults as shipped
+  // The limits count by the clock's minute: one that turns mid-count starts it again, so start with room left in it.
+  const roomInMinute = async () => {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 20_000) await new Promise((ok) => setTimeout(ok, left + 50));
+  };
   for (const [route, path, init] of [["fetch", fetchPath, () => ({})], ["host", "/sign/host?bundleid=com.ryha.ifizbox&version=1&title=X", hostInit],
     ["upload", uploadPath, () => ({ method: "POST" })]]) {
+    await roomInMinute();
     const n = ROUTE_LIMITS[route].rate, ip = `198.51.100.${n}`;
     for (let i = 0; i < n; i++) assert.notEqual((await call(path, ip, init())).status, 429, `${route} #${i + 1}`);
     const r = await call(path, ip, init());
@@ -1667,6 +1673,7 @@ import { fileURLToPath } from "node:url";
     });
     const get = (path, headers = {}, method = "GET") => fetch(`http://127.0.0.1:${port}${path}`, { method, headers, signal: AbortSignal.timeout(15000) });
     // a proxy on this machine: its X-Forwarded-For entry (the last) is the address
+    await roomInMinute();
     const statuses = [];
     for (let i = 0; i < 4; i++) statuses.push((await get(fetchPath, { "X-Forwarded-For": `10.0.0.${i}, 198.51.100.40` })).status);
     assert.deepEqual(statuses.map((s) => s === 429), [false, false, false, true]);

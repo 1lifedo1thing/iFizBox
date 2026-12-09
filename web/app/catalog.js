@@ -79,12 +79,11 @@ async function packagesText(source, arch) {
 
 // F302: a Tweak Source (the sideload build): rootless and rootful tweaks both go into an app, so a dist repo's index
 // is read for iphoneos-arm64 and iphoneos-arm (BigBoss has only the latter); a flat repo has one index for both.
+const tweakArches = (source) => (String(source.dist || "./").endsWith("/") ? ["iphoneos-arm64"] : ["iphoneos-arm64", "iphoneos-arm"]);
 async function tweakPackagesText(source) {
-  const flat = String(source.dist || "./").endsWith("/");
-  const arches = flat ? ["iphoneos-arm64"] : ["iphoneos-arm64", "iphoneos-arm"];
   const parts = [];
   let root = null, firstError = null;
-  for (const a of arches) {
+  for (const a of tweakArches(source)) {
     try {
       const r = await packagesText(source, a);
       root = r.root;
@@ -105,15 +104,15 @@ function seen() {
   return (seenStore ??= openSeenStore().catch(() => null));
 }
 
-async function recordSeen() {
+// `now`: the pass's own time, so a load filed in several goes still counts as one refresh. -> how many were new.
+async function recordSeen(now) {
   try {
     const store = await seen();
-    if (!store) return;
+    if (!store) return 0;
     const triples = await getParser().catalog("versions", []);
-    const added = await recordRefresh(store, triples, Date.now());
-    if (added) for (const f of changeListeners) f();
+    return await recordRefresh(store, triples, now);
   } catch {
-    // Changes is a nicety: a failed write only means the next refresh files these instead
+    return 0; // Changes is a nicety: a failed write only means the next refresh files these instead
   }
 }
 
@@ -128,40 +127,114 @@ async function altText(source) {
     // a broken cache only costs a fetch
   }
   const text = await getBackend().text(source.uri);
-  db?.put(cacheKey, text).catch(() => {});
-  return text;
+  return text; // kept by loadSource once it parsed, so a broken answer never replaces the last good copy
 }
 
-async function loadSource(source, arch, sig, { tweaks = false } = {}) {
-  if (isAltKey(source.key)) {
-    // F16a: a source only its own app can read (an encrypted GBox one) has no apps to load: its page says why.
-    if (source.unsupported) {
-      await getParser().catalog("remove", [source.key]);
-      loaded.set(source.key, { sig, count: 0, error: source.unsupported });
-      return;
+// B567: the copy stored from a source's last load, however old: { text, root, fresh } (`fresh`: still newer than
+// its last refresh) or null.
+async function storedCopy(source, arch, { tweaks }) {
+  const db = await indexCache();
+  if (!db) return null;
+  const since = source.updated ?? 0;
+  try {
+    if (isAltKey(source.key)) {
+      const hit = await db.get(`altstore:${source.uri}`);
+      return hit ? { text: hit.value, root: null, fresh: hit.savedAt >= since } : null;
     }
-    // The candidate is the newest version this phone's iOS runs (core/altstore.js), so the iOS is in the signature.
-    // F16a: the record's `format` (Scarlet, ESign, GBox…) picks the reader in the worker.
-    try {
-      // F178: the jailbreak app never lists the lite iFizBox IPA (core/appoffer.js hiddenAltApps).
-      const count = await getParser().catalog("loadAlt", [source.key, undefined, device?.device.ios ?? null, source.format ?? null, hiddenAltApps(detectMode())], await altText(source));
-      loaded.set(source.key, { sig, count, error: null });
-    } catch (e) {
-      loaded.set(source.key, { sig, count: loaded.get(source.key)?.count ?? 0, error: e?.message || String(e) });
+    if (isGithubSource(source)) {
+      const hit = await db.get(`github:${source.uri}`);
+      return hit ? { ...hit.value, fresh: false } : null;
     }
+    const parts = [];
+    let root = null, fresh = true;
+    for (const a of tweaks ? tweakArches(source) : [arch]) {
+      const layout = repoLayout(source, a);
+      for (const file of layout.packages) {
+        const hit = await db.get(`packages:${file.slice(0, -"Packages".length)}`);
+        if (hit) { parts.push(hit.value); root = layout.root; }
+        fresh &&= Boolean(hit) && hit.savedAt >= since;
+      }
+    }
+    return parts.length ? { text: parts.join("\n\n"), root, fresh } : null;
+  } catch {
+    return null; // a broken cache only costs a fetch
+  }
+}
+
+// What the worker has packages for (a load that worked), whatever happened since.
+const held = new Set();
+
+// The candidate is the newest version this phone's iOS runs (core/altstore.js), so the iOS is in the signature.
+// F16a: the record's `format` (Scarlet, ESign, GBox…) picks the reader in the worker.
+// F178: the jailbreak app never lists the lite iFizBox IPA (core/appoffer.js hiddenAltApps).
+async function parseSource(source, arch, { text, root }, { tweaks }) {
+  const count = isAltKey(source.key)
+    ? await getParser().catalog("loadAlt", [source.key, undefined, device?.device.ios ?? null, source.format ?? null, hiddenAltApps(detectMode())], text)
+    : await getParser().catalog("load", [source.key, undefined, root, arch, ...(tweaks ? [{ tweaks: true }] : [])], text);
+  held.add(source.key);
+  return count;
+}
+
+// `current()`: false once a later look at the source list asked for this source again (its answer wins).
+// `landed()`: the worker has new packages.
+async function loadSource(source, arch, sig, { tweaks = false, current = () => true, landed = () => {} } = {}) {
+  // F16a: a source only its own app can read (an encrypted GBox one) has no apps to load: its page says why.
+  if (isAltKey(source.key) && source.unsupported) {
+    await getParser().catalog("remove", [source.key]);
+    held.delete(source.key);
+    loaded.set(source.key, { sig, count: 0, error: source.unsupported });
+    return;
+  }
+  // The last refresh found nothing for this arch (Telesphoreo's Release lists no arm64): nothing to fetch.
+  const empty = !isAltKey(source.key) && !tweaks && source.count === 0 && !source.error;
+  // B567: the stored copy first, so a fetch that hangs or fails leaves the source listed as it last was.
+  if (!empty && !held.has(source.key)) {
+    const copy = await storedCopy(source, arch, { tweaks });
+    if (copy && !copy.fresh && current()) {
+      try {
+        const count = await parseSource(source, arch, copy, { tweaks });
+        if (!current()) return;
+        loaded.set(source.key, { sig: null, count, error: null });
+        landed();
+      } catch {
+        // a copy that no longer parses: the fetch below replaces it
+      }
+    }
+  }
+  // B567: a source whose last refresh failed keeps what it has: asking it again would only wait on it again.
+  if (source.error && held.has(source.key)) {
+    loaded.set(source.key, { sig, count: loaded.get(source.key)?.count ?? 0, error: null });
     return;
   }
   try {
-    // The last refresh found nothing for this arch (Telesphoreo's Release lists no arm64): nothing to fetch.
-    const empty = !tweaks && source.count === 0 && !source.error;
+    let got;
+    if (isAltKey(source.key)) got = { text: await altText(source), root: null };
     // F304: a GitHub repo's releases (core/github.js) stand in for a Packages index.
-    const { text, root } = empty ? { text: "", root: null } : isGithubSource(source) ? await githubSourceText(getBackend(), source)
+    else got = empty ? { text: "", root: null } : isGithubSource(source) ? await githubSourceText(getBackend(), source)
       : tweaks ? await tweakPackagesText(source) : await packagesText(source, arch);
-    const count = await getParser().catalog("load", [source.key, undefined, root, arch, ...(tweaks ? [{ tweaks: true }] : [])], text);
+    if (!current()) return;
+    const count = await parseSource(source, arch, got, { tweaks });
+    if (!current()) return;
     loaded.set(source.key, { sig, count, error: null });
+    const db = await indexCache();
+    if (isAltKey(source.key)) keepAlt(db, source, got.text);
+    else if (!empty && isGithubSource(source)) db?.put(`github:${source.uri}`, { text: got.text, root: got.root }).catch(() => {});
+    landed();
   } catch (e) {
+    if (!current()) return;
     // Keep what the worker had (if anything) and say why on the source's Sections page.
     loaded.set(source.key, { sig, count: loaded.get(source.key)?.count ?? 0, error: e?.message || String(e) });
+  }
+}
+
+// An AltStore JSON that parsed is stored, unless it came from the store already (then its age stays).
+async function keepAlt(db, source, text) {
+  try {
+    const key = `altstore:${source.uri}`;
+    const hit = await db?.get(key);
+    if (hit?.value !== text || hit.savedAt < (source.updated ?? 0)) await db?.put(key, text);
+  } catch {
+    // a broken cache only costs a fetch
   }
 }
 
@@ -177,35 +250,103 @@ export function loadFailures(sources, results) {
   return out;
 }
 
+// B567: sources that landed while others are still out are filed and told (onPartial) after this long, together.
+const PARTIAL_MS = 100;
+const partialListeners = new Set();
+const wanted = new Map(); // source key -> the signature last asked for
+let rescan = null; // the pass in flight, told to look at the source list again
+// A load waits this long for a source, then ends without it; an answer that comes later still counts.
+let loadTimeout = 60_000;
+
+// -> `load`, or after loadTimeout the source marked as not answering.
+function giveUpOn(load, key, sig, current) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      if (current()) {
+        loaded.set(key, { sig, count: loaded.get(key)?.count ?? 0, error: "Not Responding" });
+        load.then(async () => {
+          if (current() && await recordSeen(Date.now())) for (const f of changeListeners) f();
+        }).catch(() => {});
+      }
+      resolve();
+    }, loadTimeout);
+    timer?.unref?.();
+  });
+  return Promise.race([load, late]).finally(() => clearTimeout(timer));
+}
+
 async function run() {
-  const arch = getArch();
-  const sources = await getBackend().sources();
-  const keys = new Set(sources.map((s) => s.key));
-  for (const key of [...loaded.keys()]) {
-    if (!keys.has(key)) {
-      loaded.delete(key);
-      await getParser().catalog("remove", [key]);
-    }
-  }
+  const now = Date.now();
+  const pending = new Map(); // source key -> its load
+  let sources = [];
   let reloaded = false;
-  const tried = []; // F456: the sources loaded this pass
-  // F37: a phone without a jailbreak sees AltStore sources only; APT ones aren't fetched until the type changes.
-  const appsOnly = device?.device.jailbreak === "none";
-  // F302: except in the sideload app, where APT sources are Tweak Sources: their injectable tweaks only.
-  const tweakSources = appsOnly && detectMode() === "sideload";
-  await Promise.all(sources.map((s) => {
-    const tweaks = tweakSources && !isAltKey(s.key);
-    if (appsOnly && !isAltKey(s.key) && !tweaks) return null;
-    const sig = signature(s, arch) + (isAltKey(s.key) ? `|${device?.device.ios ?? ""}` : "") + (tweaks ? "|tweaks" : "");
-    if (loaded.get(s.key)?.sig === sig) return null;
-    reloaded = true;
-    tried.push(s);
-    return loadSource(s, arch, sig, { tweaks });
-  }));
-  const bad = loadFailures(tried, loaded); // F456: said once: a source isn't loaded again until it changes
-  if (bad.length) for (const f of [...failListeners]) { try { f(bad); } catch { /* the load itself stands */ } }
+  let tweakSources = false;
+  let added = 0;
+  let filing = Promise.resolve();
+  let timer = null;
+  let told = false;
+  const file = () => (filing = filing.then(async () => { added += await recordSeen(now); }));
+  const tell = () => { for (const f of [...partialListeners]) { try { f(); } catch { /* one listener's error stops no other */ } } };
+  const landed = () => {
+    timer ??= setTimeout(() => {
+      timer = null;
+      file().then(() => { if (pending.size) { told = true; tell(); } });
+    }, PARTIAL_MS);
+  };
+  const scan = async () => {
+    const arch = getArch();
+    sources = await getBackend().sources();
+    const keys = new Set(sources.map((s) => s.key));
+    for (const key of new Set([...loaded.keys(), ...pending.keys()])) {
+      if (!keys.has(key)) {
+        loaded.delete(key);
+        held.delete(key);
+        wanted.delete(key);
+        pending.delete(key);
+        await getParser().catalog("remove", [key]);
+      }
+    }
+    // F37: a phone without a jailbreak sees AltStore sources only; APT ones aren't fetched until the type changes.
+    const appsOnly = device?.device.jailbreak === "none";
+    // F302: except in the sideload app, where APT sources are Tweak Sources: their injectable tweaks only.
+    tweakSources = appsOnly && detectMode() === "sideload";
+    for (const s of sources) {
+      const tweaks = tweakSources && !isAltKey(s.key);
+      if (appsOnly && !isAltKey(s.key) && !tweaks) continue;
+      const sig = signature(s, arch) + (isAltKey(s.key) ? `|${device?.device.ios ?? ""}` : "") + (tweaks ? "|tweaks" : "");
+      if (loaded.get(s.key)?.sig === sig || (pending.has(s.key) && wanted.get(s.key) === sig)) continue;
+      reloaded = true;
+      wanted.set(s.key, sig);
+      const current = () => wanted.get(s.key) === sig;
+      const job = giveUpOn(loadSource(s, arch, sig, { tweaks, current, landed }), s.key, sig, current).then(() => {
+        if (!current()) return;
+        const bad = loadFailures([s], loaded); // F456: said once: a source isn't loaded again until it changes
+        if (bad.length) for (const f of [...failListeners]) { try { f(bad); } catch { /* the load itself stands */ } }
+      }).finally(() => { if (pending.get(s.key) === job) pending.delete(s.key); });
+      pending.set(s.key, job);
+    }
+  };
+  // A call to ensure() while this pass runs looks again, so a source that changed meanwhile doesn't wait behind one
+  // that hangs; a load it replaces is no longer waited for.
+  let wake = null;
+  const first = scan();
+  let scanning = first;
+  rescan = () => { scanning = scanning.then(scan).catch(() => {}); wake?.(); };
+  await first;
+  for (;;) {
+    const woke = new Promise((resolve) => { wake = resolve; });
+    let seenScan;
+    do { seenScan = scanning; await seenScan; } while (seenScan !== scanning);
+    if (!pending.size) break;
+    await Promise.race([woke, ...pending.values()]);
+  }
+  rescan = null;
+  clearTimeout(timer);
   if (tweakSources) await watchTweakIndex(reloaded ? sources.filter((s) => !isAltKey(s.key)) : []); // B377
-  if (reloaded) await recordSeen();
+  if (reloaded) await file();
+  if (added) for (const f of changeListeners) f();
+  if (told) tell();
   if (reloaded) fireLoaded();
   return sources;
 }
@@ -221,7 +362,9 @@ function fireLoaded() {
 // Loads whatever changed since the last call (new, removed or refreshed sources, or a new arch). Calls made
 // while one runs share it.
 function ensure() {
-  if (!running) running = run().finally(() => { running = null; });
+  if (!running) running = run().finally(() => { running = null; rescan = null; });
+  else if (rescan) rescan();
+  else return running.then(ensure); // the pass is closing: what changed since gets the next one
   return running;
 }
 
@@ -396,9 +539,10 @@ async function reloadInstalled() {
   for (const f of changeListeners) f();
 }
 
-const ask = async (op, args) => {
+// `wait` false (B567, catalog.partial): from what the worker has now, with sources still loading.
+const askWith = (wait) => async (op, args) => {
   await deviceReady; // F382
-  await (running ?? ready());
+  if (wait) await (running ?? ready());
   await sendStatus();
   if (!hiddenSent) {
     hiddenSent = true;
@@ -442,6 +586,34 @@ const ask = async (op, args) => {
   }
   return getParser().catalog(op, args);
 };
+const ask = askWith(true);
+
+// The Changes tab's questions (catalog.changes, installed, upgrades, appPackage), asked through `q`.
+function listReads(q) {
+  const appPackage = (id, name, key) => q("appPackage", [id, name, key]);
+  return {
+    appPackage,
+    // The last 7 days, [{ day, rows: [{ ...row, change: "new" | "updated", seen }] }], newest day first
+    // (core/changes.js dayGroups). B482: plus each remembered app's own source's row where All Sources shows
+    // another source's copy (`own`).
+    changes: async (now = Date.now()) => {
+      const rows = await q("list", [ALL, ALL]);
+      const store = await seen();
+      if (!store) return [];
+      const recs = await withEntries(await apps().then((s) => s.all()).catch(() => []), appPackage); // B562
+      const own = (await Promise.all(ownPicks(rows, recs).map(([key, id]) => q("row", [id, key]).catch(() => null)))).filter(Boolean);
+      return dayGroups(await store.all(), rows, { now, own });
+    },
+    // The installed packages as rows (each with `installed`, its version), or null before a status file came.
+    installed: () => q("installed", []),
+    // { available: [row], ignored: [row] }: installed packages with a newer version on a source (core/installed.js);
+    // `holds` (Ignored Upgrades) go under ignored, and so do the status file's dpkg holds, except in the app, where
+    // `holds` is dpkg's own list already (core/settings.js holds.sync) and newer than the file.
+    // F281: rows at a version set with Ignore This Version go under ignored too (`ignoredVersion: true`).
+    upgrades: async (holds = []) => splitIgnoredVersions(await q("upgrades", [holds, { dpkgHolds: statusSource() !== "native" }]),
+      ignoredVersionMap),
+  };
+}
 
 // F450: the Rating sort. The worker filters (no sort); the stars come from the review server (every rated package in
 // one answer, kept here 5 minutes) and core/ratingsort.js ranks by them, unrated last.
@@ -556,7 +728,13 @@ export const catalog = {
   // where it has none yet. Installed's rows open with it and ask package() for the answer that stands.
   peekPackage: (id, key) => Promise.resolve().then(() => getParser().catalog("package", [id, key])).catch(() => null),
   // B562: an installed app's own entry in its source (core/catalog.js appPackage), and peekPackage's form of it.
-  appPackage: (id, name, key) => ask("appPackage", [id, name, key]),
+  // F51, B567: appPackage, changes, installed, upgrades (listReads).
+  ...listReads(ask),
+  partial: listReads(askWith(false)), // B567: the same, without waiting for a load under way
+  loading: () => Boolean(running),
+  setLoadTimeout: (ms) => { loadTimeout = ms; }, // for tests
+  // B567: called while a load is under way, each time more sources' packages arrived; returns unsubscribe.
+  onPartial: (f) => { partialListeners.add(f); return () => partialListeners.delete(f); },
   peekAppPackage: (id, name, key) => Promise.resolve().then(() => getParser().catalog("appPackage", [id, name, key])).catch(() => null),
   shows: (id, key) => ask("shows", [id, key]), // B391: a source's featured banners
   history: (id, key = ALL) => ask("history", [id, key]), // F29: Version History (core/catalog.js history)
@@ -566,25 +744,6 @@ export const catalog = {
   aptProblems: (output) => ask("aptProblems", [output]), // N4: apt's refusal in F18's words (Confirm sheet)
   queueInfo: (ids) => ask("queueInfo", [ids]), // N4: { id: { name, restart } } for the install queue
   runInfo: (items) => ask("runInfo", [items]), // F234: links, hashes, sizes and dependencies for the queue run
-  // The Changes tab (F51): the last 7 days, [{ day, rows: [{ ...row, change: "new" | "updated", seen }] }],
-  // newest day first (core/changes.js dayGroups).
-  // B482: plus each remembered app's own source's row where All Sources shows another source's copy (`own`).
-  changes: async (now = Date.now()) => {
-    const rows = await ask("list", [ALL, ALL]);
-    const store = await seen();
-    if (!store) return [];
-    const recs = await withEntries(await apps().then((s) => s.all()).catch(() => []), catalog.appPackage); // B562
-    const own = (await Promise.all(ownPicks(rows, recs).map(([key, id]) => ask("row", [id, key]).catch(() => null)))).filter(Boolean);
-    return dayGroups(await store.all(), rows, { now, own });
-  },
-  // The installed packages as rows (each with `installed`, its version), or null before a status file came.
-  installed: () => ask("installed", []),
-  // { available: [row], ignored: [row] }: installed packages with a newer version on a source (core/installed.js);
-  // `holds` (Ignored Upgrades) go under ignored, and so do the status file's dpkg holds, except in the app, where
-  // `holds` is dpkg's own list already (core/settings.js holds.sync) and newer than the file.
-  // F281: rows at a version set with Ignore This Version go under ignored too (`ignoredVersion: true`).
-  upgrades: async (holds = []) => splitIgnoredVersions(await ask("upgrades", [holds, { dpkgHolds: statusSource() !== "native" }]),
-    ignoredVersionMap),
   setStatus,
   reloadInstalled,
   // Whether there is a status file at all, without loading the sources (the launch badge waits on it).
