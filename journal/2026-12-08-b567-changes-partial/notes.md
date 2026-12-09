@@ -20,6 +20,13 @@ Fix:
 - Changes reads without waiting and redraws per landing.
 - AltStore JSON is stored only once it has parsed. GitHub sources now store a copy too.
 
+Spec review found and fixed:
+- A source that never answers left the catalog loading for the whole session. A load now stops waiting after 60 s and marks the source Not Responding; a later answer still counts.
+- An `ensure()` while a load was closing was ignored. It now gets the next load.
+- A replaced load could still write its result. It no longer does.
+
+Screenshots in this folder: `before.png` (only loading rows) and `after.png` (all sources listed).
+
 Reversed on purpose: the earlier rule that Changes holds the list until the fetch ends (tests `changes-b546.test.js`
 removed, `update-alert.test.js` rewritten), because this task asks for the opposite. An app page opened early
 redraws on a newer version.

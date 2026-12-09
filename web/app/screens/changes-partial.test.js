@@ -91,3 +91,15 @@ test("rows arrive one source at a time; a hung and a failed source hold nothing 
   assert.match(results(), /App one renamed/);
   assert.deepEqual(listed(), ["one", "two", "bad"]);
 });
+
+test("a source that never answers doesn't leave the catalog loading for ever", async () => {
+  const { catalog } = await import("../catalog.js");
+  const reported = [];
+  catalog.onLoadFailed((bad) => reported.push(...bad.map((f) => f.title)));
+  assert.equal(catalog.loading(), true);
+  catalog.setLoadTimeout(100);
+  records[3].updated = Date.now() + 3000; // asked again: the first, still unanswered, is no longer waited for
+  await catalog.ensure();
+  assert.equal(catalog.loading(), false);
+  assert.deepEqual(reported, ["stuck"]);
+});

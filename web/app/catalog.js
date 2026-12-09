@@ -193,6 +193,7 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
     if (copy && !copy.fresh && current()) {
       try {
         const count = await parseSource(source, arch, copy, { tweaks });
+        if (!current()) return;
         loaded.set(source.key, { sig: null, count, error: null });
         landed();
       } catch {
@@ -213,6 +214,7 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
       : tweaks ? await tweakPackagesText(source) : await packagesText(source, arch);
     if (!current()) return;
     const count = await parseSource(source, arch, got, { tweaks });
+    if (!current()) return;
     loaded.set(source.key, { sig, count, error: null });
     const db = await indexCache();
     if (isAltKey(source.key)) keepAlt(db, source, got.text);
@@ -253,6 +255,26 @@ const PARTIAL_MS = 100;
 const partialListeners = new Set();
 const wanted = new Map(); // source key -> the signature last asked for
 let rescan = null; // the pass in flight, told to look at the source list again
+// A load waits this long for a source, then ends without it; an answer that comes later still counts.
+let loadTimeout = 60_000;
+
+// -> `load`, or after loadTimeout the source marked as not answering.
+function giveUpOn(load, key, sig, current) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      if (current()) {
+        loaded.set(key, { sig, count: loaded.get(key)?.count ?? 0, error: "Not Responding" });
+        load.then(async () => {
+          if (current() && await recordSeen(Date.now())) for (const f of changeListeners) f();
+        }).catch(() => {});
+      }
+      resolve();
+    }, loadTimeout);
+    timer?.unref?.();
+  });
+  return Promise.race([load, late]).finally(() => clearTimeout(timer));
+}
 
 async function run() {
   const now = Date.now();
@@ -297,7 +319,7 @@ async function run() {
       reloaded = true;
       wanted.set(s.key, sig);
       const current = () => wanted.get(s.key) === sig;
-      const job = loadSource(s, arch, sig, { tweaks, current, landed }).then(() => {
+      const job = giveUpOn(loadSource(s, arch, sig, { tweaks, current, landed }), s.key, sig, current).then(() => {
         if (!current()) return;
         const bad = loadFailures([s], loaded); // F456: said once: a source isn't loaded again until it changes
         if (bad.length) for (const f of [...failListeners]) { try { f(bad); } catch { /* the load itself stands */ } }
@@ -340,8 +362,9 @@ function fireLoaded() {
 // Loads whatever changed since the last call (new, removed or refreshed sources, or a new arch). Calls made
 // while one runs share it.
 function ensure() {
-  if (running) rescan?.();
-  else running = run().finally(() => { running = null; rescan = null; });
+  if (!running) running = run().finally(() => { running = null; rescan = null; });
+  else if (rescan) rescan();
+  else return running.then(ensure); // the pass is closing: what changed since gets the next one
   return running;
 }
 
@@ -709,6 +732,7 @@ export const catalog = {
   ...listReads(ask),
   partial: listReads(askWith(false)), // B567: the same, without waiting for a load under way
   loading: () => Boolean(running),
+  setLoadTimeout: (ms) => { loadTimeout = ms; }, // for tests
   // B567: called while a load is under way, each time more sources' packages arrived; returns unsubscribe.
   onPartial: (f) => { partialListeners.add(f); return () => partialListeners.delete(f); },
   peekAppPackage: (id, name, key) => Promise.resolve().then(() => getParser().catalog("appPackage", [id, name, key])).catch(() => null),
