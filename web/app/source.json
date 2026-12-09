@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.4.7",
+          "date": "2026-12-09T22:24:36Z",
+          "localizedDescription": "Lite installs several apps in a row without the \"refused every connection\" error.\nLite installs apps with App Store encrypted extensions, leaving those extensions out.\nFailed, skipped and cancelled install rows now have a Retry button.\nWaiting install rows with no percent show the striped bar, not a half-full one.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.4.7/iFizBox.ipa",
+          "size": 32671811,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.6",
           "date": "2026-12-09T16:54:16Z",
           "localizedDescription": "Changes shows your updates right away, and the rest of the list slides in as each source loads.\nA slow or failing source no longer leaves Changes, Details, Search or Browse empty or waiting.\nSources shows large icons and icons of sources you have not added, and redraws more smoothly.\nSmaller fixes: an app shows as installed only for the exact IPA and version you installed from it.",
@@ -250,14 +258,6 @@
           "localizedDescription": "With a free Apple ID, this iPhone can connect through LocalDevVPN to install without a computer.\nFree Apple ID setup on the website can find your iPhone's UDID right there and carry on.\nUpdating the app from inside itself keeps your app icon and, on a free Apple ID, your ID.\nApps get updates only from the source you installed them from.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.4/iFizBox.ipa",
           "size": 31872295,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.3",
-          "date": "2026-11-26T19:06:10Z",
-          "localizedDescription": "Sign apps with a free Apple ID: sign in under Installation & Signing > Certificate, refresh weekly.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.3/iFizBox.ipa",
-          "size": 31856517,
           "minOSVersion": "15.0"
         }
       ]
