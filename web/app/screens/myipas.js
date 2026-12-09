@@ -63,7 +63,8 @@ import { NAME } from "../brand.js";
 import { signingPage } from "../core/signingpage.js"; // C15: Installation & Signing in the sideload build
 import { serverReachable } from "../signing/library.js";
 import { libraryJob } from "../core/appqueue.js";
-import { ipaIsInstalled, copySource } from "../core/exactipa.js"; // B569
+import { ipaIsInstalled, copySource, replaceKind } from "../core/exactipa.js"; // B569, F506
+import { addNavIcon } from "../nav/navbar.js"; // F506
 import { queueApp } from "./queue.js";
 import { storedKeep, originalState, originalNote, OLD_WAY_ALERT, OLD_WAY_TEXT } from "../core/keepid.js";
 import { loadStyle } from "../nav/motion.js";
@@ -132,7 +133,7 @@ export function nav(route) {
     case "browse": return browse.nav(route);
     case "ipa": return { title: DETAILS_TITLE, // B361: the app page's Details, for a file
       // F392: Open when the app is on the phone (Install is then a row of the page)
-      right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file))), onClick: () => barTap(p.file) } };
+      right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file)), kindOf(p.file)), onClick: () => barTap(p.file) } };
     case "options": return { title: "Sign Options", right: { label: "Save", onClick: (e) => saveOptions(p.file, e.currentTarget) } };
     case "userapps": return { title: USERAPPS_TITLE, style: "plain" }; // F374
     case "userapp": return { title: userAppTitle(p.id) };
@@ -752,7 +753,11 @@ export async function deleteMany(es, { sheet = showActionSheet, isSite = site(),
 
 // ---- F392: the IPA's page: Open in the bar when its app is on the phone, else Install ------------------------------
 
-const barLabel = (installed, queued = false) => (queued ? "Modify" : installed ? "Open" : "Install");
+// F506: Upgrade / Replace for a file whose bundle ID is on the phone as another version or build (sideload only).
+const BAR_KIND = { upgrade: "Upgrade", replace: "Replace" };
+const barLabel = (installed, queued = false, kind = null) => (queued ? "Modify" : installed ? "Open" : BAR_KIND[kind] ?? "Install");
+const otherKind = new Map(); // file -> "upgrade" | "replace" (not there: Install)
+const kindOf = (file) => otherKind.get(file) ?? null;
 // B569: Modify while this file is queued, as an app page's button: the queued job's ID, or null.
 export const queuedIdOf = (file, queue = appQueue) => queue.list().find((j) => j.library === file)?.id ?? null;
 export async function queuedSheet(file, { queue = appQueue, sheet = showActionSheet, again = install } = {}) {
@@ -774,6 +779,28 @@ export async function thisIpaInstalled(entry, { mode = listMode(), native = nati
   const read = (f) => Promise.resolve().then(f).catch(() => []);
   return ipaIsInstalled(entry, { id, from, records: await read(records),
     signed: mode === "sideload" && typeof native?.call === "function" ? await read(signed) : [] });
+}
+// F506: a blue Upgrade / Replace gets the gear icon button left of it (F504's, browse.js decorateUpgrade): its sheet
+// has Custom Install (opens Sign Options; Install follows from the bar) and Install a Copy (a new bundle ID, both kept).
+export const COPY_SHEET = ["Custom Install", "Install a Copy"];
+function decorateIpaBar(body, b, file) {
+  const right = b.parentElement;
+  right?.querySelector(":scope > [data-nav-icon='modify']")?.remove();
+  handleOf(body)?.item?.classList.remove("has-nav-icon");
+  b.classList.remove("done", "nav-after-icon");
+  if (!BAR_KIND[kindOf(file)] || b.textContent !== BAR_KIND[kindOf(file)]) return;
+  b.classList.add("done");
+  const x = el("button", "bar-button modify-icon-button");
+  x.type = "button";
+  x.setAttribute("aria-label", "Modify");
+  x.addEventListener("click", (e) => { e.stopPropagation(); gearSheet(file).catch(() => {}); });
+  if (!addNavIcon(body, x, "modify")) setTimeout(() => addNavIcon(body, x, "modify"), 0);
+}
+export async function gearSheet(file, { sheet = showActionSheet, options = (f) => navGo({ tab: "installed", path: [...ipaPath(f), "options"] }),
+  copy = (f) => install(f, null, { copy: true }) } = {}) {
+  const i = await sheet({ title: shownName(known.get(file) ?? { file }), buttons: COPY_SHEET });
+  if (i === 0) options(file);
+  else if (i === 1) await copy(file);
 }
 function barTap(file) {
   if (queuedIdOf(file)) return queuedSheet(file);
@@ -1059,6 +1086,12 @@ async function pageState(file) {
       lib.shared = await sharedInstalls(list, map);
       lib.installed = map;
       exact.set(file, await thisIpaInstalled(entry, { installed: map }));
+      otherKind.delete(file);
+      const id = installedIdOf(entry);
+      if (!exact.get(file) && id && map[id] === true && !site() && !jailbreak()) { // F506
+        const k = replaceKind(entry, await installedVersionOf(id));
+        if (k) otherKind.set(file, k);
+      }
     } catch { /* the last answer */ }
   }
   return { entry, identity, installed: Boolean(entry && isInstalled(entry)) };
@@ -1112,7 +1145,10 @@ async function renderIpa(body, route, file) {
   shown.drawn = JSON.stringify({ entry, identity, installed });
   const bar = handleOf(body)?.rightButton();
   if (bar) {
-    const relabel = () => { bar.textContent = barLabel(installed, Boolean(queuedIdOf(file))); };
+    const relabel = () => {
+      bar.textContent = barLabel(installed, Boolean(queuedIdOf(file)), kindOf(file));
+      decorateIpaBar(body, bar, file);
+    };
     relabel();
     const off = appQueue.subscribe(() => { if (body.isConnected) relabel(); else off(); }); // B569
   }
@@ -1299,7 +1335,7 @@ async function confirmDelete(entry) {
 }
 
 // Install (nav bar, and the list's green INSTALL): F30's record in Installed once iOS has it.
-async function install(file, row = null) {
+async function install(file, row = null, { copy = false } = {}) {
   let entry = known.get(file) ?? row;
   const record = (id, name, version, icon) => apps().then((store) => recordInstall(store, {
     id, name, version, key: libraryKey(file), source: null, sourceName: "My IPAs", icon: icon ? `data:image/png;base64,${icon}` : null })).catch(() => {});
@@ -1324,7 +1360,11 @@ async function install(file, row = null) {
     } });
     return;
   }
-  if (await queueLibraryInstall(entry)) return; // F241: through the IPA queue's run when the Signing Server answers
+  if (await queueLibraryInstall(entry, copy ? { copy } : {})) return; // F241
+  if (copy) { // F506: the direct path can't keep both apps; never replace the one on the phone instead
+    await showAlert({ title: "Couldn't Install a Copy", message: "A copy is installed through the install queue, which needs a connection to the Signing Server.", buttons: ["OK"] });
+    return;
+  }
   const name = entry?.options?.name || entry?.name || file.replace(/\.ipa$/i, "");
   await installFromLibrary({ file, name, signed: Boolean(entry?.signed), onInstalled: (r) => {
     if (r?.bundleId) record(r.bundleId, r.name || name, r.version || entry?.version || "", entry?.options?.icon || entry?.icon);
@@ -1343,11 +1383,13 @@ async function install(file, row = null) {
 // returns "cancelled" (truthy: nothing else installs it). The job carries the file as its key, so Installed's record
 // says which IPA is on the phone.
 export async function queueLibraryInstall(entry, { reachable = serverReachable, add = queueApp, installed = lib.installed,
-  shared = lib.shared, alert = showAlert, versionOf = installedVersionOf } = {}) {
+  shared = lib.shared, alert = showAlert, versionOf = installedVersionOf, copy = false } = {}) {
   const id = installedIdOf(entry);
   const job = libraryJob(entry, { installed: Boolean(id && installed?.[id]) });
   if (!job) return false;
-  if (!(await confirmReplace(entry, { shared, alert }))) return "cancelled";
+  // F506: Install a Copy signs under a new bundle ID, beside the app on the phone (Keep Bundle ID off for this run)
+  if (copy) { job.options = { edits: { ...(job.options?.edits ?? {}), keepBundleId: false } }; job.installed = null; }
+  if (!copy && !(await confirmReplace(entry, { shared, alert }))) return "cancelled";
   if (!(await Promise.resolve().then(() => reachable()).catch(() => false))) return false;
   // B277: the version on the phone, so Confirm says Upgrade (or Downgrade) for another version, not Reinstall
   if (job.installed != null) job.installed = (await Promise.resolve().then(() => versionOf(id)).catch(() => null)) || job.installed;
