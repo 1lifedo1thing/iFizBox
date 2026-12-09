@@ -589,7 +589,7 @@ enum LocalVPN {
             throw noNetwork()
         }
         lock.lock(); let on = cached?.connection.status == .connected; lock.unlock()
-        if on { return }
+        if on && routeUp(wait: 0) { return }
         var m: NETunnelProviderManager!
         // B443: a start that stalls is done once more, on a fresh read: the next row of a queue got through that way
         let stall = try VPNStart.twice({ attempt in
@@ -597,7 +597,13 @@ enum LocalVPN {
             // connects. manager() reads it again (and enables and saves it when off)
             RestoreBack.note()
             m = try manager()
-            if m.connection.status == .connected { return nil }
+            if m.connection.status == .connected {
+                if routeUp(wait: 1) { return nil }
+                // B574: iOS says connected but our tunnel interface isn't there: 10.7.0.1 would go out the default route
+                // (cellular turns it down at once). Take it down and start fresh.
+                log("\(name) says connected but has no tunnel interface; up tunnels: \(tunnelList(tunnelAddresses())): starting it again")
+                takeDown(m)
+            }
             try step("turning on \(name)")
             let t0 = Date()
             do { try m.connection.startVPNTunnel() } catch {
@@ -610,6 +616,11 @@ enum LocalVPN {
             let stall = try VPNStart.watch(limit: startLimit, quiet: VPNStart.quiet(attempt, limit: startLimit),
                                            state: { stateOf(conn.status) }) { try step("turning on \(name)") }
             let took = String(format: "%.2f", Date().timeIntervalSince(t0))
+            if stall == nil, !routeUp(wait: routeWait) {
+                // B574: connected, yet no route to 10.7.0.1 on the phone: the connect after it would be refused
+                log("connected but no tunnel interface after \(Int(routeWait)) s (status \(conn.status.rawValue)); up tunnels: \(tunnelList(tunnelAddresses()))")
+                return .timeout
+            }
             if let s = stall {
                 log("start \(attempt) \(s.rawValue): \(stateOf(conn.status).rawValue) (status \(conn.status.rawValue)) after \(took) s; enabled \(m.isEnabled)")
             } else {
@@ -629,6 +640,21 @@ enum LocalVPN {
         case nil: return
         case .turnedOff?: throw IDevice.Failure(code: "vpn_failed", text: "\(name) turned off as it started")
         default: throw IDevice.Failure(code: "vpn_failed", text: "\(name) didn't connect in \(Int(startLimit)) s")
+        }
+    }
+
+    /// B574: how long a start that iOS calls connected waits for our tunnel interface (10.7.0.0) to appear.
+    static let routeWait: TimeInterval = 3
+
+    /// Our tunnel interface is up with its address: the only way 10.7.0.1 reaches the loop (the extension routes
+    /// nothing else). Without it the connect goes out the default route, where cellular or a router refuses it.
+    /// Blocking, up to `wait` seconds.
+    static func routeUp(wait: TimeInterval) -> Bool {
+        let t0 = Date()
+        while true {
+            if tunnelAddresses().contains(where: { $0.family == AF_INET && $0.address == "10.7.0.0" }) { return true }
+            if Date().timeIntervalSince(t0) >= wait { return false }
+            Thread.sleep(forTimeInterval: 0.1)
         }
     }
 

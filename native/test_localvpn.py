@@ -17,7 +17,8 @@ class Start(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(VPN, "App", "LocalVPN.swift")) as f:
             src = f.read()
-        self.start = src[src.index("private static func start("):src.index("/// Before a connect to iOS")]
+        self.start_all = src
+        self.start =src[src.index("private static func start("):src.index("/// Before a connect to iOS")]
 
     def assertOrder(self, text, steps):
         self.assertEqual(sorted(steps, key=text.index), steps)
@@ -29,6 +30,15 @@ class Start(unittest.TestCase):
                                  "if m.connection.status == .connected { return true }", "if !Path.online() { throw noNetwork() }", "takeDown("])
         attempt = self.start[self.start.index("VPNStart.twice("):self.start.index("again: {")]
         self.assertOrder(attempt, ["RestoreBack.note()", "try manager()", "VPNStart.watch("])  # read again at each start
+
+    def test_connected_needs_its_tunnel_interface(self):
+        """B574: iOS saying connected is not enough: 10.7.0.1 is only routed once our utun has 10.7.0.0, else the connect
+        leaves by cellular and is refused for every app of a run."""
+        self.assertIn('$0.address == "10.7.0.0"', self.start_all)
+        self.assertIn("if on && routeUp(wait: 0) { return }", self.start)
+        attempt = self.start[self.start.index("VPNStart.twice("):self.start.index("again: {")]
+        self.assertOrder(attempt, ["if m.connection.status == .connected {", "routeUp(wait: 1)", "takeDown(m)", "startVPNTunnel()",
+                                   "VPNStart.watch(", "!routeUp(wait: routeWait)", "return .timeout"])
 
     @unittest.skipUnless(SWIFTC, "no Swift toolchain (SWIFT_TOOLCHAIN or swiftc on PATH): VPNStart.swift not tested")
     def test_rules(self):

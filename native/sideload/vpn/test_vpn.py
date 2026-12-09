@@ -137,7 +137,7 @@ class App(unittest.TestCase):
         self.assertLess(up.index("startLock.lock(before:"), up.index("try start(finishing: finishing, step)"))
         self.assertIn("defer { startLock.unlock() }", up)
         start = src[src.index("private static func start("):src.index("/// Before a connect to iOS")]
-        self.assertLess(start.index("if on { return }"), start.index("try manager()"))
+        self.assertLess(start.index("if on && routeUp(wait: 0) { return }"), start.index("try manager()"))
         manager = src[src.index("static func manager()"):src.index("private static func isOurs")]
         self.assertLess(manager.index("loadAllFromPreferences"), manager.index("if found == nil || !isOurs(m) {"))
         self.assertLess(manager.index("if found == nil || !isOurs(m) {"), manager.index("saveToPreferences"))
