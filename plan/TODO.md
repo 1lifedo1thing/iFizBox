@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B580** Details page blue Upgrade (and Re-sign) button opens Confirm instead of queuing quietly. Today a tap on the nav bar's blue Upgrade on an app's page and on iFizBox's own page runs installHold (quiet add + undo bar, browse.js upgradeOrInstallTap, F504/F505/F507). Make the tap queue the same job the normal (non-quiet) way so Confirm opens, as Install's tap does; the hold stays quiet. Covers apt packages (iFizBox's own in the jailbreak build), AltStore apps (sideload and jailbreak app queues, iFizBox's own row in Lite) and the Re-sign variant. Check: browse-upgrade-button.test.js asserts the tap opens Confirm (non-quiet add) and the hold stays quiet; Chromium smoke shot of Confirm after tapping Upgrade on an app page (tools/smoke/open.mjs, --mode sideload too). | files: web/app/screens/browse.js, web/app/screens/browse-upgrade-button.test.js | model: sonnet
 - [ ] **V54** Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all
 ### Research (any time, parallel)
 
