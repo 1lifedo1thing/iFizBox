@@ -1346,7 +1346,9 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   try {
     // B568: as soon as a source that has it landed, not when the slowest one has.
     [pkg, sources] = await Promise.all([
-      found ?? catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || previewOf(id, key))),
+      // A shared link's preview doesn't wait for its own source (it isn't added); under All Sources an added one may
+      // still bring the package, which wins.
+      found ?? catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && previewOf(id, key)))),
       getBackend().sources()]);
   } catch (e) {
     body.replaceChildren(note(e.message));

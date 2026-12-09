@@ -227,8 +227,10 @@ export function render(body, route, ctx) {
     const loading = catalog.loading();
     note.textContent = emptyNote(rows.length, isLoading() || loading);
     // B568: a load that ends with nothing new tells no one, so ask for its end.
-    if (loading && !rows.length) catalog.ensure().then(() => { if (seq === state.seq) run({ again: true }); }, () => {});
+    // Asked once a load: each ensure() during one reads the source list again.
+    if (loading && !rows.length) ending ??= catalog.ensure().then(() => { ending = null; if (body.isConnected) run({ again: true }); }, () => { ending = null; });
   }
+  let ending = null;
   // B75: opening Search loads sources never loaded; each one landing runs a typed query again.
   // B98: Recommended Sources is asked again too, so a source just added leaves it once it is in the list.
   const follow = followNewSources(ctx, () => {
