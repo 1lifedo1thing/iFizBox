@@ -37,3 +37,12 @@ export function noteCopySource(file, url, { storage = globalThis.localStorage } 
   try { storage?.setItem(KEYS.savedIpaFrom, JSON.stringify({ ...copies(storage), [file]: url })); } catch { /* full or private */ }
 }
 export const copySource = (file, { storage = globalThis.localStorage } = {}) => copies(storage)[file] ?? null;
+
+// F506: what the bar's Install reads for a file whose bundle ID is on the phone but that is not this exact IPA
+// (ipaIsInstalled false): "upgrade" when the file's version is newer than the installed one, "replace" when it is the
+// same version (another build, e.g. a modified copy), null otherwise (older, or a version unknown: plain Install).
+export function replaceKind(entry, installedVersion) {
+  if (!entry || entry.error || !entry.version || !installedVersion) return null;
+  const c = compareVersions(entry.version, installedVersion);
+  return c > 0 ? "upgrade" : c === 0 ? "replace" : null;
+}
