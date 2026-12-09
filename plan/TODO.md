@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B577** Fix Fix the release of Release: bump the version where the project keeps it, per the project's versioning rules, move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so… (B576): the result is still wrong. Seen: Ended not possible. The agent said: Checked GitHub: v1.4.6 release exists with all assets; no workflow in repo. | after: B576
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
