@@ -781,7 +781,7 @@ export async function thisIpaInstalled(entry, { mode = listMode(), native = nati
     signed: mode === "sideload" && typeof native?.call === "function" ? await read(signed) : [] });
 }
 // F506: a blue Upgrade / Replace gets the gear icon button left of it (F504's, browse.js decorateUpgrade): its sheet
-// has Custom Install (Sign Options, then Install) and Install a Copy (a new bundle ID, both kept).
+// has Custom Install (opens Sign Options; Install follows from the bar) and Install a Copy (a new bundle ID, both kept).
 export const COPY_SHEET = ["Custom Install", "Install a Copy"];
 function decorateIpaBar(body, b, file) {
   const right = b.parentElement;
@@ -1360,7 +1360,11 @@ async function install(file, row = null, { copy = false } = {}) {
     } });
     return;
   }
-  if (await queueLibraryInstall(entry, copy ? { copy } : {})) return; // F241: through the IPA queue's run when the Signing Server answers
+  if (await queueLibraryInstall(entry, copy ? { copy } : {})) return; // F241
+  if (copy) { // F506: the direct path can't keep both apps; never replace the one on the phone instead
+    await showAlert({ title: "Couldn't Install a Copy", message: "A copy is installed through the install queue, which needs a connection to the Signing Server.", buttons: ["OK"] });
+    return;
+  }: through the IPA queue's run when the Signing Server answers
   const name = entry?.options?.name || entry?.name || file.replace(/\.ipa$/i, "");
   await installFromLibrary({ file, name, signed: Boolean(entry?.signed), onInstalled: (r) => {
     if (r?.bundleId) record(r.bundleId, r.name || name, r.version || entry?.version || "", entry?.options?.icon || entry?.icon);
