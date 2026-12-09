@@ -23,8 +23,8 @@ async function pageJob(target) {
   if (target.file) return (await import("./myipas.js")).libraryInstallJob(target.file);
   if (!target.id) return null;
   const [{ catalog }, { getBackend }] = await Promise.all([import("../catalog.js"), import("../backend.js")]);
-  await catalog.ensure();
-  const [pkg, sources] = await Promise.all([catalog.package(target.id, target.key), getBackend().sources()]);
+  // B571: the app's entry from the sources loaded so far (catalog.soon), not the slowest source's
+  const [pkg, sources] = await Promise.all([catalog.soon(() => catalog.partial.package(target.id, target.key)), getBackend().sources()]);
   return appPageJob(pkg, sources.find((s) => s.key === pkg?.key) ?? null);
 }
 

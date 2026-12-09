@@ -130,14 +130,19 @@ export async function renderAltSource(body, route, key, ctx = null) {
   const failedGroup = (source, status) => sourceErrorGroup(source, { status, ctx,
     onChange: () => { if (body.isConnected) { body.replaceChildren(); renderAltSource(body, route, key, ctx); } } });
   body.append(placeholder("page"));
-  let meta, source;
+  // B571: the page from the sources loaded so far, drawn again as more land (not after the slowest source)
+  const read = async () => {
+    const [meta, source] = await Promise.all([catalog.partial.altSource(key), getBackend().sources().then((l) => l.find((s) => s.key === key))]);
+    return { meta, source, all: meta ? (await catalog.partial.list(key, ALL).catch(() => null)) || null : null };
+  };
   try {
-    await catalog.ensure();
-    [meta, source] = await Promise.all([catalog.altSource(key), getBackend().sources().then((l) => l.find((s) => s.key === key))]);
+    await catalog.live(read, (got) => drawAltSource(body, route, key, ctx, got, failedGroup), { has: (got) => Boolean(got.meta || got.source?.unsupported || catalog.status(key)?.error), alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
+}
+
+function drawAltSource(body, route, key, ctx, { meta, source, all }, failedGroup) {
   const status = catalog.status(key);
   // F16a: a source in a format only its own app reads (an encrypted GBox source): the reason, and Open in (F8).
   if (source?.unsupported) {
@@ -168,7 +173,6 @@ export async function renderAltSource(body, route, key, ctx = null) {
   // rows alone if the list can't be read.
   const appRow = (r) => ({ label: r.name, subtitle: r.short, detail: r.version, href: deeper(route, `package:${r.id}`),
     icon: { cls: "alt-app-icon", src: r.icon ? mediaUrl(r.icon) : "" } });
-  const all = (await catalog.list(key, ALL).catch(() => null)) || null;
   const runs = all ? new Set(all.map((r) => r.id)) : null;
   const seen = new Set();
   const listed = [...meta.featured.filter((r) => r && (!runs || runs.has(r.id))), ...(all ?? [])]

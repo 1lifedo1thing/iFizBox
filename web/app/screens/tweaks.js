@@ -722,11 +722,16 @@ export async function sourceTweakRows({ catalogMod = null } = {}) {
   const [{ catalog }, { getBackend }, { tweakSourcesFor }, { settings }, { detectMode }] = await Promise.all([
     catalogMod ? Promise.resolve(catalogMod) : import("../catalog.js"), import("../backend.js"), import("../core/sources.js"),
     import("./settings.js"), import("../core/settings.js")]);
-  await catalog.ensure();
+  // B571: the rows the loaded sources have, not the slowest source's (catalog.soon: the first answer with rows, or the
+  // finished load's).
   const keys = tweakSourcesFor(await getBackend().sources(), settings.deviceType(), detectMode()).map((s) => s.key);
-  const byId = new Map();
-  for (const k of keys) for (const r of await catalog.list(k).catch(() => [])) if (!byId.has(r.id)) byId.set(r.id, { ...r, key: k });
-  return [...byId.values()];
+  if (!keys.length) return [];
+  const read = async () => {
+    const byId = new Map();
+    for (const k of keys) for (const r of await catalog.partial.list(k).catch(() => [])) if (!byId.has(r.id)) byId.set(r.id, { ...r, key: k });
+    return [...byId.values()];
+  };
+  return (await catalog.soon(read, (rows) => rows.length > 0)) ?? [];
 }
 
 export function pickSourceTweak({ bundleId, onPick, rows = sourceTweakRows, pkg = async (r) => (await (await import("../catalog.js")).catalog.package(r.id, r.key))?.stanza,

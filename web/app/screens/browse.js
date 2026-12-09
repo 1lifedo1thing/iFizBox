@@ -633,7 +633,7 @@ function attachRowMenu(listEl, route, moreItems = null) {
       return;
     }
     const queue = queueOf();
-    const history = queue && item.kind !== "ipa" ? await catalog.history(item.id, ALL).catch(() => null) : null;
+    const history = queue && item.kind !== "ipa" ? await catalog.partial.history(item.id, ALL).catch(() => null) : null;
     if (!row.isConnected || row._item !== item) return; // scrolled away and rebound while history came
     const installed = installedOf(history);
     const newest = history ? history.versions.find((v) => v.keys.length)?.version ?? null : item.version || null;
@@ -672,7 +672,7 @@ function appRowPkgOf(item) {
   const k = `${id}\n${item.key || ALL}`;
   let hit = appRowPkg.get(k);
   if (!hit || Date.now() - hit.at > 20000) {
-    const p = Promise.all([catalog.package(id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
+    const p = Promise.all([catalog.partial.package(id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
       .then(([pkg, sources]) => ({ pkg, source: sources.find((s) => s.key === pkg?.key) ?? null }));
     hit = { at: Date.now(), p };
     appRowPkg.set(k, hit);
@@ -826,7 +826,7 @@ const swipeHistory = new Map(); // id -> { at, p }
 function historyFor(id) {
   const hit = swipeHistory.get(id);
   if (hit && Date.now() - hit.at < 20000) return hit.p;
-  const p = catalog.history(id, ALL).catch(() => null);
+  const p = catalog.partial.history(id, ALL).catch(() => null);
   swipeHistory.set(id, { at: Date.now(), p });
   if (swipeHistory.size > 200) swipeHistory.delete(swipeHistory.keys().next().value);
   return p;
@@ -1135,7 +1135,6 @@ async function renderAddTweaks(body, route, bundleId) {
   const target = addTweaksContext(route);
   const queue = target && detectMode() === "sideload" ? (await import("./addtweaks-queue.js")).queueHooks(target) : null;
   addTweaksPages.set(body, () => reload()); // F401: back from a tweak's page: its row's ADDED
-  ({ made, any } = await tw.appTweakRows(bundleId, { name: appName }).catch(() => ({ made: [], any: [] })));
   const reload = async () => { kept = await tw.savedTweaks(bundleId).catch(() => []); draw(bar.input.value); };
   const decorate = (row, item) => {
     row._.add?.remove();
@@ -1160,8 +1159,11 @@ async function renderAddTweaks(body, route, bundleId) {
     } else list.setItems(items);
   };
   kept = await tw.savedTweaks(bundleId).catch(() => []);
-  draw("");
   bar.onQuery(draw);
+  // B571: the tweaks the loaded sources have, drawn again as more land (not after the slowest source)
+  const read = () => tw.appTweakRows(bundleId, { name: appName }).catch(() => ({ made: [], any: [] }));
+  await catalog.live(read, (got) => { made = got.made; any = got.any; draw(bar.input.value); },
+    { has: (got) => got.made.length + got.any.length > 0, alive: () => body.isConnected }).catch(() => draw(""));
 }
 
 const addTweaksPages = new WeakMap(); // an Add Tweaks page's body -> its reload
@@ -1214,22 +1216,28 @@ export const wishlist = () => (wishes ??= createWishlist());
 // list for good (dpkg's status in the app, the uploaded one on the site; nothing drops where neither is known).
 export async function renderWishlist(body, route) {
   body.append(placeholder("list"));
-  let rows;
-  try {
-    await catalog.ensure();
-    const installed = ((await catalog.installed().catch(() => null)) ?? []).map((r) => r.id);
+  // B571: the wished packages the loaded sources have, drawn again as more land (not after the slowest source)
+  const read = async () => {
+    const installed = ((await catalog.partial.installed().catch(() => null)) ?? []).map((r) => r.id);
     wishlist().prune(installed);
     const ids = wishlist().list();
-    const found = await Promise.all(ids.map((id) => catalog.package(id).then((p) => (p && !p.installedOnly ? p.row : null), () => null)));
-    rows = wishRows(ids, found, installed);
+    const found = await Promise.all(ids.map((id) => catalog.partial.package(id).then((p) => (p && !p.installedOnly ? p.row : null), () => null)));
+    return wishRows(ids, found, installed);
+  };
+  let list = null;
+  const show = (rows) => {
+    if (list && rows.length) { list.setItems(rows); return; }
+    body.replaceChildren();
+    list = null;
+    if (!rows.length) { body.append(note(WISH_EMPTY)); return; }
+    list = packageList(body, route, rows, { letters: false });
+    body.append(list.el);
+  };
+  try {
+    await catalog.live(read, show, { alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
-  body.replaceChildren();
-  if (!rows.length) { body.append(note(WISH_EMPTY)); return; }
-  const list = packageList(body, route, rows, { letters: false });
-  body.append(list.el);
 }
 
 // F104: an author's page: a Hide (or Show) Packages by <author> row, then their packages, which author() lists
