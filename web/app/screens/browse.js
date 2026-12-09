@@ -676,6 +676,7 @@ function appRowPkgOf(item) {
       .then(([pkg, sources]) => ({ pkg, source: sources.find((s) => s.key === pkg?.key) ?? null }));
     hit = { at: Date.now(), p };
     appRowPkg.set(k, hit);
+    p.then(({ pkg }) => { if (!pkg && appRowPkg.get(k) === hit) appRowPkg.delete(k); }); // B571: an answer from a source still out isn't kept
     if (appRowPkg.size > 200) appRowPkg.delete(appRowPkg.keys().next().value);
   }
   return hit.p;
@@ -827,7 +828,9 @@ function historyFor(id) {
   const hit = swipeHistory.get(id);
   if (hit && Date.now() - hit.at < 20000) return hit.p;
   const p = catalog.partial.history(id, ALL).catch(() => null);
-  swipeHistory.set(id, { at: Date.now(), p });
+  const hit2 = { at: Date.now(), p };
+  swipeHistory.set(id, hit2);
+  p.then((h) => { if (!h && swipeHistory.get(id) === hit2) swipeHistory.delete(id); }); // B571: nothing yet isn't kept
   if (swipeHistory.size > 200) swipeHistory.delete(swipeHistory.keys().next().value);
   return p;
 }
