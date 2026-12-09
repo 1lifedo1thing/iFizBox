@@ -1,0 +1,9 @@
+# F505: source app page with an update
+
+An installed app with a newer version in its source: nav bar shows a blue Upgrade (one tap queues it, quietly, with the undo bar, via browse.js installHold) and a gear icon left of it that opens the Modify sheet. No update, queued, not installed: as before. Reuses F504 decorateUpgrade; altstore.js trackingSection sets the flag (appUpgradeOn) and calls navHooks.decorate (browse.js registers it; altstore.js cannot import browse.js).
+
+CSS: the Upgrade keeps its width beside two icons (the mark/queue toggle plus the gear); the title shrinks instead.
+
+Checked: node --test; Chromium shots (tools/smoke/open.mjs) in sideload and jailbreak: Upgrade + gear + mark/queue toggle fit. Old tests that expected Modify for an installed app at an older version now expect Upgrade.
+
+**Not verified**: the Upgrade tap and the gear tap in Chromium (taps on the nav buttons); other eras (iOS 7/13/26) of the gear on an app page, as F504 covered them for package pages; phone.

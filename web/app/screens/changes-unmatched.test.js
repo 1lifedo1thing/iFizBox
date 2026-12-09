@@ -103,7 +103,7 @@ test("app page, sideload: signed under a custom ID with no matching record: Modi
   assert.deepEqual(forgot, [CUSTOM_ID], "Mark as Not Installed forgets iFizBox's signature too");
 });
 
-test("app page: the nav button reads Modify for an app signed under a custom ID, with no record under the source's ID", async () => {
+test("app page: the nav button reads Upgrade for an app signed under a custom ID, with no record under the source's ID", async () => {
   await withDocument(async (doc) => {
     const el = (t) => fakeDocument().createElement(t);
     const body = el("div");
@@ -121,10 +121,10 @@ test("app page: the nav button reads Modify for an app signed under a custom ID,
     const tracking = trackingSection(APP, PKG, null, body, { store: async () => mem, signedOf: async (id) => (id === SOURCE_ID ? SIGNED : null) });
     body.append(tracking);
     await tracking.drawn;
-    assert.equal(button.textContent, "Modify");
+    assert.equal(button.textContent, "Upgrade"); // F505: 1.2 is installed, the source has 1.3
 
     const bare = trackingSection(APP, PKG, null, body, { store: async () => memoryAppStore([]), signedOf: async (id) => (id === SOURCE_ID ? SIGNED : null) });
     await bare.drawn;
-    assert.equal(button.textContent, "Modify", "the signed record alone keeps Modify");
+    assert.equal(button.textContent, "Upgrade", "the signed record alone keeps the Upgrade (F505: the sheet is the gear)");
   });
 });

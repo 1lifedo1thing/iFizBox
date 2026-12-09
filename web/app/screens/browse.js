@@ -91,7 +91,7 @@ import { addNavIcon } from "../nav/navbar.js";
 import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
-import { rowAppJob, queueOriginalCheck } from "./altstore.js";
+import { rowAppJob, queueOriginalCheck, appUpgradeOn, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp } from "./queue.js";
@@ -2329,6 +2329,7 @@ function setRightLabel(body, label) {
 // No update: plain Modify as before; not installed: Install.
 const pageOfBody = (body) => [...packagePages.values()].find((p) => p.body === body);
 export function upgradeShown(page) {
+  if (page?.pkg?.stanza.kind === "ipa") return appUpgradeOn(page.body); // F505: an app's page says so (altstore.js)
   const vs = page?.history?.versions;
   if (!vs || page.pkg.stanza.kind === "ipa" || isSideloadTweak(page.pkg.stanza) || isPaid(page.pkg.stanza) || pageQueued(page)) return false;
   const inst = vs.findIndex((v) => v.installed), newest = vs.findIndex((v) => v.keys.length);
@@ -2341,15 +2342,16 @@ function decorateUpgrade(body, b) {
   handleOf(body)?.item?.classList.remove("has-nav-icon");
   b.classList.remove("done", "nav-after-icon");
   if (b.textContent === "Upgrade") b.textContent = "Modify";
-  if (!upgradeShown(page) || b.textContent !== "Modify") return;
+  if (!(upgradeShown(page) || appUpgradeOn(body)) || b.textContent !== "Modify") return;
   b.textContent = "Upgrade";
   b.classList.add("done");
   const x = el("button", "bar-button modify-icon-button");
   x.type = "button";
   x.setAttribute("aria-label", "Modify");
-  x.addEventListener("click", (e) => { e.stopPropagation(); packageActions(page.route, x).catch(() => {}); });
+  x.addEventListener("click", (e) => { e.stopPropagation(); const p = pageOfBody(body); if (p) packageActions(p.route, x).catch(() => {}); });
   addNavIcon(body, x, "modify");
 }
+navHooks.decorate = decorateUpgrade; // F505: an app page's nav bar (altstore.js) draws the same Upgrade and gear
 
 // F87: in the jailbreak app, an app iFizBox remembers (core/installed.js) at the version on the phone, with I4's note
 // where that isn't the one it remembered ("Installed: 1.6 (iFizBox remembered 1.5)", "Not installed (...)").

@@ -3,9 +3,9 @@
 // own source still gets Modify.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trackingSection, appPageAction, appPageJob, appVersionInstalled, markToggle } from "./altstore.js";
+import { trackingSection, appPageAction, appPageJob, appVersionInstalled, markToggle, appUpgradeOn, navHooks } from "./altstore.js";
 import { memoryAppStore, pageInstall } from "../core/installed.js";
-import { createAppQueue } from "../core/appqueue.js";
+import { createAppQueue, appUpgradeShown } from "../core/appqueue.js";
 import { pageHandle } from "../nav/go.js";
 import { fakeDocument, withDocument } from "../fakes.test-helper.js";
 
@@ -41,7 +41,7 @@ const pageOf = async (doc, pkg, { records = [testersRecord()], signed = null } =
   body.append(box);
   await box.drawn;
   const labels = [...box.querySelectorAll(".group")].flatMap((g) => g.textContent ? [g.textContent] : []).join(" ");
-  return { nav, box, labels };
+  return { nav, box, labels, body };
 };
 
 test("B483 trackingSection: AppTesters' X recorded, fastsign's page reads Install with no Installed rows", async () => {
@@ -129,4 +129,29 @@ test("B483 pageInstall: records and signatures by their own source; no source of
   // a credit wins over the record
   const credited = { ...signed, credit: { name: "X", source: FASTSIGN.stanza.ipa.sourceUrl, key: FASTSIGN.key } };
   assert.equal(pageInstall([rec], ID, credited, FASTSIGN.key).signed, credited);
+});
+
+// F505: an installed app with a newer version out: the nav bar draws the blue Upgrade and the gear (browse.js).
+test("F505 appUpgradeShown: installed and older than the newest, not queued", () => {
+  assert.equal(appUpgradeShown({ installed: "1.0", newest: "2.0" }), true);
+  assert.equal(appUpgradeShown({ installed: "2.0", newest: "2.0" }), false, "up to date");
+  assert.equal(appUpgradeShown({ installed: null, newest: "2.0" }), false, "not installed");
+  assert.equal(appUpgradeShown({ installed: "", newest: "2.0" }), false, "version unknown");
+  assert.equal(appUpgradeShown({ queued: true, installed: "1.0", newest: "2.0" }), false, "queued: Modify");
+});
+
+test("F505 trackingSection: an installed app with an update out asks for the Upgrade; up to date does not", async () => {
+  await withDocument(async (doc) => {
+    const seen = [];
+    navHooks.decorate = (body, b) => seen.push(b.textContent);
+    try {
+      const old = await pageOf(doc, TESTERS); // installed 1.0, the source has 2.0
+      assert.equal(appUpgradeOn(old.body), true);
+      assert.equal(old.nav.textContent, "Modify");
+      assert.deepEqual(seen, ["Modify"], "the page's nav bar is decorated");
+      const current = await pageOf(doc, TESTERS, { records: [{ ...testersRecord(), version: "2.0" }] });
+      assert.equal(appUpgradeOn(current.body), false);
+      assert.equal(appUpgradeOn((await pageOf(doc, FASTSIGN)).body), false, "another source's app: Install");
+    } finally { navHooks.decorate = null; }
+  });
 });

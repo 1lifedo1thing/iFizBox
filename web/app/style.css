@@ -47,8 +47,9 @@ a, img { -webkit-user-drag: none; }
 /* F210: an icon left of the page's own right button (nav/navbar.js addNavIcon): drawn first, but after it in the DOM.
    The title's cap leaves both (equal) side columns room for the icon, 5px and a "Reinstall" button (34+5+70+2x9). */
 .nav-right > .nav-icon-left { order: 1; flex: none; }
-.nav-right > .nav-after-icon { order: 2; }
+.nav-right > .nav-after-icon { order: 2; flex: none; } /* F505: the Upgrade beside two icons keeps its word */
 .nav-item.has-nav-icon .nav-title { max-width: calc(100vw - 240px); }
+.nav-item.has-nav-icon:has(.nav-icon-left ~ .nav-icon-left) .nav-title { max-width: calc(100vw - 300px); }
 
 /* Screens: one .tab-stack per tab, its .pages stacked root first; each page scrolls on its own. */
 #screens { position: fixed; inset: 0; z-index: 1; overflow: hidden; }

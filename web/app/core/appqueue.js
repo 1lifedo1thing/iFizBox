@@ -249,6 +249,12 @@ export function appNavLabel({ queued = false, installed = null, newest = null } 
   return queued || installed != null ? "Modify" : verb({ installed, newest });
 }
 
+// F505: an installed app with a newer version out, and not queued: its nav bar shows a blue Upgrade (one tap queues it)
+// and Modify as a gear icon beside it. `installed` "" (version unknown) never counts.
+export function appUpgradeShown({ queued = false, installed = null, newest = null } = {}) {
+  return !queued && Boolean(installed) && Boolean(newest) && compareVersions(newest, installed) > 0;
+}
+
 // Modify's sheet. Queued: Clear, or queue it again. Installed: Upgrade (a newer one is out) or Reinstall, and
 // Downgrade when the source has an older version than the installed one (`older`). F94: then, for an installed app,
 // Mark as Not Installed where the phone can't remove apps (the sideload app, the website), Remove in the jailbreak build.

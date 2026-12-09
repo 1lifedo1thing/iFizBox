@@ -291,7 +291,7 @@ test("markToggle (B338): a signed + remembered app's off tap calls signing.forge
     const tracking = trackingSection(APP, PKG, null, body, { store: page.store, signedOf: page.signedOf });
     body.append(tracking);
     await tracking.drawn;
-    assert.equal(navButton.textContent, "Modify");
+    assert.equal(navButton.textContent, "Upgrade", "F505: signed at an older version than the source's newest");
     assert.ok(tracking.querySelector(".group"), "the Installed section shows");
 
     const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native: page.native,
