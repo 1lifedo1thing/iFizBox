@@ -477,10 +477,11 @@ export const LOAD_FAILED_NOTE = "Changes couldn't be loaded. Tap Refresh to try 
 // B19: asking a paid row's source whether its vendor sells it goes over the network: a source that doesn't answer in
 // time has its paid rows left out of Upgrade (N), and never holds the list back.
 const VENDOR_WAIT_MS = 3000;
+const paidIds = (upgrades) => new Set((upgrades?.available ?? []).filter((r) => r?.paid).map((r) => r.id));
 function vendorSoldSoon(upgrades) {
   let timer;
   const late = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(new Set((upgrades?.available ?? []).filter((r) => r?.paid).map((r) => r.id))), VENDOR_WAIT_MS);
+    timer = setTimeout(() => resolve(paidIds(upgrades)), VENDOR_WAIT_MS);
   });
   return Promise.race([vendorSoldNow(upgrades), late]).finally(() => clearTimeout(timer));
 }
@@ -488,10 +489,11 @@ function vendorSoldSoon(upgrades) {
 // B567: the list from what the catalog holds now. It never waits for a source: one that hangs or failed leaves the
 // others listed. While sources are still out (`partly`), an app not found yet says nothing about it: the shell's
 // watch list and the ignored versions stay as they were.
-async function readList() {
+// F503: the upgrades need the installed ids only, so `onHead` gets them while the whole list is still being worked out.
+async function readList(onHead) {
   const from = catalog.partial;
   const partly = catalog.loading();
-  let [groups, upgrades, installed] = await Promise.all([from.changes(), from.upgrades(ignoredIds()), installedNow(from)]);
+  let [upgrades, installed] = await Promise.all([from.upgrades(ignoredIds()), installedNow(from)]);
   upgrades = await upgradesWithSelf(upgrades); // F72: the sideload build lists iFizBox's own upgrade here
   const lookup = async (id, key, name) => {
     const p = await from.appPackage(id, name, key);
@@ -500,10 +502,16 @@ async function readList() {
   };
   upgrades = await withAppUpgrades(upgrades, ignoredIds(), { lookup, installedPkgs: from.installed,
     ...(partly ? { settle: null } : {}) }); // I3: the apps Install remembered (app-updates.js)
+  // F503: asked only now: the worker answers in turn, and listing every package would hold up the questions above.
+  const whole = from.changes();
+  let listed = false;
+  whole.then(() => { listed = true; }, () => { listed = true; });
   const resign = await resignNow(upgrades); // F91
-  const vendorSold = await vendorSoldSoon(upgrades); // B19
   const autoHttp = await autoHttpNow(upgrades).catch(() => new Set()); // B192
-  return { groups, upgrades, installed, resign, vendorSold, autoHttp };
+  // Until its vendor was asked (below), a paid upgrade is left out of Upgrade (N).
+  if (!listed) onHead?.({ upgrades, installed, resign, autoHttp, vendorSold: paidIds(upgrades) });
+  const vendorSold = await vendorSoldSoon(upgrades); // B19
+  return { groups: await whole, upgrades, installed, resign, vendorSold, autoHttp };
 }
 
 function loadFailed(e) {
@@ -520,7 +528,7 @@ async function show() {
   const seq = ++state.seq;
   let data;
   try {
-    data = await readList();
+    data = await readList((head) => { if (seq === state.seq) showHead(head); });
   } catch (e) {
     if (seq === state.seq) loadFailed(e);
     return;
@@ -531,11 +539,26 @@ async function show() {
   // the loading rows stay, not "No changes".
   const coming = catalog.loading() || alertRefreshing();
   if (coming && !state.data && !itemsOf(groups, undefined, upgrades, { scope: scopeOf(state.scope, installed), installed, resign }).length) return;
+  take(data);
+}
+
+// A read's rows on screen, and its count on the badge.
+function take(data) {
+  const { upgrades, installed, resign } = data;
   // A count from part of the sources only ever raises the badge.
   if (!catalog.loading() || badgeCount(upgrades, resign) > badgeCount(lastCounted?.upgrades, lastCounted?.resign)) badge(upgrades, resign);
   for (const id of forgotten) if (installed.has(id)) forgotten.delete(id); // installed again: listed again
   state.data = data;
   drawAll();
+}
+
+// F503: the first list's upgrades, ahead of the days (`pending` until they are in). A list already on screen keeps its
+// days until the new ones are in.
+function showHead(head) {
+  if (state.data && !state.data.pending) return;
+  const { upgrades, resign } = head;
+  if (!upgrades.available.length && !upgrades.ignored.length && !resign.length) return; // nothing to show: loading rows
+  take({ ...head, groups: [], pending: true });
 }
 
 // B567: the sources are loaded if they need it; a load that takes a moment shows what there is meanwhile, then again
@@ -566,15 +589,17 @@ function disarmRows(el) {
 function draw(view) {
   const body = view?.body;
   if (!body || !state.data || !view.note) return;
-  const { groups, upgrades, installed, resign = [], vendorSold = null, autoHttp = null } = state.data;
+  const { groups, upgrades, installed, resign = [], vendorSold = null, autoHttp = null, pending = false } = state.data;
   view.ph?.remove();
   view.ph = null;
   drawUpgradeButton(view, canUpgrade() ? jailbreakUpgradeCount(upgrades.available, vendorSold) : upgrades.available.length + resign.length); // B68: apt's and the apps'; F91: re-signs too
   const scope = scopeOf(state.scope, installed);
   drawScope(view, scope);
   const items = itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }).filter((r) => !r.id || !forgotten.has(r.id));
-  view.note.hidden = items.length > 0;
-  view.note.textContent = items.length ? "" : emptyText({ query: view.query, scope });
+  view.note.hidden = items.length > 0 || pending; // F503: the days aren't in yet: not "No changes"
+  view.note.textContent = view.note.hidden ? "" : emptyText({ query: view.query, scope });
+  const headRows = view.headRows; // F503: what was on screen ahead of the days
+  view.headRows = pending ? items.length : null;
   if (!view.list) {
     const results = view.results ?? body;
     view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true, // B525; B531: no tvOS pill in Changes
@@ -588,6 +613,7 @@ function draw(view) {
     disarmRows(view.list.el); // B535: rows are reused: a red Remove from List button must not follow into the new list
     browse.rememberNames(items.filter((r) => r.id));
     view.list.setItems(items);
+    if (!pending && headRows != null) view.list.slideIn?.(headRows);
   }
 }
 
