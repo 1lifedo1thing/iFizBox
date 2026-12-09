@@ -26,8 +26,8 @@ bundle ID. From `Profile.bundleID(for:)` (native/sign/Profile.swift) and the con
 
 | Signing of iFizBox | application-identifier vs bundle ID | Alert |
 |---|---|---|
-| Explicit profile, App ID = bundle ID (this test) | equal | no (tested) |
-| Explicit profile for another App ID, bundle ID kept (the rig; a paid account's profile for another App) | differ | yes (tested) |
+| Explicit profile, App ID = bundle ID (this test; a build without App Groups, Network Extension, Associated Domains) | equal | no (tested; a full build with those entitlements was not run) |
+| Explicit profile for another App ID, bundle ID kept (the rig) | differ | yes (tested; a paid account's profile for another App is the same case, reasoned) |
 | Wildcard `*` or prefix wildcard that fits the bundle ID, kept ID | equal (TEAM.<bundle ID>) | no (reasoned, not tested) |
 | Prefix wildcard that does not fit: ID rewritten under the prefix, Info.plist ID kept | differ | yes (reasoned) |
 | Free Apple ID: Apple makes an explicit App ID, the app is re-signed under it (`pinsBundleID`, Keep off) | equal | no (reasoned) |
@@ -35,7 +35,8 @@ bundle ID. From `Profile.bundleID(for:)` (native/sign/Profile.swift) and the con
 
 Only the first two rows were run on the phone.
 
-Follow-up filed: F508 (tell the person in the alert how to avoid it).
+Follow-up filed: F508 (tell the person in the alert, and in the signing flow when iFizBox re-signs itself, how to avoid it).
+OpenRescue.swift's header is not updated (research changes no code); F508 can add "equal IDs: no alert" there.
 
 ## Left on the phone / elsewhere
 
