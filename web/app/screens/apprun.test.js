@@ -594,3 +594,29 @@ test("the row bar is striped at the end of the copy and back to the fill at inst
   prog("installing", 0.2); await settle();
   assert.ok(!bar().classList.contains("is-waiting"), "installd's first percent");
 }));
+
+// B573: a row held on cellular until every app is signed (asking, phase hold) says "Signed: Waiting to Install" and draws the same striped bar as a signed row
+test("a row held until every app is signed draws the striped waiting bar", () => withDom(async () => {
+  const s = setup([app("a", "Alpha")]);
+  s.l.install = (r, { progress }) => new Promise(() => { progress("hold", 0.5); });
+  runAppRun(s.queue.list(), { queue: s.queue, lanes: s.l, record: async () => {}, open: () => s.page, reopenConfirm: () => {} });
+  await settle();
+  const li = rowsOf(s.page)[0];
+  assert.equal(statusOf(li), "Signed: Waiting to Install");
+  assert.ok(li.children[0].children[2].classList.contains("is-waiting"), "held row is striped");
+}));
+
+// B573: steps that wait without a percent of their own (connecting) stripe; copying with a percent keeps the fill
+test("the row bar is striped on Connecting to iPhone and solid while copying with a percent", () => withDom(async () => {
+  const s = setup([app("a", "Alpha")]);
+  let prog;
+  s.l.install = (r, { progress }) => new Promise(() => { prog = progress; progress("connecting", 0); });
+  runAppRun(s.queue.list(), { queue: s.queue, lanes: s.l, record: async () => {}, open: () => s.page, reopenConfirm: () => {} });
+  await settle();
+  const bar = () => rowsOf(s.page)[0].children[0].children[2];
+  assert.ok(bar().classList.contains("is-waiting"), "connecting");
+  prog("copying", 0.4); await settle();
+  assert.ok(!bar().classList.contains("is-waiting"), "copying with a percent");
+  prog("installing", 0.2); await settle();
+  assert.ok(!bar().classList.contains("is-waiting"), "installd's percent");
+}));
