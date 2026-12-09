@@ -144,6 +144,7 @@ test("F505 trackingSection: an installed app with an update out asks for the Upg
   await withDocument(async (doc) => {
     const seen = [];
     navHooks.decorate = (body, b) => seen.push(b.textContent);
+    globalThis.ifizboxNative = { mode: "sideload" }; // the website has no one-tap queue: it keeps Modify
     try {
       const old = await pageOf(doc, TESTERS); // installed 1.0, the source has 2.0
       assert.equal(appUpgradeOn(old.body), true);
@@ -152,6 +153,12 @@ test("F505 trackingSection: an installed app with an update out asks for the Upg
       const current = await pageOf(doc, TESTERS, { records: [{ ...testersRecord(), version: "2.0" }] });
       assert.equal(appUpgradeOn(current.body), false);
       assert.equal(appUpgradeOn((await pageOf(doc, FASTSIGN)).body), false, "another source's app: Install");
-    } finally { navHooks.decorate = null; }
+    } finally { navHooks.decorate = null; delete globalThis.ifizboxNative; }
+  });
+});
+
+test("F505 trackingSection: the website keeps Modify for an app with an update", async () => {
+  await withDocument(async (doc) => {
+    assert.equal(appUpgradeOn((await pageOf(doc, TESTERS)).body), false);
   });
 });

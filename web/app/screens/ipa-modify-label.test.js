@@ -91,9 +91,9 @@ test("source app page: a signature from another IPA or another version reads Ins
   assert.equal(await barLabelFor(signedAs("https://s/demo2.ipa", "1.9")), "Install", "the link now serves another version");
 });
 
-test("source app page: this app's IPA and version reads Modify, an older one Upgrade, and a queued app Modify", async () => {
+test("source app page: this app's IPA and version reads Modify, and so does a queued app", async () => {
   assert.equal(await barLabelFor(signedAs("https://s/demo2.ipa")), "Modify");
-  assert.equal(await barLabelFor(signedAs("https://s/demo1.ipa", "1.0")), "Upgrade", "one of its own older IPAs: F505's blue Upgrade, Modify on the gear");
+  assert.equal(await barLabelFor(signedAs("https://s/demo1.ipa", "1.0")), "Modify", "one of its own older IPAs: Upgrade");
   const q = createAppQueue();
   q.add({ id: ID, mode: "install", version: "2.0", url: "https://s/demo2.ipa" });
   assert.equal(appNavLabel({ queued: Boolean(q.get(ID)) }), "Modify");

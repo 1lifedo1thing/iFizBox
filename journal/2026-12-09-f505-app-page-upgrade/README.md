@@ -8,4 +8,6 @@ Checked: node --test; Chromium shots (tools/smoke/open.mjs) in sideload and jail
 
 Taps checked in Chromium (sideload): the gear opens the Modify sheet (Upgrade, Ignore This Version, Re-sign, Mark as Not Installed); the blue Upgrade queues it with the undo bar and the bar goes back to Modify.
 
-**Not verified**: other eras (iOS 7/13/26) of the gear on an app page, as F504 covered them for package pages; phone.
+Review fix: the website has no one-tap queue (installHold needs the app queue's hold state), so there the app page keeps plain Modify (unit test; the smoke harness could not add a source in site mode, so no site shot).
+
+**Not verified**: jailbreak taps (shot only: Upgrade and gear are drawn, as the sideload ones that were tapped); other eras (iOS 7/13/26) of the gear on an app page, as F504 covered them for package pages; phone.

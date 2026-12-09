@@ -266,7 +266,7 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
       installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
     // (the Share icon sits beside it in the same corner: find the button by its label, on this page's own nav item)
     // F505: installed with an update out: browse.js draws the blue Upgrade and the gear (navHooks.decorate)
-    const upgrade = Boolean(body) && appUpgradeShown({ queued: queuedNow, installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
+    const upgrade = Boolean(body) && detectMode() !== "site" && appUpgradeShown({ queued: queuedNow, installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
     if (body) { if (upgrade) upgradeBodies.add(body); else upgradeBodies.delete(body); }
     const relabel = () => {
       const b = handleOf(body)?.rightButton((x) => /^(Install|Upgrade|Reinstall|Modify)$/.test(x.textContent));
