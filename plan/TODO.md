@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B567** Changes shows nothing while a source fails or hangs: load() (web/app/screens/changes.js) waits in listAfterFetch for every source fetch to end (home.js untilRefreshed), and one bad source holds or blanks the whole list. Make it fill in as sources land: redraw Changes as each source finishes (from what is already stored), a failed source keeps its last stored copy and shows only in the reload bar, never blocks the rest. Find the cause first (hung fetch vs a throw reaching the catch that shows LOAD_FAILED_NOTE). Check: node --test with a fake backend where one source never resolves and one rejects; the others' updates still list, and the rows arrive one source at a time; smoke shot of /changes with a failing source. | files: web/app/screens/changes.js, web/app/screens/home.js, web/app/screens/changes-partial.test.js | ui: yes
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
