@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F509** Sideload: install apps whose extensions are App Store encrypted by leaving those extensions out. Cypwn's BeReal_0.31.0 (https://ipa.cypwn.xyz/cypwn.json, ipas/BeReal_0.31.0.ipa) fails with 'AlexisBarreyat.BeReal.NotificationContentExtension is encrypted by the App Store (a decrypted IPA is needed)' (CodeSign.swift:117). Checked 2026-12-09: the main binary and every framework are cryptid 0; only the 5 PlugIns/*.appex are cryptid 1 (the usual half-decrypted IPA). Do as Feather/Sideloadly: when the main executable is decrypted, drop each encrypted .appex before signing, install, and say in the run's log and the row's done line which parts were left out (e.g. 'Installed without 5 extensions: widgets and rich notifications'). Main binary still encrypted keeps the current error. Check: unit test with a fixture app whose appex has cryptid 1, then install BeReal from that source on the 15 Pro. | files: native/sign/CodeSign.swift, native/sign/SignJob.swift
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
