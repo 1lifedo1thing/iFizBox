@@ -1510,7 +1510,12 @@ function installedAppNav(route) {
     onClick: (e) => {
       if (e.currentTarget.textContent === "Re-sign") { // F507: the blue Re-sign re-signs in one tap
         const job = appResignJobOf(route);
-        if (job) { import("./queue.js").then((q) => q.queueApp(job)); return; }
+        if (job) { // quietly, as the source page's Re-sign does; the button goes back to Modify
+          appQueue.add(job, { quiet: true });
+          const v = appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
+          if (v?.record) decorateRecordNav(v.body, v.record, false);
+          return;
+        }
       }
       if (!sheetOf(e.currentTarget)) own.right.onClick(e);
     },
