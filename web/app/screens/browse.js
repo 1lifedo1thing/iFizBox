@@ -87,6 +87,7 @@ import { appIcon, loadAppIcons } from "../app-icons.js";
 import { attachRowSwipe, playHint, fullSwipeEra } from "../nav/rowswipe.js";
 import { showUndoBar } from "../nav/undobar.js";
 import { go as navGo, handleOf } from "../nav/go.js";
+import { addNavIcon } from "../nav/navbar.js";
 import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
@@ -195,8 +196,12 @@ export function pageOf(route) {
 
 // B330: a tap queues; F392: a hold too, quietly. Also Installed's app pages (B417).
 export const packageNav = (route) => ({ title: DETAILS_TITLE,
-  right: { label: "Install", onClick: (e) => installTap(route, e.currentTarget).catch(() => {}),
+  right: { label: "Install", onClick: (e) => upgradeOrInstallTap(route, e.currentTarget).catch(() => {}),
     onHold: (b) => installHold(route, b).catch(() => {}) } });
+
+// F504: the blue Upgrade's tap queues the upgrade (the hold's way); every other label taps as before.
+const upgradeOrInstallTap = (route, button) =>
+  upgradeShown(packagePages.get(format(route))) ? installHold(route, button) : installTap(route, button);
 
 export function nav(route, sourceName = () => null) {
   const p = pageOf(route);
@@ -2305,6 +2310,34 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
 function setRightLabel(body, label) {
   const b = handleOf(body)?.rightButton();
   if (b && b.textContent !== label) b.textContent = label;
+  if (b) decorateUpgrade(body, b);
+}
+
+// F504: an installed package with an update (apt only) shows a blue Upgrade in the nav bar: one tap queues the
+// upgrade (installHold), and Modify shrinks to a gear icon button left of it that opens the usual Modify sheet.
+// No update: plain Modify as before; not installed: Install.
+const pageOfBody = (body) => [...packagePages.values()].find((p) => p.body === body);
+export function upgradeShown(page) {
+  const vs = page?.history?.versions;
+  if (!vs || page.pkg.stanza.kind === "ipa" || isSideloadTweak(page.pkg.stanza) || isPaid(page.pkg.stanza) || pageQueued(page)) return false;
+  const inst = vs.findIndex((v) => v.installed), newest = vs.findIndex((v) => v.keys.length);
+  return inst >= 0 && newest >= 0 && newest < inst;
+}
+function decorateUpgrade(body, b) {
+  const page = pageOfBody(body);
+  const right = b.parentElement;
+  right?.querySelector(":scope > [data-nav-icon='modify']")?.remove();
+  handleOf(body)?.item?.classList.remove("has-nav-icon");
+  b.classList.remove("done", "nav-after-icon");
+  if (b.textContent === "Upgrade") b.textContent = "Modify";
+  if (!upgradeShown(page) || b.textContent !== "Modify") return;
+  b.textContent = "Upgrade";
+  b.classList.add("done");
+  const x = el("button", "bar-button modify-icon-button");
+  x.type = "button";
+  x.setAttribute("aria-label", "Modify");
+  x.addEventListener("click", (e) => { e.stopPropagation(); packageActions(page.route, x).catch(() => {}); });
+  addNavIcon(body, x, "modify");
 }
 
 // F87: in the jailbreak app, an app iFizBox remembers (core/installed.js) at the version on the phone, with I4's note
