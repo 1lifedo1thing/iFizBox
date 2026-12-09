@@ -11,6 +11,8 @@
 // .ipa elsewhere, which iOS gives no access to without the bookmark, becomes the page's "Choose" alert (pickLink).
 // B523: no way to read it without the second pick exists (tried on the 15 Pro: the action's URL is not security-scoped
 // and a coordinated read gets "Operation not permitted"; opening by copy loses the tap-to-open from Files).
+// Equal IDs: no alert. When the signature's App ID equals the bundle ID (AltStore/SideStore, or Keep Bundle IDs off)
+// the bookmark resolves, UIKit delivers the file and an .ipa opens straight to its page (R113).
 // Sideload build only: the jailbreak build copies opened files into Documents/Inbox (no in-place opening, no bookmark).
 import Foundation
 import ObjectiveC
