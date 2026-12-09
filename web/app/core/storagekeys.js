@@ -73,6 +73,7 @@ export const KEYS = Object.freeze({
   reviewToken: "ifizbox.reviewToken",
   roulette: "ifizbox.roulette",
   routeFailure: "ifizbox.routeFailure",
+  savedIpaFrom: "ifizbox.savedIpaFrom",
   selfupdate: "ifizbox.selfupdate",
   selfupdatePending: "ifizbox.selfupdate.pending",
   signingServer: "ifizbox.signingServer",

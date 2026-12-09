@@ -12,7 +12,7 @@
 import { parseControl, description, compareVersions, parseRelations } from "./apt.js";
 import { sectionName, parseAuthor, compareNames, sectionGroup } from "./sections.js"; // C36: not catalog.js, which imports this file
 import { NAME } from "../brand.js";
-import { ownKey, sameEntry, entryId } from "./altstore.js";
+import { ownKey, sameEntry, entryId, installOptions } from "./altstore.js";
 import { nativeBridge } from "../native.js";
 import { IdMap, IdSet, lowerId } from "./apt.js"; // B407: package names compare ignoring case
 import { idbRunner } from "./cache.js";
@@ -224,14 +224,25 @@ export function recordOf(records, id, signed = null) {
 // bundle ID (fastsign's modded X while AppTesters' X is installed) is another app: { rec: null, signed: null }. A record
 // or signature that names no source of its own, or a page with no key, keeps counting (nothing says it is another app).
 // B562: with `app` (the page's), neither counts on another app the same source lists under that bundle ID (sameEntry).
+// B569: a signature with no source and no record of its own (a file or a link installed it) counts only when it was
+// signed from one of this app's IPAs at that version (signedFromApp).
 //   pageInstall(records, id, signed, key, app) -> { rec, signed }
 export function pageInstall(records, id, signed = null, key = null, app = null) {
   const any = recordOf(records, id, signed);
   const ours = (r) => { const own = ownKey(r); return !key || !own || (own === key && sameEntry(app, r)); };
   const rec = any && ours(any) ? any : null;
   const credit = creditOf(signed);
-  const sig = !signed ? null : credit && ownKey(credit) ? (ours(credit) ? signed : null) : !any || rec ? signed : null;
+  const sig = !signed ? null : credit && ownKey(credit) ? (ours(credit) ? signed : null)
+    : rec || (!any && signedFromApp(signed, app)) ? signed : null;
   return { rec, signed: sig };
+}
+
+// B569: whether a signed record (its `url`: the download or `library:` file it was signed from) is one of this source
+// app's IPAs at that version. No url, or a page with no versions: nothing says it is another IPA.
+export function signedFromApp(signed, app) {
+  if (!signed?.url || !app?.versions) return true;
+  return app.versions.some((v) => (v.downloadURL === signed.url || installOptions(v, null).download === signed.url)
+    && (!v.version || !signed.version || compareVersions(v.version, signed.version) === 0));
 }
 
 export async function forgetInstalled({ id = null, signed = null } = {}, { store = apps, native = null } = {}) {

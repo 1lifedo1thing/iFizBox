@@ -33,6 +33,7 @@ import { NAME } from "../brand.js";
 import { SELECT, DESELECT } from "./installed.js"; // F224: Manage's words, as Installed's (F222)
 import { KEYS } from "./storagekeys.js";
 import { idbRunner } from "./cache.js";
+import { noteCopySource } from "./exactipa.js";
 
 export const MYIPAS = "myipas"; // the Installed tab's path segment for the library
 
@@ -599,6 +600,7 @@ export async function saveInstalledIpa({ url = null, bundleId = null, version = 
       try { await call("library.delete", { file }); } catch { /* an extra copy is no harm */ }
       return { entry: dup, added: false };
     }
+    noteCopySource(file, url); // B569: this file is that download, so its page can say it's the one installed
     const opts = savedIpaOptions(file, edits);
     if (!opts) return { entry, added: true };
     try { return { entry: (await call("library.options", opts)) ?? entry, added: true }; } catch { return { entry, added: true }; }
