@@ -809,3 +809,9 @@ html[data-style="ios26"][data-theme="dark"] {
 html[data-style="ios26"] .cell-accessory::after {
   background: var(--i26-tint); -webkit-mask: var(--accessory-info) center / 22px 22px no-repeat; mask: var(--accessory-info) center / 22px 22px no-repeat;
 }
+/* F504: the Modify gear icon (style.css) in this era's tint, as Share's */
+html[data-style="ios26"] .bar-button.modify-icon-button::before {
+  filter: none; background-color: var(--i26-label); background-image: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000'%3E%3Ccircle cx='10' cy='10' r='7.2' stroke-width='3.4' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='10' cy='10' r='4.6' stroke-width='3.6'/%3E%3C/svg%3E") center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000'%3E%3Ccircle cx='10' cy='10' r='7.2' stroke-width='3.4' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='10' cy='10' r='4.6' stroke-width='3.6'/%3E%3C/svg%3E") center / 20px no-repeat;
+}

@@ -2319,7 +2319,7 @@ function setRightLabel(body, label) {
 const pageOfBody = (body) => [...packagePages.values()].find((p) => p.body === body);
 export function upgradeShown(page) {
   const vs = page?.history?.versions;
-  if (!vs || page.pkg.stanza.kind === "ipa" || isSideloadTweak(page.pkg.stanza) || pageQueued(page)) return false;
+  if (!vs || page.pkg.stanza.kind === "ipa" || isSideloadTweak(page.pkg.stanza) || isPaid(page.pkg.stanza) || pageQueued(page)) return false;
   const inst = vs.findIndex((v) => v.installed), newest = vs.findIndex((v) => v.keys.length);
   return inst >= 0 && newest >= 0 && newest < inst;
 }
