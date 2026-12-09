@@ -34,7 +34,7 @@ import { openIpaInstall, markIpaNeeds } from "./ipa-install.js";
 import { ipaInstallAvailable } from "../ipa-install.js";
 import { IPA_FOOTER } from "../core/ipainstall.js";
 import { appQueue } from "../app-queue.js";
-import { appJob, listedOf, appNavLabel, modifyActions, resignJob, MARK_NOT_INSTALLED, destructiveOf, sizeText as formatSize } from "../core/appqueue.js";
+import { appJob, listedOf, appNavLabel, appUpgradeShown, modifyActions, resignJob, MARK_NOT_INSTALLED, destructiveOf, sizeText as formatSize } from "../core/appqueue.js";
 import { markedVersionOnSource, markedResignJob } from "../core/appqueue.js"; // F221
 import { signatureState, signedIndex, resignWindow } from "../core/signing.js";
 import { deviceError } from "../core/signing.js"; // B338
@@ -130,14 +130,19 @@ export async function renderAltSource(body, route, key, ctx = null) {
   const failedGroup = (source, status) => sourceErrorGroup(source, { status, ctx,
     onChange: () => { if (body.isConnected) { body.replaceChildren(); renderAltSource(body, route, key, ctx); } } });
   body.append(placeholder("page"));
-  let meta, source;
+  // B571: the page from the sources loaded so far, drawn again as more land (not after the slowest source)
+  const read = async () => {
+    const [meta, source] = await Promise.all([catalog.partial.altSource(key), getBackend().sources().then((l) => l.find((s) => s.key === key))]);
+    return { meta, source, all: meta ? (await catalog.partial.list(key, ALL).catch(() => null)) || null : null };
+  };
   try {
-    await catalog.ensure();
-    [meta, source] = await Promise.all([catalog.altSource(key), getBackend().sources().then((l) => l.find((s) => s.key === key))]);
+    await catalog.live(read, (got) => drawAltSource(body, route, key, ctx, got, failedGroup), { has: (got) => Boolean(got.meta || got.source?.unsupported || catalog.status(key)?.error), alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
+}
+
+function drawAltSource(body, route, key, ctx, { meta, source, all }, failedGroup) {
   const status = catalog.status(key);
   // F16a: a source in a format only its own app reads (an encrypted GBox source): the reason, and Open in (F8).
   if (source?.unsupported) {
@@ -168,7 +173,6 @@ export async function renderAltSource(body, route, key, ctx = null) {
   // rows alone if the list can't be read.
   const appRow = (r) => ({ label: r.name, subtitle: r.short, detail: r.version, href: deeper(route, `package:${r.id}`),
     icon: { cls: "alt-app-icon", src: r.icon ? mediaUrl(r.icon) : "" } });
-  const all = (await catalog.list(key, ALL).catch(() => null)) || null;
   const runs = all ? new Set(all.map((r) => r.id)) : null;
   const seen = new Set();
   const listed = [...meta.featured.filter((r) => r && (!runs || runs.has(r.id))), ...(all ?? [])]
@@ -218,6 +222,11 @@ export function signatureRow(record, { now = new Date(), window = resignWindow((
   return sig && (show || sig.state === "expired") ? { label: "Signature", detail: sig.long, cls: `sig-row-${sig.state}` } : null;
 }
 
+// F505: the app pages whose nav bar shows Upgrade, and browse.js's way to draw it (it imports this file, not the reverse).
+const upgradeBodies = new WeakSet();
+export const appUpgradeOn = (body) => upgradeBodies.has(body);
+export const navHooks = { decorate: null };
+
 // B338: `box.redraw()` draws it again (the nav bar's mark toggle calls it after a tap); `box.drawn` is the first draw.
 // `store` and `signedOf` are where the section reads the record and the signature (tests hand in fakes).
 export function trackingSection(app, pkg, source, body = null, { store = apps, signedOf = (id) => signedRecordOf(id) } = {}) {
@@ -252,12 +261,16 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
     // installed, Reinstall when it's the same, Install when it isn't installed.
     // F80: Modify while the app is queued, as Cydia's does (core/appqueue.js appNavLabel).
     // B358: an app iFizBox signed is installed even with no record matching the source's entry: Modify stays
-    const label = appNavLabel({ queued: Boolean(appQueue.get(app.bundleIdentifier) || (signed?.bundleId && appQueue.get(signed.bundleId))),
+    const queuedNow = Boolean(appQueue.get(app.bundleIdentifier) || (signed?.bundleId && appQueue.get(signed.bundleId)));
+    const label = appNavLabel({ queued: queuedNow,
       installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
     // (the Share icon sits beside it in the same corner: find the button by its label, on this page's own nav item)
+    // F505: installed with an update out: browse.js draws the blue Upgrade and the gear (navHooks.decorate)
+    const upgrade = Boolean(body) && detectMode() !== "site" && appUpgradeShown({ queued: queuedNow, installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
+    if (body) { if (upgrade) upgradeBodies.add(body); else upgradeBodies.delete(body); }
     const relabel = () => {
       const b = handleOf(body)?.rightButton((x) => /^(Install|Upgrade|Reinstall|Modify)$/.test(x.textContent));
-      if (b) b.textContent = label;
+      if (b) { b.textContent = label; navHooks.decorate?.(body, b); }
       return Boolean(b);
     };
     if (!relabel()) setTimeout(relabel, 0);

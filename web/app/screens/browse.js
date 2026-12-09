@@ -91,7 +91,7 @@ import { addNavIcon } from "../nav/navbar.js";
 import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
-import { rowAppJob, queueOriginalCheck } from "./altstore.js";
+import { rowAppJob, queueOriginalCheck, appUpgradeOn, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp } from "./queue.js";
@@ -633,7 +633,7 @@ function attachRowMenu(listEl, route, moreItems = null) {
       return;
     }
     const queue = queueOf();
-    const history = queue && item.kind !== "ipa" ? await catalog.history(item.id, ALL).catch(() => null) : null;
+    const history = queue && item.kind !== "ipa" ? await catalog.partial.history(item.id, ALL).catch(() => null) : null;
     if (!row.isConnected || row._item !== item) return; // scrolled away and rebound while history came
     const installed = installedOf(history);
     const newest = history ? history.versions.find((v) => v.keys.length)?.version ?? null : item.version || null;
@@ -672,10 +672,11 @@ function appRowPkgOf(item) {
   const k = `${id}\n${item.key || ALL}`;
   let hit = appRowPkg.get(k);
   if (!hit || Date.now() - hit.at > 20000) {
-    const p = Promise.all([catalog.package(id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
+    const p = Promise.all([catalog.partial.package(id, item.key || ALL).catch(() => null), getBackend().sources().catch(() => [])])
       .then(([pkg, sources]) => ({ pkg, source: sources.find((s) => s.key === pkg?.key) ?? null }));
     hit = { at: Date.now(), p };
     appRowPkg.set(k, hit);
+    p.then(({ pkg }) => { if (!pkg && appRowPkg.get(k) === hit) appRowPkg.delete(k); }); // B571: an answer from a source still out isn't kept
     if (appRowPkg.size > 200) appRowPkg.delete(appRowPkg.keys().next().value);
   }
   return hit.p;
@@ -826,8 +827,10 @@ const swipeHistory = new Map(); // id -> { at, p }
 function historyFor(id) {
   const hit = swipeHistory.get(id);
   if (hit && Date.now() - hit.at < 20000) return hit.p;
-  const p = catalog.history(id, ALL).catch(() => null);
-  swipeHistory.set(id, { at: Date.now(), p });
+  const p = catalog.partial.history(id, ALL).catch(() => null);
+  const hit2 = { at: Date.now(), p };
+  swipeHistory.set(id, hit2);
+  p.then((h) => { if (!h && swipeHistory.get(id) === hit2) swipeHistory.delete(id); }); // B571: nothing yet isn't kept
   if (swipeHistory.size > 200) swipeHistory.delete(swipeHistory.keys().next().value);
   return p;
 }
@@ -1135,7 +1138,6 @@ async function renderAddTweaks(body, route, bundleId) {
   const target = addTweaksContext(route);
   const queue = target && detectMode() === "sideload" ? (await import("./addtweaks-queue.js")).queueHooks(target) : null;
   addTweaksPages.set(body, () => reload()); // F401: back from a tweak's page: its row's ADDED
-  ({ made, any } = await tw.appTweakRows(bundleId, { name: appName }).catch(() => ({ made: [], any: [] })));
   const reload = async () => { kept = await tw.savedTweaks(bundleId).catch(() => []); draw(bar.input.value); };
   const decorate = (row, item) => {
     row._.add?.remove();
@@ -1160,8 +1162,11 @@ async function renderAddTweaks(body, route, bundleId) {
     } else list.setItems(items);
   };
   kept = await tw.savedTweaks(bundleId).catch(() => []);
-  draw("");
   bar.onQuery(draw);
+  // B571: the tweaks the loaded sources have, drawn again as more land (not after the slowest source)
+  const read = () => tw.appTweakRows(bundleId, { name: appName }).catch(() => ({ made: [], any: [] }));
+  await catalog.live(read, (got) => { made = got.made; any = got.any; draw(bar.input.value); },
+    { has: (got) => got.made.length + got.any.length > 0, alive: () => body.isConnected }).catch(() => draw(""));
 }
 
 const addTweaksPages = new WeakMap(); // an Add Tweaks page's body -> its reload
@@ -1214,22 +1219,28 @@ export const wishlist = () => (wishes ??= createWishlist());
 // list for good (dpkg's status in the app, the uploaded one on the site; nothing drops where neither is known).
 export async function renderWishlist(body, route) {
   body.append(placeholder("list"));
-  let rows;
-  try {
-    await catalog.ensure();
-    const installed = ((await catalog.installed().catch(() => null)) ?? []).map((r) => r.id);
+  // B571: the wished packages the loaded sources have, drawn again as more land (not after the slowest source)
+  const read = async () => {
+    const installed = ((await catalog.partial.installed().catch(() => null)) ?? []).map((r) => r.id);
     wishlist().prune(installed);
     const ids = wishlist().list();
-    const found = await Promise.all(ids.map((id) => catalog.package(id).then((p) => (p && !p.installedOnly ? p.row : null), () => null)));
-    rows = wishRows(ids, found, installed);
+    const found = await Promise.all(ids.map((id) => catalog.partial.package(id).then((p) => (p && !p.installedOnly ? p.row : null), () => null)));
+    return wishRows(ids, found, installed);
+  };
+  let list = null;
+  const show = (rows) => {
+    if (list && rows.length) { list.setItems(rows); return; }
+    body.replaceChildren();
+    list = null;
+    if (!rows.length) { body.append(note(WISH_EMPTY)); return; }
+    list = packageList(body, route, rows, { letters: false });
+    body.append(list.el);
+  };
+  try {
+    await catalog.live(read, show, { alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
-  body.replaceChildren();
-  if (!rows.length) { body.append(note(WISH_EMPTY)); return; }
-  const list = packageList(body, route, rows, { letters: false });
-  body.append(list.el);
 }
 
 // F104: an author's page: a Hide (or Show) Packages by <author> row, then their packages, which author() lists
@@ -2318,6 +2329,7 @@ function setRightLabel(body, label) {
 // No update: plain Modify as before; not installed: Install.
 const pageOfBody = (body) => [...packagePages.values()].find((p) => p.body === body);
 export function upgradeShown(page) {
+  if (page?.pkg?.stanza.kind === "ipa") return appUpgradeOn(page.body); // F505: an app's page says so (altstore.js)
   const vs = page?.history?.versions;
   if (!vs || page.pkg.stanza.kind === "ipa" || isSideloadTweak(page.pkg.stanza) || isPaid(page.pkg.stanza) || pageQueued(page)) return false;
   const inst = vs.findIndex((v) => v.installed), newest = vs.findIndex((v) => v.keys.length);
@@ -2330,15 +2342,16 @@ function decorateUpgrade(body, b) {
   handleOf(body)?.item?.classList.remove("has-nav-icon");
   b.classList.remove("done", "nav-after-icon");
   if (b.textContent === "Upgrade") b.textContent = "Modify";
-  if (!upgradeShown(page) || b.textContent !== "Modify") return;
+  if (!(upgradeShown(page) || appUpgradeOn(body)) || b.textContent !== "Modify") return;
   b.textContent = "Upgrade";
   b.classList.add("done");
   const x = el("button", "bar-button modify-icon-button");
   x.type = "button";
   x.setAttribute("aria-label", "Modify");
-  x.addEventListener("click", (e) => { e.stopPropagation(); packageActions(page.route, x).catch(() => {}); });
+  x.addEventListener("click", (e) => { e.stopPropagation(); const p = pageOfBody(body); if (p) packageActions(p.route, x).catch(() => {}); });
   addNavIcon(body, x, "modify");
 }
+navHooks.decorate = decorateUpgrade; // F505: an app page's nav bar (altstore.js) draws the same Upgrade and gear
 
 // F87: in the jailbreak app, an app iFizBox remembers (core/installed.js) at the version on the phone, with I4's note
 // where that isn't the one it remembered ("Installed: 1.6 (iFizBox remembered 1.5)", "Not installed (...)").
