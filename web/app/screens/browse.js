@@ -199,9 +199,9 @@ export const packageNav = (route) => ({ title: DETAILS_TITLE,
   right: { label: "Install", onClick: (e) => upgradeOrInstallTap(route, e.currentTarget).catch(() => {}),
     onHold: (b) => installHold(route, b).catch(() => {}) } });
 
-// F504: the blue Upgrade's tap queues the upgrade (the hold's way); every other label taps as before.
-const upgradeOrInstallTap = (route, button) =>
-  upgradeShown(packagePages.get(format(route))) ? installHold(route, button) : installTap(route, button);
+// F504, B580: the blue Upgrade's tap queues the upgrade the normal way (Confirm opens); the hold stays quiet.
+export const upgradeOrInstallTap = (route, button, opts = {}) =>
+  upgradeShown((opts.pages ?? packagePages).get(format(route))) ? installHold(route, button, { ...opts, quiet: false }) : installTap(route, button, opts);
 
 export function nav(route, sourceName = () => null) {
   const p = pageOf(route);
@@ -1938,7 +1938,10 @@ export async function installTap(route, button, { pages = packagePages, mode = d
 // or Cancel on F249's original-app question.
 // `queue`: the install queue (undefined: installQueue where the backend has one; null: none, as on the website).
 export async function installHold(route, button, { pages = packagePages, mode = detectMode(), options = packageActions, queue = undefined,
-  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck } = {}) {
+  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true } = {}) {
+  // B580: `quiet: false` (the blue Upgrade / Re-sign tap) adds the job the normal way, so Confirm opens, and shows no undo bar.
+  const quietOpt = quietAdd ? { quiet: true } : undefined;
+  if (!quietAdd) undo = () => {};
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
   if (!(await settlePreview(page.pkg))) return null; // F495
@@ -1949,7 +1952,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   if (st.kind === "ipa" && appResignJob(page.body)) { // F507: the blue Re-sign queues the re-sign, quietly
     const job = appResignJob(page.body);
     const prev = appJobs.get(job.id);
-    appJobs.add(job, { quiet: true });
+    appJobs.add(job, quietOpt);
     markHintSeen();
     undo({ message: `Re-sign ${job.name} queued.`, onUndo: () => restoreApp(job.id, prev, { quiet: true, queue: appJobs }) });
     return "queued";
@@ -1963,7 +1966,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
     if (!job || !page.body.isConnected) return null;
     const prev = appJobs.get(state.id);
     if (state.held) cancelHeldForget(st.ipa.bundleIdentifier); // B372
-    appJobs.add(job, { quiet: true });
+    appJobs.add(job, quietOpt);
     markHintSeen();
     undo({ message: swipeMessage(action, job.name || pkg.row?.name || id, prev), onUndo: () => restoreApp(state.id, prev, { quiet: true, queue: appJobs }) });
     return "queued";
@@ -1975,7 +1978,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   const action = rowSwipeAction({ id, kind: "apt" }, { queue: true, installed, newest, queued: Boolean(q.get(id)) });
   if (!queues(action)) return usual();
   const name = pkg.row?.name ?? id;
-  q.add({ ...action.job, installed, name }, { quiet: true });
+  q.add({ ...action.job, installed, name }, quietOpt);
   markHintSeen();
   undo({ message: swipeMessage(action, name), onUndo: () => q.restore(id, null) });
   return "queued";

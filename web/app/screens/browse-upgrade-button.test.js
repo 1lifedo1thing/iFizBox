@@ -20,3 +20,47 @@ test("an app (ipa) never does here", () => {
 test("no page, no Upgrade", () => {
   assert.equal(upgradeShown(undefined), false);
 });
+
+// B580: the blue Upgrade / Re-sign tap queues the normal way (Confirm opens); the hold stays quiet.
+import { upgradeOrInstallTap, installHold } from "./browse.js";
+import { setAppResign } from "./altstore.js";
+import { format } from "../router.js";
+
+const ROUTE = { tab: "sources", path: ["src1", "package:com.ex.tweak"] };
+const UPGRADE = { kind: "deb", versions: [{ version: "3.0", keys: ["src1"] }, { version: "2.0", keys: [], installed: true }] };
+const mk = (stanza, history, body = { isConnected: true }) => {
+  const adds = [], bars = [];
+  const q = { adds, get: () => null, add: (j, o) => { adds.push([j, o]); }, restore() {} };
+  const p = { id: "com.ex.tweak", pkg: { key: "src1", stanza, row: { name: "Tweak" } }, source: null, history, body };
+  return { adds, bars, opts: { pages: new Map([[format(ROUTE), p]]), mode: "jailbreak", queue: q, undo: (b) => bars.push(b), options: async () => {} } };
+};
+
+test("B580: Upgrade tap on a package adds non-quiet (Confirm opens), no undo bar; the hold is quiet", async () => {
+  const tap = mk({ package: "com.ex.tweak", version: "3.0" }, UPGRADE);
+  assert.equal(await upgradeOrInstallTap(ROUTE, "btn", tap.opts), "queued");
+  assert.equal(tap.adds.length, 1);
+  assert.notEqual(tap.adds[0][1]?.quiet, true);
+  assert.deepEqual(tap.bars, []);
+  const hold = mk({ package: "com.ex.tweak", version: "3.0" }, UPGRADE);
+  assert.equal(await installHold(ROUTE, "btn", hold.opts), "queued");
+  assert.deepEqual(hold.adds[0][1], { quiet: true });
+  assert.equal(hold.bars.length, 1);
+});
+
+test("B580: Re-sign tap adds non-quiet; the hold is quiet", async () => {
+  const body = { isConnected: true };
+  setAppResign(body, { id: "app1", name: "App" });
+  const mkApp = () => {
+    const adds = [], bars = [];
+    const jobs = { get: () => undefined, add: (j, o) => { adds.push([j, o]); } };
+    const t = mk({ kind: "ipa", package: "x" }, null, body);
+    return { adds, bars, opts: { ...t.opts, appJobs: jobs, undo: (b) => bars.push(b) } };
+  };
+  const tap = mkApp();
+  assert.equal(await upgradeOrInstallTap(ROUTE, "btn", tap.opts), "queued");
+  assert.notEqual(tap.adds[0][1]?.quiet, true);
+  assert.deepEqual(tap.bars, []);
+  const hold = mkApp();
+  assert.equal(await installHold(ROUTE, "btn", hold.opts), "queued");
+  assert.deepEqual(hold.adds[0][1], { quiet: true });
+});
