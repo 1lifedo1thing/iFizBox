@@ -1,7 +1,7 @@
 // F509: what the row says about extensions left out for being App Store encrypted.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leftOutKinds, leftOutLine } from "./leftout.js";
+import { leftOutKinds, leftOutLine } from "./signing.js";
 
 const five = [
   "PlugIns/W.appex|com.apple.widgetkit-extension",

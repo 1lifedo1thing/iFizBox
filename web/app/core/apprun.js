@@ -79,8 +79,8 @@ import { AIRPLANE_ON, APP_WAIT, NETWORK_WAIT } from "./installroute.js"; // F368
 import { runOrder, sizeText, SELF_ID } from "./appqueue.js";
 import { NAME } from "../brand.js";
 import { isNewer } from "./selfupdate.js"; // B159: staleSelf
-import { rateText, busyText, HANDOFF, UPLOADING } from "./signing.js"; // B262; B312; B424
-import { leftOutLine } from "./leftout.js"; // F509
+import { rateText, busyText, HANDOFF, UPLOADING, leftOutLine } from "./signing.js"; // B262; B312; B424
+
 
 // B136: an install that failed must not leave the app recorded as installed (Installed's record decides the Search
 // row's swipe: a recorded, up-to-date app has none). recordWhen(row, onPhone) says when a row's app goes into that
