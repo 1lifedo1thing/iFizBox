@@ -298,7 +298,7 @@ const BROWSE_ROUTES = [
   { match: "collection", nav: (route, b) => ({ title: collection(b.value).title, style: "plain" }),
     render: (body, route, ctx, b) => {
       const c = collection(b.value);
-      return browse.renderSearchableList(body, route, () => catalog.collection(c.id), { letters: true, label: `Search ${c.title}`, oneKind: ONE_KIND.has(c.id),
+      return browse.renderSearchableList(body, route, () => catalog.partial.collection(c.id), { letters: true, label: `Search ${c.title}`, oneKind: ONE_KIND.has(c.id),
         empty: `None of your sources' packages fit ${c.title} yet.` });
     } },
   { match: "list", nav: (route, b) => ({ title: browseList(b.value).title, style: "plain" }),
@@ -308,7 +308,7 @@ const BROWSE_ROUTES = [
         wide: v.wide, empty: v.empty, label: `Search ${browseList(b.value).title}` });
     } },
   { match: "category", nav: (route, b) => ({ title: b.value || "Browse", style: "plain" }),
-    render: (body, route, ctx, b) => browse.renderSearchableList(body, route, () => catalog.browse(b.value), { letters: true, label: `Search ${b.value}`, oneKind: true }) },
+    render: (body, route, ctx, b) => browse.renderSearchableList(body, route, () => catalog.partial.browse(b.value), { letters: true, label: `Search ${b.value}`, oneKind: true }) },
   { match: null, nav: (route) => browse.nav(route), render: (body, route, ctx) => browse.render(body, route, ctx) },
 ];
 
@@ -1037,9 +1037,9 @@ export function dayHeaders(rows, now = Date.now()) {
 // F124, Featured: the sources' banners (sileo-featured.json), then the AltStore sources' featured apps.
 async function featuredRows() {
   const [refs, sources] = await Promise.all([featuredRefs().catch(() => []), getBackend().sources().catch(() => [])]);
-  const alts = await Promise.all(sources.filter((s) => isAltKey(s.key)).map((s) => catalog.altSource(s.key).catch(() => null)));
+  const alts = await Promise.all(sources.filter((s) => isAltKey(s.key)).map((s) => catalog.partial.altSource(s.key).catch(() => null)));
   const appRefs = alts.flatMap((a) => (a?.featured ?? []).map((r) => ({ key: r.key, id: r.id })));
-  return catalog.featured([...refs, ...appRefs]);
+  return catalog.partial.featured([...refs, ...appRefs]);
 }
 
 // F426c: the collections whose packages are all of one of Search's kinds, so their lists need no segments.
@@ -1047,15 +1047,15 @@ const ONE_KIND = new Set(["themes", "make-it-yours", "play", "create", "connect"
 
 // Each list's rows and how it reads (browse.js renderSearchableList).
 const LIST_VIEW = {
-  new: { rows: () => catalog.fresh("new"), headers: dayHeaders, order: "Newest",
+  new: { rows: () => catalog.partial.fresh("new"), headers: dayHeaders, order: "Newest",
     empty: `Nothing new in the last ${FRESH_DAYS} days. Packages your sources add show up here after a refresh.` },
-  updated: { rows: () => catalog.fresh("updated"), headers: dayHeaders, order: "Recently Updated",
+  updated: { rows: () => catalog.partial.fresh("updated"), headers: dayHeaders, order: "Recently Updated",
     empty: `No updates in the last ${FRESH_DAYS} days. New versions show up here after a refresh.` },
-  popular: { rows: () => catalog.popular(), order: "Popular", wide: { rows: () => catalog.popular({ limit: Number.MAX_SAFE_INTEGER }), limit: 50 } }, // F450: best rated first (catalog.popular)
+  popular: { rows: () => catalog.partial.popular(), order: "Popular", wide: { rows: () => catalog.partial.popular({ limit: Number.MAX_SAFE_INTEGER }), limit: 50 } }, // F450: best rated first (catalog.popular)
   featured: { rows: featuredRows, order: "Featured", empty: "None of your sources features packages." },
-  "free-apps": { rows: () => catalog.free("apps"), letters: true, oneKind: true },
-  "free-tweaks": { rows: () => catalog.free("tweaks"), letters: true, oneKind: true },
-  "free-themes": { rows: () => catalog.free("themes"), letters: true, oneKind: true },
+  "free-apps": { rows: () => catalog.partial.free("apps"), letters: true, oneKind: true },
+  "free-tweaks": { rows: () => catalog.partial.free("tweaks"), letters: true, oneKind: true },
+  "free-themes": { rows: () => catalog.partial.free("themes"), letters: true, oneKind: true },
 };
 
 // Recommended Sources: one row per curated repo; a tap asks, checks the repo and adds it. Listed ones are ticked.

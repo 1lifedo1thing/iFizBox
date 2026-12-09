@@ -51,7 +51,8 @@ let rootInput = null; // the root page's field, for reselect()
 // the network still coming up) loads once more per visit (core/sources.js retryFilter), not only never-loaded ones;
 // and a run ending (screens/sources.js onSettled) runs the query again, so "still loading" turns into the answer.
 export function followNewSources(ctx, rerun, alive = () => true,
-  { load = loadNew, landed = onLanded, changed = onSourcesChanged, loaded = catalog.onLoaded, settled = onSettled } = {}) {
+  { load = loadNew, landed = onLanded, changed = onSourcesChanged, loaded = catalog.onLoaded, settled = onSettled,
+    partial = catalog.onPartial } = {}) {
   const offs = [];
   const off = () => { for (const f of offs.splice(0)) f?.(); };
   const listen = (subscribe) => offs.push(subscribe(() => { if (!alive()) { off(); return; } rerun(); }));
@@ -59,6 +60,7 @@ export function followNewSources(ctx, rerun, alive = () => true,
   listen(changed);
   listen(loaded);
   listen(settled);
+  listen(partial); // B568: more sources landed while others are still out
   const retry = new Set();
   const kick = async () => { try { return await load(ctx, { retry }); } catch { return null; } };
   kick();
@@ -213,7 +215,7 @@ export function render(body, route, ctx) {
     if (!again) note.textContent = "";
     let rows;
     try {
-      rows = await catalog.search(q, searchFilters(state.filters));
+      rows = await catalog.partial.search(q, searchFilters(state.filters)); // B568: never waits for a slow source
     } catch (e) {
       if (seq === state.seq) note.textContent = e.message;
       return;
@@ -222,8 +224,13 @@ export function render(body, route, ctx) {
     if (!again) results.scrollTop = 0;
     browse.rememberNames(rows);
     list.setItems(rows);
-    note.textContent = emptyNote(rows.length, isLoading());
+    const loading = catalog.loading();
+    note.textContent = emptyNote(rows.length, isLoading() || loading);
+    // B568: a load that ends with nothing new tells no one, so ask for its end.
+    // Asked once a load: each ensure() during one reads the source list again.
+    if (loading && !rows.length) ending ??= catalog.ensure().then(() => { ending = null; if (body.isConnected) run({ again: true }); }, () => { ending = null; });
   }
+  let ending = null;
   // B75: opening Search loads sources never loaded; each one landing runs a typed query again.
   // B98: Recommended Sources is asked again too, so a source just added leaves it once it is in the list.
   const follow = followNewSources(ctx, () => {

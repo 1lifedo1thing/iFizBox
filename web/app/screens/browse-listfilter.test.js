@@ -28,7 +28,8 @@ settings.set("device", "iphoneos-arm64");
 const real = createCatalog();
 real.load("A", [deb("x.zed", "Zed", "Tweaks"), deb("x.mid", "Mid", "Themes (SpringBoard)"), deb("x.ann", "Ann", "Tweaks", "Tag: cydia::commercial\n"),
   deb("x.net", "Net", "Networking")].join("\n\n") + "\n");
-Object.assign(catalog, { ensure: async () => {}, refine: async (rows, o) => real.refine(rows, o) });
+catalog.ensure = async () => {};
+Object.assign(catalog.partial, { refine: async (rows, o) => real.refine(rows, o) });
 const listed = () => ["x.zed", "x.mid", "x.ann", "x.net"].map((id, i) => ({ ...real.list().find((r) => r.id === id), seen: Date.now() - i * 1000 }));
 
 async function page(over = {}) {
