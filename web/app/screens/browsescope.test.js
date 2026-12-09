@@ -54,7 +54,8 @@ test("New: filters and sort over its list, asked for once", async () => {
   assert.equal(v.all(), all);
 });
 
-Object.assign(catalog, { ensure: async () => {}, refine, popular, fresh: async () => all.slice(0, 10), sections: async () => ({ sections: [] }) });
+catalog.ensure = async () => {};
+Object.assign(catalog.partial, { refine, popular, fresh: async () => all.slice(0, 10), sections: async () => ({ sections: [] }) });
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
 const open = async () => {
   browse.setBrowseFilter("featured", null);

@@ -226,7 +226,7 @@ export function render(body, route, ctx) {
   const p = pageOf(route);
   switch (p.page) {
     case "sections": return isAltKey(p.key) ? renderAltSource(body, route, p.key, ctx) : renderSections(body, route, p.key, ctx);
-    case "section": return renderList(body, route, () => catalog.list(p.key, p.value), true);
+    case "section": return renderList(body, route, () => catalog.partial.list(p.key, p.value), true);
     case "author": return renderAuthor(body, route, p.value);
     case "package": { // F499: pull the page down: its source is fetched again and the page drawn anew
       const draw = (found) => renderPackage(body, route, p.key, p.value, ctx, { found });
@@ -272,15 +272,20 @@ async function drawSections(page) {
   const { body, route, key, editing } = page;
   const turn = ++page.draw; // an Edit tapped while the worker answers: only the last draw lands
   body.replaceChildren(placeholder("list", 7));
-  let data;
+  // B568: from what has loaded, drawn again as sources land.
+  const read = async () => ({ data: await catalog.partial.sections(key, editing ? { hidden: true } : undefined),
+    error: key === ALL ? null : catalog.status(key)?.error ?? null });
   try {
-    await catalog.ensure();
-    data = await catalog.sections(key, editing ? { hidden: true } : undefined);
+    await catalog.live(read, ({ data }) => (turn === page.draw ? paintSections(page, turn, data) : null), {
+      has: ({ data, error }) => Boolean(error || data.total || data.sections.length),
+      alive: () => turn === page.draw && body.isConnected });
   } catch (e) {
     if (turn === page.draw) body.replaceChildren(note(e.message));
-    return;
   }
-  if (turn !== page.draw) return;
+}
+
+async function paintSections(page, turn, data) {
+  const { body, route, key, editing } = page;
   const status = key === ALL ? null : catalog.status(key);
   const ul = el("ul", "table plain sections");
   if (editing) {
@@ -996,18 +1001,23 @@ function maybeHint(listEl, queued = () => installQueue.size, apps = false, actio
 // Exported for Home's Browse (F46).
 async function renderList(body, route, fetchRows, letters) {
   body.append(placeholder("list"));
-  let rows;
+  let list = null;
+  const show = (rows) => {
+    if (list) { // B568: more sources landed
+      rememberNames(rows);
+      list.setItems(letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows);
+      return;
+    }
+    body.replaceChildren();
+    if (!rows.length) { body.append(note("No packages.")); return; }
+    list = packageList(body, route, rows, { letters, wide: true }); // F348: a source's section lists, Cydia's tall rows
+    body.append(list.el);
+  };
   try {
-    await catalog.ensure();
-    rows = await fetchRows();
+    await catalog.live(fetchRows, show, { alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
-  body.replaceChildren();
-  if (!rows.length) { body.append(note("No packages.")); return; }
-  const list = packageList(body, route, rows, { letters, wide: true }); // F348: a source's section lists, Cydia's tall rows
-  body.append(list.el);
 }
 
 // F124: Browse's lists (New, Recently Updated, Popular, Featured, Free..., a category): the grey search bar, then the
@@ -1057,10 +1067,10 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   let pool = null;
   const refineRows = async (opts) => {
     const { sort, ...filters } = opts;
-    if (!wide || !Object.keys(filters).length) return catalog.refine(rows, opts);
+    if (!wide || !Object.keys(filters).length) return catalog.partial.refine(rows, opts);
     pool ??= await wide.rows();
-    const kept = (await catalog.refine(pool, filters)).slice(0, wide.limit);
-    return sort ? catalog.refine(kept, { sort }) : kept;
+    const kept = (await catalog.partial.refine(pool, filters)).slice(0, wide.limit);
+    return sort ? catalog.partial.refine(kept, { sort }) : kept;
   };
   const refine = async (top = false) => {
     const mine = ++turn;
@@ -1077,18 +1087,18 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   };
   const load = async () => {
     const mine = ++loads;
-    try {
-      await catalog.ensure();
-      const got = await fetchRows();
+    const show = async (got) => { // B568: again as sources land
       if (mine !== loads) return;
       rows = got;
       pool = null;
+      ph.remove();
+      await refine();
+    };
+    try {
+      await catalog.live(fetchRows, show, { alive: () => mine === loads && body.isConnected });
     } catch (e) {
       if (mine === loads) fail(e);
-      return;
     }
-    ph.remove();
-    await refine();
   };
   // Show Incompatible (here, in Search or in Settings), the iOS version or the Architecture changed: the list again.
   const off = settings.onChange((key) => {
@@ -1235,14 +1245,22 @@ async function renderAuthor(body, route, name) {
   dropList(body, authorLists.get(body));
   authorLists.delete(body);
   body.replaceChildren(placeholder("list"));
-  let rows;
+  const turn = (authorTurns.get(body) ?? 0) + 1; // the hide switch draws the page again
+  authorTurns.set(body, turn);
+  const mine = () => authorTurns.get(body) === turn;
   try {
-    await catalog.ensure();
-    rows = await catalog.author(name);
+    await catalog.live(() => catalog.partial.author(name), (rows) => (mine() ? paintAuthor(body, route, name, rows) : null),
+      { alive: () => mine() && body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
+}
+
+const authorTurns = new WeakMap(); // page body -> its latest draw
+
+function paintAuthor(body, route, name, rows) {
+  const old = authorLists.get(body);
+  if (old) { rememberNames(rows); old.setItems(withLetterHeaders(rows, (r) => indexLetter(r.name))); return; } // B568
   body.replaceChildren();
   // The row goes in before the list, which measures where it starts (vlist.js); a tap redraws the page.
   if (name) {
@@ -1326,8 +1344,10 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   if (!found) body.append(placeholder("page"));
   let pkg, sources;
   try {
-    if (!found) await catalog.ensure();
-    [pkg, sources] = await Promise.all([found ?? catalog.package(id, key), getBackend().sources()]);
+    // B568: as soon as a source that has it landed, not when the slowest one has.
+    [pkg, sources] = await Promise.all([
+      found ?? catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || previewOf(id, key))),
+      getBackend().sources()]);
   } catch (e) {
     body.replaceChildren(note(e.message));
     return;
@@ -1351,8 +1371,8 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     const page = { id, pkg, source: altSrc, history: null };
     if (found) { // B417: the nav button works before a load in progress answers with the history
       rememberPackage(body, route, page);
-      catalog.history(id, key).then((h) => { const now = packagePages.get(format(route)); if (now?.body === body && now.pkg === pkg) now.history = h; }, () => {});
-    } else rememberPackage(body, route, { ...page, history: await catalog.history(id, key).catch(() => null) });
+      catalog.partial.history(id, key).then((h) => { const now = packagePages.get(format(route)); if (now?.body === body && now.pkg === pkg) now.history = h; }, () => {});
+    } else rememberPackage(body, route, { ...page, history: await catalog.partial.history(id, key).catch(() => null) });
     return drawn;
   }
   const sourceOf = (k) => sources.find((s) => s.key === k);
@@ -1414,8 +1434,11 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   // F350: what Details shows is known before the page is drawn, so nothing pops in under the header.
   // F18: what stops it installing, in plain words; its `targets` also link a virtual name to its provider.
   // F29: Version History, every version the sources offer (Downgrade's list).
-  const [depReport, history, installedList] = await Promise.all([catalog.deps(id, key).catch(() => null),
-    catalog.history(id, key).catch(() => null), catalog.installed().catch(() => null)]);
+  const [report, history, installedList] = await Promise.all([catalog.partial.deps(id, key).catch(() => null),
+    catalog.partial.history(id, key).catch(() => null), catalog.partial.installed().catch(() => null)]);
+  // B568: while sources are still out a "problem" may be one a source not landed yet solves: said once they all have.
+  const depsHeld = catalog.loading() && Boolean(report?.problems.length);
+  const depReport = depsHeld ? null : report;
   const inst = installedList?.find((r) => sameId(r.id, pid)) ?? null;
   const author = parseAuthor(st.author);
   const maint = parseAuthor(st.maintainer);
@@ -1542,7 +1565,8 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   if (queueOf() && (!inst || wishlist().has(pid))) details.append(wishRow(pid));
   details.append(blockGroup({ id: pid, name, author: headAuthor?.name ?? null, tile: "pkgBlock" })); // F226
   details.append(footerGroup(detailsFooter(st.package, pkg.installedOnly ? "" : sourceName, section)));
-  rememberPackage(body, route, { id, key, pkg, source, history, payBox });
+  rememberPackage(body, route, { id, key, pkg, source, history, payBox, depsHeld });
+  if (depsHeld) catalog.ensure().then(refreshSoon, () => {});
   if (sileo) sileoJson.then((json) => { if (previews.isConnected) { drawPreviews(json); drawLinks(json); } });
 }
 
@@ -1577,7 +1601,7 @@ export function depictionDescriptionOf(st, { load = loadDepictionDescription, te
 // here, an HTML one behind Open Depiction); an app's: the whole text, What's New and Permissions (altstore.js).
 async function renderInfo(body, key, id) {
   body.append(placeholder("page", 2));
-  const pkg = await catalog.package(id, key).catch(() => null);
+  const pkg = await catalog.soon(() => catalog.partial.package(id, key)).catch(() => null);
   if (!pkg) { body.replaceChildren(note("Package not found.")); return; }
   const st = pkg.stanza;
   if (st.kind === "ipa" && st.ipa) { body.replaceChildren(...appInfoNodes(st.ipa)); return; }
@@ -1644,7 +1668,7 @@ export function relationsOf(st, kind) {
 export const relationText = (group) => group.map((r) => r.name + (r.op ? ` (${r.op} ${r.version})` : "")).join(" | ");
 
 // key: the page's source. find(id, key): catalog.package.
-export async function relationRows(groups, route, key, find = (id, k) => catalog.package(id, k)) {
+export async function relationRows(groups, route, key, find = (id, k) => catalog.partial.package(id, k)) {
   const look = async (id) => {
     const here = await find(id, key).catch(() => null);
     if (key === ALL || (here && !here.installedOnly)) return here;
@@ -1664,16 +1688,16 @@ export async function relationRows(groups, route, key, find = (id, k) => catalog
 
 async function renderRelations(body, route, { page, key, value: id }) {
   body.append(placeholder("list", 5));
-  let rows;
+  const read = async () => { // B568: rows turn into links as their sources land
+    const pkg = await catalog.partial.package(id, key);
+    return pkg ? relationRows(relationsOf(pkg.stanza, page), route, key) : null;
+  };
+  const show = (rows) => body.replaceChildren(rows?.length ? grouped([{ rows }]) : note(page === "conflicts" ? "No conflicts." : "No dependencies."));
   try {
-    await catalog.ensure();
-    const pkg = await catalog.package(id, key);
-    rows = pkg ? await relationRows(relationsOf(pkg.stanza, page), route, key) : [];
+    await catalog.live(read, show, { has: (rows) => rows !== null, alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
-  body.replaceChildren(rows.length ? grouped([{ rows }]) : note(page === "conflicts" ? "No conflicts." : "No dependencies."));
 }
 
 // F181: the Related tab: other packages in the same section from the same source (All Sources: from every source),
@@ -1702,12 +1726,13 @@ async function relatedPane(pane, route, pkg, id) {
     return;
   }
   pane.replaceChildren(spinner("Loading Packages"));
-  let rows;
-  try { rows = await catalog.list(pkg.key ?? ALL, section); } catch (e) { pane.replaceChildren(note(e.message)); return; }
-  rows = rows.filter((r) => r.id !== id);
-  if (!rows.length) { pane.replaceChildren(note(`Nothing else in ${section}.`)); return; }
-  pane.replaceChildren(grouped([{ header: `More in ${section}`, rows: rows.slice(0, RELATED).map((r) => relatedRow(r, route)), footer: rows.length > RELATED ? `${RELATED} of ${rows.length}: all of them are in ${section}.` : null }]));
-  if (rows.length > RELATED) pane.append(grouped([{ rows: [{ label: `All of ${section}`, href: deeper(route, token("section", section)) }] }]));
+  const show = (rows) => {
+    if (!rows.length) { pane.replaceChildren(note(`Nothing else in ${section}.`)); return; }
+    pane.replaceChildren(grouped([{ header: `More in ${section}`, rows: rows.slice(0, RELATED).map((r) => relatedRow(r, route)), footer: rows.length > RELATED ? `${RELATED} of ${rows.length}: all of them are in ${section}.` : null }]));
+    if (rows.length > RELATED) pane.append(grouped([{ rows: [{ label: `All of ${section}`, href: deeper(route, token("section", section)) }] }]));
+  };
+  const read = async () => (await catalog.partial.list(pkg.key ?? ALL, section)).filter((r) => r.id !== id);
+  try { await catalog.live(read, show, { alive: () => pane.isConnected }); } catch (e) { pane.replaceChildren(note(e.message)); }
 }
 
 // ---- Install / Modify and Version History (F29) ------------------------------------------------------------
@@ -1787,12 +1812,20 @@ installQueue.subscribe(() => {
 const versionOfRow = (st) => st?.ipa ? st.ipa.version : st?.version;
 const redraws = new WeakMap(); // page body -> (found) => draws the page again
 const redrawPage = (p, found) => redraws.get(p.body)?.(found);
-export async function refreshPackagePages(pages = packagePages, { history = (id, key) => catalog.history(id, key ?? ALL),
-  label = setRightLabel, fresh = (id, key) => catalog.package(id, key), redraw = redrawPage } = {}) {
+// B568: also as sources land, for a page drawn from part of them: an installed-only one now on a source, and one whose
+// dependency problems were held back until every source had answered (`depsHeld`).
+export async function refreshPackagePages(pages = packagePages, { history = (id, key) => catalog.partial.history(id, key ?? ALL),
+  label = setRightLabel, fresh = (id, key) => catalog.partial.package(id, key), redraw = redrawPage,
+  deps = (id, key) => catalog.partial.deps(id, key), loading = catalog.loading } = {}) {
   for (const [k, p] of [...pages]) {
     if (!p.body.isConnected) { pages.delete(k); continue; }
     const now = await fresh(p.id, p.key).catch(() => null);
-    if (now && p.body.isConnected && versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza)) {
+    let stale = Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly));
+    if (now && !stale && p.depsHeld && !loading()) {
+      p.depsHeld = false;
+      stale = Boolean((await deps(p.id, p.key).catch(() => null))?.problems.length);
+    }
+    if (stale && p.body.isConnected) {
       pages.delete(k);
       await redraw(p, now); // renderPackage remembers the page again
       continue;
@@ -1804,7 +1837,12 @@ export async function refreshPackagePages(pages = packagePages, { history = (id,
     label(p.body, buttonLabel(p.body, h.versions.some((v) => v.installed)));
   }
 }
-catalog.onChange(() => { refreshPackagePages().catch(() => {}); });
+// One at a time, so two of these don't draw a page twice.
+let refreshing = Promise.resolve();
+function refreshSoon() { refreshing = refreshing.then(() => refreshPackagePages()).catch(() => {}); }
+catalog.onChange(refreshSoon);
+catalog.onPartial(refreshSoon); // B568
+catalog.onLoaded(refreshSoon);
 
 const installedOf = (history) => history?.versions.find((v) => v.installed)?.version ?? null;
 // N4: `extra` ({ installed, name }) goes with every job, so the queue knows the mode (Reinstall, Downgrade...) at once.
@@ -2177,14 +2215,23 @@ function versionsGroup(cells, footer) {
 // IPA (or a signed link); the others are greyed.
 async function renderVersions(body, route, key, id) {
   body.append(placeholder("page"));
-  let history, pkg, sources;
+  const read = async () => { // B568: more versions appear as their sources land
+    const [history, pkg] = await Promise.all([catalog.partial.history(id, key), catalog.partial.package(id, key)]);
+    return { history, pkg };
+  };
+  let turn = 0;
   try {
-    await catalog.ensure();
-    [history, pkg, sources] = await Promise.all([catalog.history(id, key), catalog.package(id, key), getBackend().sources()]);
+    await catalog.live(read, async (got) => {
+      const mine = ++turn;
+      const sources = await getBackend().sources();
+      if (mine === turn) await paintVersions(body, route, key, id, { ...got, sources });
+    }, { has: ({ history, pkg }) => Boolean(history && pkg), alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
-    return;
   }
+}
+
+async function paintVersions(body, route, key, id, { history, pkg, sources }) {
   if (!history || !pkg) {
     body.replaceChildren(grouped([{ rows: [{ label: "Package not found" }], footer: id }]));
     return;
@@ -2297,7 +2344,7 @@ export const paidDebSection = () => ({ rows: [{ label: "Download .deb", detail: 
 // F350: `version: false` leaves out the Installed Package / Version group (Change Package Settings: the switches only).
 async function installedGroup(id, { version = true } = {}) {
   let rows;
-  try { rows = await catalog.installed(); } catch { return null; }
+  try { rows = await catalog.partial.installed(); } catch { return null; }
   const p = rows?.find((r) => sameId(r.id, id));
   if (!p) return null;
   // On the site a hold in the uploaded status file is dpkg's, set on the phone: shown, not switchable here.
@@ -2605,7 +2652,7 @@ export function renderBrowseHome(body, route, opts = {}) {
   return drawBrowseHome(page);
 }
 
-const viewOf = (page) => filterView(page.filter, { fresh: catalog.fresh, popular: catalog.popular, refine: catalog.refine });
+const viewOf = (page) => filterView(page.filter, { fresh: catalog.partial.fresh, popular: catalog.partial.popular, refine: catalog.partial.refine });
 
 function dropBrowseList(page) {
   page.list?.destroy();
@@ -2633,17 +2680,24 @@ function drawBrowseHome(page) {
 
 // `again`: the list is on screen and a filter, the sort or a setting changed, so only its rows do; `top`: from the top.
 async function drawFilterList(page, turn, again = false, top = false) {
-  const { body, route, view: v, scope } = page;
+  const { body, scope } = page;
   const clear = () => { dropBrowseList(page); for (const n of [...body.children]) if (n !== page.bar) n.remove(); };
   if (!again) body.append(placeholder("list", 8));
-  let rows;
+  let reads = 0;
+  const read = () => { // B568: a view keeps the rows it asked for, so a later read takes a new one
+    if (reads++ || catalog.loading()) page.view = viewOf(page);
+    return page.view.rows(scope.filters);
+  };
   try {
-    await catalog.ensure();
-    rows = await v.rows(scope.filters);
+    await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, top }),
+      { alive: () => turn === page.turn && body.isConnected });
   } catch (e) {
     if (turn === page.turn) { clear(); body.append(note(e.message)); }
-    return;
   }
+}
+
+function paintFilterList(page, turn, rows, { clear, top }) {
+  const { body, route, view: v, scope } = page;
   if (turn !== page.turn || !body.isConnected) return;
   if (!rows.length) {
     clear();
@@ -2702,41 +2756,48 @@ async function drawFeatured(page, turn) {
   if (page.groups) drawAll([]);
   body.append(heroSlot, roulette, freshGroup, all);
 
-  let popular = [], featured = [], fresh = [];
-  try {
-    await catalog.ensure();
-    [popular, featured, fresh] = await Promise.all([
-      catalog.popular({ limit: 60 }).catch(() => []),
-      (page.featured ? page.featured() : Promise.resolve([])).catch(() => []),
-      catalog.fresh("new").catch(() => []),
+  // B568: from what has loaded, drawn again as sources land. A source whose banners never come holds nothing back.
+  const banners = () => Promise.race([Promise.resolve(page.featured?.() ?? []).catch(() => []),
+    new Promise((done) => setTimeout(done, BANNERS_WAIT_MS, []))]);
+  const read = async () => {
+    const [popular, featured, fresh, cats] = await Promise.all([
+      catalog.partial.popular({ limit: 60 }).catch(() => []),
+      banners(),
+      catalog.partial.fresh("new").catch(() => []),
+      page.groups ? catalog.partial.categories().catch(() => []) : [],
     ]);
+    const subs = page.groups ? subCollectionsFor(jailbroken) : [];
+    const sizes = Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.partial.collection(s.id).catch(() => [])).length])));
+    return { popular, featured, fresh, cats, sizes };
+  };
+  let pick = null; // Tweak of the Day: kept once drawn, as more sources landing would swap it
+  const show = ({ popular, featured, fresh, cats, sizes }) => {
+    if (turn !== page.turn || !body.isConnected) return;
+    if (page.groups) { counts = sizes; drawAll(cats); }
+    // Tweak of the Day: the sources' featured packages and the popular ones, of this build's kind when there are any.
+    const pool = [...featured, ...popular];
+    const kind = pool.filter((r) => browseKind(r, jailbroken));
+    if (!pick) {
+      pick = dailyPick(kind.length ? kind : pool, dayKey());
+      heroSlot.replaceChildren(pick ? heroCard(pick, { jailbroken, href: pkgHref(route, pick.id) }) : "");
+      if (pick) rememberNames([pick]);
+    }
+    const week = fresh.filter((r) => r.seen >= Date.now() - WEEK_DAYS * 86400000).slice(0, 3);
+    rememberNames(week);
+    if (week.length) {
+      freshList.replaceChildren(...week.map((r) => pkgCell(r, pkgHref(route, r.id))));
+      freshGroup.replaceChildren(head, freshList);
+    } else freshGroup.replaceChildren(head, el("p", "group-footer", "Nothing new this week. New packages show up here after a refresh."));
+  };
+  try {
+    await catalog.live(read, show, { has: (d) => d.popular.length > 0 || d.featured.length > 0 || d.fresh.length > 0,
+      alive: () => turn === page.turn && body.isConnected });
   } catch (e) {
     if (turn === page.turn) heroSlot.replaceChildren(note(e.message));
   }
-  if (turn !== page.turn || !body.isConnected) return;
-  if (page.groups) {
-    const cats = await catalog.categories().catch(() => []);
-    drawAll(cats);
-    if (turn !== page.turn || !body.isConnected) return;
-    const subs = subCollectionsFor(jailbroken);
-    counts =Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.collection(s.id).catch(() => [])).length])));
-    drawAll(cats);
-  }
-  if (turn !== page.turn || !body.isConnected) return;
-  // Tweak of the Day: the sources' featured packages and the popular ones, of this build's kind when there are any.
-  const pool = [...featured, ...popular];
-  const kind = pool.filter((r) => browseKind(r, jailbroken));
-  const pick = dailyPick(kind.length ? kind : pool, dayKey());
-  heroSlot.replaceChildren(pick ? heroCard(pick, { jailbroken, href: pkgHref(route, pick.id) }) : "");
-  if (pick) rememberNames([pick]);
-  const week = fresh.filter((r) => r.seen >= Date.now() - WEEK_DAYS * 86400000).slice(0, 3);
-  rememberNames(week);
-  if (week.length) freshList.replaceChildren(...week.map((r) => pkgCell(r, pkgHref(route, r.id))));
-  else {
-    freshList.remove();
-    freshGroup.append(el("p", "group-footer", "Nothing new this week. New packages show up here after a refresh."));
-  }
 }
+
+const BANNERS_WAIT_MS = 3000;
 
 // Grey pulsing rows the shape of a package cell (nav/ui.js placeholder's look), for a grouped table.
 function phCells(n) {
