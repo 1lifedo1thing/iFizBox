@@ -6,4 +6,6 @@ CSS: the Upgrade keeps its width beside two icons (the mark/queue toggle plus th
 
 Checked: node --test; Chromium shots (tools/smoke/open.mjs) in sideload and jailbreak: Upgrade + gear + mark/queue toggle fit. Old tests that expected Modify for an installed app at an older version now expect Upgrade.
 
-**Not verified**: the Upgrade tap and the gear tap in Chromium (taps on the nav buttons); other eras (iOS 7/13/26) of the gear on an app page, as F504 covered them for package pages; phone.
+Taps checked in Chromium (sideload): the gear opens the Modify sheet (Upgrade, Ignore This Version, Re-sign, Mark as Not Installed); the blue Upgrade queues it with the undo bar and the bar goes back to Modify.
+
+**Not verified**: other eras (iOS 7/13/26) of the gear on an app page, as F504 covered them for package pages; phone.
