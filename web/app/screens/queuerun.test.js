@@ -136,6 +136,24 @@ test("a row's tap opens the Log filtered to its package; a failed row's tap retr
   assert.deepEqual(s.calls.install.map(([id]) => id), ["other", "lib", "tweak"]);
 }));
 
+test("F510: a failed or skipped row's right-hand button is Retry <name> and retries it; a finished row has none", () => withDom(async () => {
+  const s = setup();
+  await runQueue({ jobs, plan }, { backend: s.backend, catalog: s.catalog, queue: s.queue, runLogs: s.runLogs, open: () => s.page });
+  const list = s.page.panes[0].children[0];
+  const rowOf = (name) => list.children.find((li) => li.children?.[0]?.children?.[0]?.textContent === name);
+  const btn = (name) => rowOf(name).children[1];
+  assert.equal(btn("Lib").hidden, false);
+  assert.equal(btn("Lib").dataset.mode, "retry");
+  assert.equal(btn("Lib").getAttribute("aria-label"), "Retry Lib");
+  assert.equal(btn("Tweak").getAttribute("aria-label"), "Retry Tweak"); // skipped
+  assert.equal(btn("Other").hidden, true); // installed
+  s.fixLib();
+  btn("Lib").click();
+  for (let i = 0; i < 20 && s.calls.logs.length < 2; i++) await settle();
+  assert.deepEqual(s.calls.install.map(([id]) => id), ["other", "lib", "tweak"]);
+  assert.equal(btn("Lib").hidden, true);
+}));
+
 test("F247: a one-package run opens on the Log; two or more open on the Packages list", () => withDom(async () => {
   const one = setup();
   const onePlan = parseSimulation("Inst other (1.0 R [a])");

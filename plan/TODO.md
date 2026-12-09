@@ -11,8 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **F510** Install run page: a visible Retry on each failed row. Today tapping a failed, skipped or cancelled row already retries it (queuerun.js row click) but nothing shows it; only Retry All is visible. Turn the row's right-hand button (qr-stop, the Stop button while running) into an iOS 6 retry button (circular arrow, drawn like the bar buttons in ios6.css) on failed/skipped/cancelled rows, aria-label 'Retry <name>'. Check: node --test for queuerun, and a 3x shot with tools/smoke/open.mjs --mode sideload of a run with failed rows. | files: web/app/screens/queuerun.js, web/app/screens/queuerun.test.js, web/app/ios6.css | model: sonnet — Both this and B575 touch queuerun.js: start after B575 lands.
-- [ ] **B575** Lite: after an install run fell back to 'Use the Signing Server' (the apps installed fine), the person's own VPN was not restored. User 2026-12-09, after the Cypwn run whose rows failed with the VPN refusing connections. Whatever path ends the run (on-phone install, Signing Server fallback, Close) must run the same restore as a normal finish. Check on the 15 Pro: set a VPN to restore, force the Signing Server fallback, confirm the VPN comes back. | files: web/app/screens/queuerun.js, web/app/core/installrun.js, web/app/signing/restoreask.js
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)

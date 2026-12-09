@@ -129,6 +129,8 @@ export async function runQueue({ jobs, plan }, deps) {
   const showLog = (pkg) => { seg.select(1); page.filter(pkg); page.view("log"); };
 
   const views = new Map();
+  // F510: a row a tap on it runs again (a cancelled one only once no pass is going)
+  const retryable = (r) => r.state === "failed" || r.state === "skipped" || (r.state === "cancelled" && !busy);
   for (const r of rows) {
     const li = el("li", "qr-row");
     const main = el("button", "qr-main");
@@ -143,10 +145,11 @@ export async function runQueue({ jobs, plan }, deps) {
     li.append(main, act);
     list.append(li);
     main.addEventListener("click", () => {
-      if (r.state === "failed" || r.state === "skipped" || (r.state === "cancelled" && !busy)) retry(r.id);
+      if (retryable(r)) retry(r.id);
       else showLog(r.id);
     });
-    act.addEventListener("click", () => run.stop(r.id));
+    // the same button is Stop while the row waits, and Retry once it failed, was skipped or cancelled
+    act.addEventListener("click", () => { if (retryable(r)) retry(r.id); else run.stop(r.id); });
     views.set(r.id, { li, status, bar, setBar, act });
   }
   list.append(summary);
@@ -158,7 +161,10 @@ export async function runQueue({ jobs, plan }, deps) {
     const busy = r.state === "downloading" || r.state === "installing";
     v.bar.hidden = !busy;
     v.setBar(r.state === "downloading" ? r.fraction || 0 : 1, r.state === "installing" || (r.state === "downloading" && !r.fraction));
-    v.act.hidden = !["waiting", "downloading", "ready"].includes(r.state) || run.stopping;
+    const again = retryable(r);
+    v.act.hidden = again ? false : !["waiting", "downloading", "ready"].includes(r.state) || run.stopping;
+    v.act.dataset.mode = again ? "retry" : "stop";
+    v.act.setAttribute("aria-label", `${again ? "Retry" : "Stop"} ${label(r.id)}`);
   };
 
   // ---- the run ----
@@ -341,6 +347,7 @@ export async function runQueue({ jobs, plan }, deps) {
       await asking;
     } while (running());
     busy = false;
+    for (const r of rows) draw(r); // a cancelled row can be retried now
     return ended_(cancel.disabled); // disabled: this pass was cancelled
   }
 
