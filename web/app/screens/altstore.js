@@ -222,10 +222,21 @@ export function signatureRow(record, { now = new Date(), window = resignWindow((
   return sig && (show || sig.state === "expired") ? { label: "Signature", detail: sig.long, cls: `sig-row-${sig.state}` } : null;
 }
 
+// F507: the Re-sign job for a signed record whose signature is expired or inside the re-sign window, else null.
+export function resignDueJob(signed, { now = new Date(), window = resignWindow((k) => settings.get(k)) } = {}) {
+  const sig = signed ? signatureState(signed.expires, { now, window }) : null;
+  return sig && sig.state !== "ok" ? resignJob(signed) : null;
+}
+
 // F505: the app pages whose nav bar shows Upgrade, and browse.js's way to draw it (it imports this file, not the reverse).
 const upgradeBodies = new WeakSet();
 export const appUpgradeOn = (body) => upgradeBodies.has(body);
-export const navHooks = { decorate: null };
+// F507: the app pages whose signature has expired or expires soon (no update out): the nav bar shows a blue Re-sign,
+// and its tap queues this job (browse.js installHold).
+const resignBodies = new WeakMap();
+export const appResignJob = (body) => resignBodies.get(body) ?? null;
+export const setAppResign = (body, job) => { if (job) resignBodies.set(body, job); else resignBodies.delete(body); };
+export const navHooks = { decorate: null, gear: null }; // gear(body, button): the gear of a page drawn from a record (installed.js)
 
 // B338: `box.redraw()` draws it again (the nav bar's mark toggle calls it after a tap); `box.drawn` is the first draw.
 // `store` and `signedOf` are where the section reads the record and the signature (tests hand in fakes).
@@ -268,8 +279,11 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
     // F505: installed with an update out: browse.js draws the blue Upgrade and the gear (navHooks.decorate)
     const upgrade = Boolean(body) && detectMode() !== "site" && appUpgradeShown({ queued: queuedNow, installed: rec ? rec.version || "" : signed ? signed.version || "" : null, newest: versions[0] });
     if (body) { if (upgrade) upgradeBodies.add(body); else upgradeBodies.delete(body); }
+    // F507: a signed app whose signature is due (an update out wins: Upgrade signs again too)
+    const job = body && !upgrade && !queuedNow && detectMode() === "sideload" ? resignDueJob(signed) : null;
+    if (body) { if (job) resignBodies.set(body, job); else resignBodies.delete(body); }
     const relabel = () => {
-      const b = handleOf(body)?.rightButton((x) => /^(Install|Upgrade|Reinstall|Modify)$/.test(x.textContent));
+      const b = handleOf(body)?.rightButton((x) => /^(Install|Upgrade|Re-sign|Reinstall|Modify)$/.test(x.textContent));
       if (b) { b.textContent = label; navHooks.decorate?.(body, b); }
       return Boolean(b);
     };
