@@ -61,7 +61,7 @@ import { refreshFailures } from "../core/refreshfailures.js"; // F456
 export const title = "Changes";
 
 // What every copy of the root page shares: the last load (`data`), the session's scope pick, a refresh under way.
-const state = { busy: false, seq: 0, scope: null, data: null };
+const state = { busy: false, seq: 0, loads: 0, scope: null, data: null };
 
 // C25: the root page can be on screen twice, its own tab and pushed on Home (Home's What's New, Check for Changes:
 // router.js rootOn). Each copy has its own view (its list, search text and nav bar button); a load draws them all.
@@ -80,6 +80,9 @@ const forgotten = new Set();
 export function init(ctx) {
   state.ctx = ctx;
   catalog.onChange(() => { if (shown()) load(); else badge(); });
+  catalog.onPartial(() => { if (shown()) show(); }); // B567: more sources landed
+  // B567: a refresh (or an update alert's) ended without anything new: the loading rows give way to the list.
+  globalThis.addEventListener?.("ifizbox:refreshing", () => { if (shown() && !state.data && !alertRefreshing()) show(); });
   onAppsChange(() => { if (shown()) load(); else badge(); }); // I3: a recorded install can end an upgrade
   // iFizBox's own source read (essential-ui.js readSelfInfo): its upgrade row and the badge count again.
   globalThis.addEventListener?.("ifizbox:self-info", () => { if (shown()) load(); else badge(); });
@@ -428,9 +431,9 @@ function decorate(row, item) {
 }
 
 // Everything installed (dpkg's packages and the apps recorded on the device), as ids; failures count as none.
-async function installedNow() {
-  const [rows, recs] = await Promise.all([catalog.installed().catch(() => null), apps().then((s) => s.all()).catch(() => [])]);
-  return installedIds(rows, await withEntries(recs, catalog.appPackage)); // B562
+async function installedNow(from = catalog.partial) {
+  const [rows, recs] = await Promise.all([from.installed().catch(() => null), apps().then((s) => s.all()).catch(() => [])]);
+  return installedIds(rows, await withEntries(recs, from.appPackage)); // B562
 }
 
 // B19: the available upgrades a vendor sells, which Upgrade (N) leaves out (only where it queues; none on failure).
@@ -468,57 +471,89 @@ async function autoHttpNow(upgrades) {
   return autoHttpIds(upgrades?.available, sources, { autoInstall, marked: (id) => Boolean(settings.autoMarked?.has(id)) });
 }
 
-// B560: an update alert's refresh counts from the tap, before its sources are marked loading (update-alert.js).
-const alertAwareRefreshing = () => alertRefreshing();
 const listFailure = (e) => ({ title: "Changes", detail: e?.message || String(e) });
 export const LOAD_FAILED_NOTE = "Changes couldn't be loaded. Tap Refresh to try again.";
 
-// B546: the sources being fetched (screens/sources.js: globalThis.ifizboxRefreshing) hold the list back: Changes shows
-// its loading rows until they land, then reads the one fetched copy, which the app page behind a row reads too.
-// `read` runs once the fetch has ended (at once when none runs).
-export async function listAfterFetch({ refreshing = alertAwareRefreshing, read,
-  settled = () => import("./home.js").then((m) => m.untilRefreshed()) } = {}) {
-  if (refreshing()) await settled();
-  return read();
+// B19: asking a paid row's source whether its vendor sells it goes over the network: a source that doesn't answer in
+// time has its paid rows left out of Upgrade (N), and never holds the list back.
+const VENDOR_WAIT_MS = 3000;
+function vendorSoldSoon(upgrades) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(new Set((upgrades?.available ?? []).filter((r) => r?.paid).map((r) => r.id))), VENDOR_WAIT_MS);
+  });
+  return Promise.race([vendorSoldNow(upgrades), late]).finally(() => clearTimeout(timer));
 }
 
-function showLoading() {
-  state.data = null;
+// B567: the list from what the catalog holds now. It never waits for a source: one that hangs or failed leaves the
+// others listed. While sources are still out (`partly`), an app not found yet says nothing about it: the shell's
+// watch list and the ignored versions stay as they were.
+async function readList() {
+  const from = catalog.partial;
+  const partly = catalog.loading();
+  let [groups, upgrades, installed] = await Promise.all([from.changes(), from.upgrades(ignoredIds()), installedNow(from)]);
+  upgrades = await upgradesWithSelf(upgrades); // F72: the sideload build lists iFizBox's own upgrade here
+  const lookup = async (id, key, name) => {
+    const p = await from.appPackage(id, name, key);
+    if (!p && partly) throw new Error("not loaded yet");
+    return p;
+  };
+  upgrades = await withAppUpgrades(upgrades, ignoredIds(), { lookup, installedPkgs: from.installed,
+    ...(partly ? { settle: null } : {}) }); // I3: the apps Install remembered (app-updates.js)
+  const resign = await resignNow(upgrades); // F91
+  const vendorSold = await vendorSoldSoon(upgrades); // B19
+  const autoHttp = await autoHttpNow(upgrades).catch(() => new Set()); // B192
+  return { groups, upgrades, installed, resign, vendorSold, autoHttp };
+}
+
+function loadFailed(e) {
   for (const v of views.all()) {
-    if (!v.ph && v.results && v.note) { v.ph = placeholder("list"); v.results.append(v.ph); }
-    v.list?.destroy?.();
-    v.list = null;
-    v.note.hidden = true;
+    v.ph?.remove();
+    v.ph = null;
+    if (!state.data && v.note) { v.note.textContent = LOAD_FAILED_NOTE; v.note.hidden = false; } // nothing to keep: not blank
   }
+  showReloadFailure([listFailure(e)]); // F456: in the bar, never raw text on the page; the last list stays
 }
 
-async function load() {
+// One read and draw; of reads under way, the last one asked for draws.
+async function show() {
   const seq = ++state.seq;
-  let groups, upgrades, installed, resign, vendorSold, autoHttp;
-  if (alertAwareRefreshing()) showLoading();
+  let data;
   try {
-    await listAfterFetch({ read: () => catalog.ensure() });
-    if (seq !== state.seq) return;
-    [groups, upgrades, installed] = await Promise.all([catalog.changes(), catalog.upgrades(ignoredIds()), installedNow()]);
-    upgrades = await upgradesWithSelf(upgrades); // F72: the sideload build lists iFizBox's own upgrade here
-    upgrades = await withAppUpgrades(upgrades, ignoredIds()); // I3: the apps Install remembered (app-updates.js)
-    resign = await resignNow(upgrades); // F91
-    vendorSold = await vendorSoldNow(upgrades); // B19
-    autoHttp = await autoHttpNow(upgrades).catch(() => new Set()); // B192
+    data = await readList();
   } catch (e) {
-    if (seq !== state.seq) return;
-    for (const v of views.all()) {
-      v.ph?.remove();
-      if (!state.data && v.note) { v.note.textContent = LOAD_FAILED_NOTE; v.note.hidden = false; } // nothing to keep: not blank
-    }
-    showReloadFailure([listFailure(e)]); // F456: in the bar, never raw text on the page; the last list stays
+    if (seq === state.seq) loadFailed(e);
     return;
   }
   if (seq !== state.seq) return;
-  badge(upgrades, resign);
+  const { groups, upgrades, installed, resign } = data;
+  // Sources still on their way (B560: an update alert's refresh counts from the tap) and nothing stored to list:
+  // the loading rows stay, not "No changes".
+  const coming = catalog.loading() || alertRefreshing();
+  if (coming && !state.data && !itemsOf(groups, undefined, upgrades, { scope: scopeOf(state.scope, installed), installed, resign }).length) return;
+  // A count from part of the sources only ever raises the badge.
+  if (!catalog.loading() || badgeCount(upgrades, resign) > badgeCount(lastCounted?.upgrades, lastCounted?.resign)) badge(upgrades, resign);
   for (const id of forgotten) if (installed.has(id)) forgotten.delete(id); // installed again: listed again
-  state.data = { groups, upgrades, installed, resign, vendorSold, autoHttp };
+  state.data = data;
   drawAll();
+}
+
+// B567: the sources are loaded if they need it; a load that takes a moment shows what there is meanwhile, then again
+// as each source lands (init's catalog.onPartial) and once it ends.
+const EARLY_MS = 150;
+async function load() {
+  const seq = ++state.loads;
+  const done = catalog.ensure();
+  const early = setTimeout(show, EARLY_MS);
+  try {
+    await done;
+  } catch (e) {
+    if (seq === state.loads) loadFailed(e);
+    return;
+  } finally {
+    clearTimeout(early);
+  }
+  if (seq === state.loads) await show();
 }
 
 // B535: closes every armed Remove from List button (installed.js attachArmedDelete) at once.

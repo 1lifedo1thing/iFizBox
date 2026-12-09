@@ -22,6 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **B568** (follow-up, normal) An app or package page, Search and Browse still wait for the slowest source while sources load (web/app/catalog.js ask() awaits the whole load), so tapping a row in Changes can sit on Loading while one source hangs. Answer from what is stored (catalog.partial) and redraw as sources land (catalog.onPartial). Check: node --test with a source that never resolves; an app page from another source opens. | files: web/app/catalog.js, web/app/screens/browse.js, web/app/screens/browse-partial.test.js
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js
