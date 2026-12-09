@@ -64,3 +64,11 @@ test("B580: Re-sign tap adds non-quiet; the hold is quiet", async () => {
   assert.equal(await installHold(ROUTE, "btn", hold.opts), "queued");
   assert.deepEqual(hold.adds[0][1], { quiet: true });
 });
+
+// B581: the nav's own word button orders after every icon by CSS alone, not by a class added once
+// (decorateUpgrade drops nav-after-icon; a button redrawn after addNavIcon never had it).
+import { readFileSync } from "node:fs";
+test("B581: the word button orders last without needing nav-after-icon", () => {
+  const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(css, /\.nav-right > \.bar-button:not\(\.nav-icon-left\):not\(\.share-button\)\s*\{[^}]*order:\s*2/);
+});
