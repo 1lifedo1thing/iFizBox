@@ -19,7 +19,9 @@ Phone: iPhone 15 Pro, iOS 27, a-Shell 2.4.0, LocalDevVPN connected, Developer Mo
   the app on the phone. I did not type the spare Apple ID into a third-party app: 2FA codes go to the person, and
   signing churns the account's certificates. So no install ran.
 - Wrote `script/ifz_advert.py`, my own stdlib-only script, to advertise a test name the same way and to accept the
-  RPPairing handshake. Written from BariStore's documented advert shape; no BariStore code copied.
+  RPPairing handshake. Written from BariStore's documented advert shape; no BariStore code copied. It also sends from
+  a socket bound to 5353 and to the subnet broadcast, beyond the brief's unicast send from an ordinary socket, and its
+  header credits BariStore's published advert description.
 - Ran it in a-Shell several times, with and without the silent-audio keep-alive (see What worked).
 - Rebooted the phone once with `tools/ui-15.sh reboot`, reconnected LocalDevVPN, and checked Developer Mode again.
 
@@ -31,14 +33,17 @@ Phone: iPhone 15 Pro, iOS 27, a-Shell 2.4.0, LocalDevVPN connected, Developer Mo
 | Pairing done | Yes, once | [code-in-pip.png](shots/code-in-pip.png) and [paired.png](shots/paired.png): code typed, a-Shell said Paired |
 | PiP keep-alive | Yes, for a few minutes | a-Shell kept running behind Settings; the code was readable there |
 | Test install | No | BariStore needs an Apple ID or enterprise certificate; [baristore-needs-apple-id.png](shots/baristore-needs-apple-id.png). Not run |
-| Own script row | No | `ifz_advert.py` showed no "Pair with iFizBoxTest" row in 3 runs, nor after a reboot ([no-row-after-reboot.png](shots/no-row-after-reboot.png)) |
+| Own script row | No | `ifz_advert.py` showed no "Pair with iFizBoxTest" row in 3 runs with the audio keep-alive (one of them after the reboot) and 1 run without it (suspended) ([no-row-after-reboot.png](shots/no-row-after-reboot.png)) |
 
 ## What worked
 
 - BariStore's pairing, once: row, PiP over Settings, code entry and Paired, all on this phone.
-- The keep-alive: a-Shell suspends as soon as Settings is in front (the script's log stopped after 10 sends). Running
-  a-Shell's `play` command (a silent 10-minute WAV, also reachable from Python with `os.system`) kept the log steady,
-  a line every 10 s, while Settings was in front. An audio pill showed at the top.
+- The keep-alive: a-Shell suspends as soon as Settings is in front. The first run without audio logged only "sent 10"
+  at 13:43:39 and then nothing while Settings was in front. Running a-Shell's `play` command (a silent 10-minute WAV,
+  also reachable from Python with `os.system`) returns at once with rc 0 after opening a full-screen audio player
+  (the log line "play ended, rc 0" appears at start). The audio keeps playing, and with it the script's log stayed
+  live while Settings was in front: a line every 10 s for the first 30 sends, then every 30 s (3 s steps x 10 sends).
+  The audio pill showed at the top.
 - The advert bytes: the 498-byte mDNS record my script builds equals the bytes BariStore's own packet builder makes
   from the same captured fields. A desktop on the LAN received the broadcast copy every 3 s, so the phone does send it.
 - SipHash-2-4 in the script matches the reference test vectors.
@@ -51,7 +56,8 @@ Phone: iPhone 15 Pro, iOS 27, a-Shell 2.4.0, LocalDevVPN connected, Developer Mo
   The cause is not isolated. Candidates: phone-side state after a pairing, how Settings starts its browse, a-Shell
   restarts.
 - So my script's failure is not proof that it lacks something. Its first run on a fresh phone state was never tried,
-  because BariStore ran first.
+  because BariStore ran first. Its runs were 3 with the audio keep-alive (one after the reboot) and 1 without it
+  (suspended), and none showed a row.
 - BariStore's entry did not show in Paired Devices afterwards (only iFizBox and another Mac were listed).
 - Ctrl-C does not reach a foreground python in a-Shell. `;` and `&` do not work in a-Shell's shell (no job control),
   and the keyboard does not take `;` either. I stopped the script with `ios kill` and relaunched it. a-Shell restored
@@ -74,6 +80,16 @@ Size guide from BariStore's Python (lines):
 - Our site would still serve the signed IPA, so no on-device signing is needed. BariStore's signing and Apple ID
   parts (`install.py` 821 lines, `sign/`, `apple/`) would not be ported.
 
+## Checks run
+
+Ad hoc on the desktop, not kept as test files:
+
+- SipHash-2-4 checked in Python against the reference vectors: key 00..0f, empty input gives 0x726fdb47dd0e0e31, and
+  the 15-byte input 00..0e gives 0xa129ca6149be45e5.
+- Packet: I parsed one captured broadcast datagram (498 bytes) with BariStore's own `mdns.parse`, rebuilt it with
+  BariStore's own `Announcement` class from the parsed fields, and the two byte strings were equal.
+- A desktop on the same LAN listened on UDP 5353 and saw the 498-byte datagram from the phone every 3 s.
+
 ## Recommendation
 
 Do not start the port yet. BariStore shows the route works on the 15 Pro once: row, PiP, code and pairing. Three
@@ -85,7 +101,8 @@ things block a product:
 
 First, find why the row does not come back: remove the pairing, wait, toggle the Local Network permission, and try a
 name never used before. Second, run an install through the tunnel with BariStore, using an enterprise certificate or
-a person-supplied Apple ID. Follow-ups are filed in the plan.
+a person-supplied Apple ID. Follow-ups: R117 (why the row does not come back) and R118 (an install through the tunnel,
+after R117).
 
 ## Left behind on the phone
 
@@ -102,6 +119,10 @@ a person-supplied Apple ID. Follow-ups are filed in the plan.
 - The test install through 10.7.0.1.
 - Why the row did not come back.
 - Whether my script's first run on a fresh phone state shows the row.
+- Pair-setup (SRP) and the install were never implemented or run in my script, which only answers the RPPairing
+  handshake. So the brief's "RPPairing pair-setup" and "install of a test app through 10.7.0.1" are not done for my
+  script.
+- Whether the phone sent anything to my TCP listener. No tap was possible without a row, so nothing reached it.
 - PiP keep-alive for more than a few minutes.
 - A passcode-protected phone. This phone has no passcode, so BariStore's passcode prompt was not seen.
 - iOS 26 or older.

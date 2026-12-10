@@ -2,8 +2,12 @@
 """R115 experiment: advertise "Pair with <name>" to the phone's own Settings from a-Shell.
 
 Own code, stdlib only. Sends one mDNS response datagram to the phone's own Wi-Fi IPv4 address :5353
-every second (unicast; multicast is refused without an entitlement), listens on a TCP port, answers the
-RPPairing handshake and logs what the phone sends next. It does NOT do pair-setup (SRP).
+every second for the first 30 sends, then every 3 s (unicast; multicast is refused without an entitlement),
+listens on a TCP port, answers the RPPairing handshake and logs what the phone sends next. It does NOT do
+pair-setup (SRP) and has no install code: the research stopped before both.
+The advert's shape (record types, TXT keys, authTag, port range) comes from BariStore's published
+docs/pairing.md (MIT, github.com/barismd/BariStore, (c) its authors); no BariStore code was copied.
+Extra over the brief's "unicast to the Wi-Fi IP": also sent from a socket bound to 5353 and to the subnet broadcast.
 Usage: python3 ifz_advert.py [name] [seconds]
 """
 import base64, json, os, random, socket, struct, sys, threading, time, uuid
