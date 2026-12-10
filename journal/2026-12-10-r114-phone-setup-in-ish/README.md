@@ -42,11 +42,11 @@ Our setup command would need, in a-Shell:
 
 ## Recommendation
 
-iSH does not pass today. Do not offer Install Without a Computer for iSH.
+iSH does not pass today. The firm reasons: no multicast, it is suspended in the background without a Location Services workaround, and it has no way to show the pairing code. (The missing row is weaker evidence: my hand-made packet is not our setup code.) The i686 build works, so adding an i686 target to `tools/setup/release.sh` is cheap if iSH is ever revisited; not queued. Do not offer Install Without a Computer for iSH.
 
 Neither shell passed end to end, so no website change is filed.
 
-a-Shell is the viable route, because BariStore proves the unicast advert and the keep-alive work on an iPhone. But it would be a Python port, not our Rust binary, and its viability for us is unverified on our phone.
+a-Shell is the candidate route, because BariStore's docs say the unicast advert and the keep-alive work on an iPhone. It would be a Python port, not our Rust binary, and its viability for us is unverified on our phone.
 
 ## Left behind on the phone
 
