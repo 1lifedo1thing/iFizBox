@@ -12,7 +12,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 ### Web: browse and upgrade (in order)
 
 - [ ] **R116** Free Apple ID wildcard profile and the 3-app limit: LocalDev Sign (by DevCasp, shown in a user video 2026-12-10) says a free Apple ID can get a wildcard profile covering many bundle IDs, and that apps installed through the on-phone install (pairing + LocalDevVPN, installd) don't stop at 3. Check with the spare Apple ID: can a Personal Team make a wildcard App ID and a development profile for it, and does installd refuse a 4th free-signed app installed over the pairing on the iPhone 15 Pro? Journal what Apple and iOS answer. | files: docs/signing.md
-- [ ] **R114** Phone Setup in iSH: build tools/setup for i686-unknown-linux-musl, run the setup line inside iSH (App Store, id 1436902243) on the iPhone 15 Pro with LocalDevVPN, and check the Pair with iFizBox row, pairing and install of a test app. AltLoad (altload.org) says its Apple ID Install runs from iSH. If iSH fails (no Bonjour advert, no route to 10.7.0.1), try a-Shell (App Store, id 1473805438), where BariStore (github.com/barismd/BariStore) pairs and installs in Python: find out how, and what our setup would need there. If one passes, file the website change to offer Install Without a Computer with that shell. Journal what works and what doesn't. | files: tools/setup/release.sh, tools/setup/install.sh.in, docs/sideload.md
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
@@ -23,6 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **R115** (follow-up, low) Phone Setup in a-Shell (App Store id 1473805438): on the iPhone 15 Pro with LocalDevVPN, run BariStore's pairing (github.com/barismd/BariStore, docs/pairing.md) to confirm the unicast-mDNS Pair with row, PiP keep-alive and a test install work on our phone, then write what a Python port of tools/setup's phone path needs. iSH failed in R114. Needs a-Shell installed from the App Store first. Check: a journal entry records row seen or not, pairing done or not. | files: journal/**
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js — User 2026-12-09: keep queued for a future jailbreak; jailbreakme.dev is now only a UI throwback, no Calif exploit coming.
