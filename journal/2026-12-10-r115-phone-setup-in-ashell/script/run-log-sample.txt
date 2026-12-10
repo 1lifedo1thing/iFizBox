@@ -1,0 +1,32 @@
+13:43:30 start iFizBoxTest 5ACA7B13-20BF-4CBA-B458-626A5D597C09 ip 192.168.0.194 port 58723 for 400 s
+13:43:39 sent 10
+13:44:17 sent 20
+13:44:27 sent 30
+13:44:57 sent 40
+13:45:27 sent 50
+13:45:57 sent 60
+13:46:27 sent 70
+13:46:57 sent 80
+13:47:27 sent 90
+13:47:57 sent 100
+13:48:27 sent 110
+13:48:57 sent 120
+13:49:27 sent 130
+13:49:58 sent 140
+13:50:13 done, goodbye sent
+13:51:37 start iFizBoxTest AD8EAA68-8AD1-460B-8BF2-8AE0FCE78BFE ip 192.168.0.194 port 58027 for 300 s
+13:51:46 sent 10
+13:51:56 sent 20
+13:52:07 start iFizBoxTest 3464D0EF-A624-4FD2-958D-A8F5A48E4507 ip 192.168.0.194 port 53553 for 300 s
+13:52:07 play ended, rc 0
+13:52:16 sent 10
+13:52:26 sent 20
+13:52:36 sent 30
+13:53:07 sent 40
+13:53:37 sent 50
+13:54:07 sent 60
+13:54:22 bound 5353
+13:54:22 start iFizBoxTest 790B6A3E-B148-4238-A6F7-3FA6A8C2FFE7 ip 192.168.0.194 port 49240 bcast 192.168.0.255 for 300 s
+13:54:22 play ended, rc 0
+13:54:32 sent 10
+13:54:42 sent 20
