@@ -23,18 +23,16 @@ ALLOW = [
     "native/icon/*",  # Assets.car / AssetsLite.car and the 1024 px app icons
     "web/app/icons/*",  # the website's icons and launch images
     "plan/*.md",  # agent-runner's task list and its DONE log, which only grow
-    "journal/2026-11-26-t85-promo-clip-jailbreak/promo-*.mp4",  # the two clips to post (3.8 MB); the download links point here
-    "journal/2026-11-26-t86-promo-clip-sideload/promo-lite-*.mp4",  # the two sideload clips to post (4.3 MB)
-    "journal/2026-11-26-t85a-reddit-video/jb-reddit-4x5.mp4",  # the r/jailbreak clip to post (3.3 MB)
-    "journal/2026-11-26-t86c-promo-clip-sideload-only/promo-sideload-*.mp4",  # the two sideload-only clips to post (9.3 MB)
+    "marketing/video/clips/promo-*.mp4",  # the jailbreak, sideload and sideload-only clips to post (about 17 MB)
+    "marketing/video/clips/jb-reddit-4x5.mp4",  # the r/jailbreak clip to post (3.3 MB)
 ]
 
 # Already in history before the guard: they cost nothing more where they are, and removing them from the tip saves
 # no space in .git. Don't add to this list: shrink the new file or keep it in ref/.
 GRANDFATHERED = {
     "journal/F1/trace.json.gz",
-    "journal/2026-11-20-f290-showcase-video/showcase-4x5.mp4",
-    "journal/2026-11-20-f290-showcase-video/showcase-9x16.mp4",
+    "marketing/video/clips/showcase-4x5.mp4",
+    "marketing/video/clips/showcase-9x16.mp4",
 }
 
 

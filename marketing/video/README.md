@@ -188,3 +188,7 @@ Cut it alone from the recording already in `OUT_DIR/rec/`:
 
 `make.sh` makes both after the r/jailbreak cut, as `OUT_DIR/promo-sideload-4x5.mp4` and
 `OUT_DIR/promo-sideload-9x16.mp4`.
+
+## Finished clips
+
+`clips/` holds the finished clips to post (showcase, promo, promo-lite, promo-sideload, jb-reddit); the size guard allows them there.
