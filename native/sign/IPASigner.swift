@@ -435,6 +435,15 @@ final class IPASigner {
             }
             for (k, f) in signedLoose.enumerated() { if let f = f { files[loose[k]] = f } }
             if !loose.isEmpty { progress?("signing", (Double(n) + Double(loose.count) / Double(loose.count + 1)) / Double(dirs.count)) }
+            // B585: a nested bundle whose executable has no 64-bit code (an armv7 framework an app like LiveExec32 carries as
+            // data) is left as it is and sealed by the bundle around it; only the app's own executable must be 64-bit.
+            if dir != appDir, let exe = exe, files[exe] != nil, let data = try? contents(exe, files, zip), MachO.filetype(data) != nil,
+               !MachO.has64BitCode(data) {
+                let rel = String(exe.dropFirst(appDir.count))
+                thin32.append(rel)
+                progress?("signing", Double(n + 1) / Double(dirs.count))
+                continue
+            }
             let signing = own[dir] ?? profile // F463
             if isApp { files[dir + "embedded.mobileprovision"] = .data(signing.data, mode: 0o100644) }
             let infoData = try contents(dir + "Info.plist", files, zip)

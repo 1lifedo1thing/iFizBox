@@ -637,6 +637,34 @@ test("B162: a loose 32-bit-only Mach-O is sealed as a resource, not an error") {
     check(!MachO.has64BitCode(Data([0xCE, 0xFA, 0xED, 0xFE, 12, 0, 0, 0])), "thin armv7 has none")
 }
 
+test("B585: a nested bundle's 32-bit-only executable is sealed as a resource; the app's own is refused") {
+    let profile = try Profile(try fixture("profile.mobileprovision"))
+    let a = "Payload/Fixture.app/"
+    for name in ["kit32", "kitfat32"] {
+        let signer = IPASigner(profile: profile, identity: identity)
+        var logged = [String]()
+        signer.log = { logged.append($0) }
+        let input = fixtures.appendingPathComponent("\(name).ipa")
+        let out = work.appendingPathComponent("\(name)-signed.ipa")
+        let app = try signer.sign(input, to: out)
+        check(app.skipped == ["Frameworks/Kit.framework/Kit"], "\(name) skipped \(app.skipped)")
+        let f = try entries(out), orig = try entries(input)
+        check(f[a + "Frameworks/Kit.framework/Kit"] == orig[a + "Frameworks/Kit.framework/Kit"], "\(name): kept as it was")
+        check(f[a + "Frameworks/Kit.framework/_CodeSignature/CodeResources"] == nil, "\(name): the framework is not sealed itself")
+        try verifySigned(f[a + "Fixture"]!, name: "Fixture-\(name)", expectIdent: "dev.ifizbox.fixture", team: team,
+                         info: f[a + "Info.plist"], resources: f[a + "_CodeSignature/CodeResources"], ents: true)
+        let cr = try PropertyListSerialization.propertyList(from: f[a + "_CodeSignature/CodeResources"]!, format: nil) as! [String: Any]
+        let files2 = cr["files2"] as! [String: Any]
+        check((files2["Frameworks/Kit.framework/Kit"] as? [String: Any])?["hash2"] as? Data == sha256(f[a + "Frameworks/Kit.framework/Kit"]!),
+              "\(name): sealed by the app")
+    }
+    let signer = IPASigner(profile: profile, identity: identity)
+    do {
+        _ = try signer.sign(fixtures.appendingPathComponent("main32.ipa"), to: work.appendingPathComponent("main32-signed.ipa"))
+        check(false, "a 32-bit-only main executable must fail")
+    } catch let e as SignError { check(e.code == "bad_macho", "a 32-bit-only main executable still fails: \(e)") }
+}
+
 test("HTTP requests and ranges") {
     check(try HTTPRequest.parse(Data("GET /a HTTP/1.1\r\nHost: x".utf8)) == nil, "incomplete header waits")
     let r = try HTTPRequest.parse(Data("GET /t/app.ipa?x=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=10-19\r\n\r\n".utf8))!
