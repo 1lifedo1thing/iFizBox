@@ -53,7 +53,7 @@ import { reviewsApi, reviewsBase, pageRating, sourceReviewKey } from "../core/re
 import { needsCheck, savedInfo, withIpaInfo, checkIpa, ipaInfoUrl, ipaOverrides } from "../core/ipainfo.js";
 import { PUBLIC_SITE } from "../core/handoff.js";
 import { lookupApp, lookupNeed, mergeDetails, pageLinks, lookupUrl, workerLookupUrl, regionOf, ownPageLinks,
-  storeTrackId, storeReviews, reviewsFeedUrl, workerReviewsUrl } from "../core/applookup.js";
+  storeTrackId, storeReviews, reviewsFeedUrl, workerReviewsUrl, majorsBehind, OLDER_COPY_FOOTER } from "../core/applookup.js";
 import { NAME, BUNDLE_ID } from "../brand.js";
 import { addNavIcon } from "../nav/navbar.js";
 import { haptic } from "../nav/haptic.js";
@@ -424,9 +424,19 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   if (!app.localizedDescription) merged.then((m) => { if (m.description && body.isConnected) drawText(m.description); });
 
   // Version: its row opens the Version page (F29, browse.js renderVersions: every versions[] entry, older ones installable).
-  const versionBox = grouped([{ header: "Version", rows: detailRows(rowsPlan.version, {
-    version: { href: deeper(route, `versions:${pkg.row.id}`) } }), footer: v.date ? `Updated ${formatDate(v.date)}` : null }]).firstElementChild;
-  details.append(versionBox);
+  // F512: once the App Store's version is known it joins the group; a whole major version behind it, the source's
+  // version is red and the footer warns instead of "Updated <date>".
+  const versionHolder = el("div");
+  const drawVersion = (storeVersion = null) => {
+    const older = majorsBehind(v.version, storeVersion);
+    const plan = appRows({ bundleId: app.bundleIdentifier, version: rowsPlan.version[0].detail, storeVersion, older });
+    versionHolder.replaceChildren(grouped([{ header: "Version", rows: detailRows(plan.version, {
+      version: { href: deeper(route, `versions:${pkg.row.id}`) } }),
+      footer: older ? OLDER_COPY_FOOTER : v.date ? `Updated ${formatDate(v.date)}` : null }]).firstElementChild);
+  };
+  drawVersion();
+  details.append(versionHolder);
+  merged.then((m) => { if (body.isConnected) drawVersion(m.version || null); });
 
   // F161: Information is drawn again once the App Store's facts are in (developer, category, its version and iOS).
   // F160: and once the IPA has been read (Compatibility: what it says, and where that came from).
@@ -439,7 +449,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
     // F350: each row with its tile. Works On: B74's IPA range when the IPA needs more than the source says.
     const worksOn = (raised && ipaRow) || osRange(v) || ipaRow || lastFit.range || "";
     const info = detailRows(appRows({ bundleId: app.bundleIdentifier, source: sourceName, category: pkg.row.section || "(No Section)", // B541: where the app is listed, so the row and its tap agree
-      worksOn, size, tooBig, storeVersion: m.version || null,
+      worksOn, size, tooBig,
       storeRequires: m.minimumOs ? `iOS ${m.minimumOs} or later` : null }).info, { // F257: Size red past the website's cap
       source: route.tab === "sources" && route.path[0] === pkg.key ? {} : { href: format({ tab: "sources", path: [pkg.key] }) } });
     detailsBox.replaceChildren(grouped(infoSections(info, { fitDetail: lastFit.detail, tooBig })));

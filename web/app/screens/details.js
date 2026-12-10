@@ -66,12 +66,13 @@ export function packageRows({ installed = null, version = "", author = null, mai
 //   sideload: the sideload build (Add Tweaks)   version: "1.2 (34)"
 //   storeVersion / storeRequires: the App Store's, once looked up   tooBig: past the website's size cap
 export function appRows({ sideload = false, bundleId = "", version = "", source = "", category = "",
-  worksOn = "", size = null, tooBig = false, storeVersion = null, storeRequires = null } = {}) {
+  worksOn = "", size = null, tooBig = false, storeVersion = null, storeRequires = null, older = false } = {}) {
   const ver = [row("version", "Version", version, "pkgVersion")];
   const info = [row("source", "Source", source || "Unknown", "sources"), row("section", "Category", category || "App", "pkgSection"),
     row("worksOn", "Works On", worksOn || "Any iOS", "worksOnMyPhone")];
   if (size) info.push(row("size", "Size", size, "pkgSize", tooBig ? { cls: "size-over" } : {}));
-  if (storeVersion) info.push(row("storeVersion", "App Store Version", storeVersion, "pkgVersion"));
+  if (storeVersion) ver.push(row("storeVersion", "App Store", storeVersion, "pkgVersion")); // F512: under Version
+  if (older) ver[0].cls = "size-over"; // F512: red when the source's copy is a whole major version behind
   if (storeRequires) info.push(row("storeRequires", "App Store Requires", storeRequires, "worksOnMyPhone"));
   if (bundleId) info.push(row("bundleId", "Bundle ID", bundleId, "pkgBundle", { cls: "store-info-long" }));
   return { addTweaks: Boolean(sideload && bundleId), version: ver, info };
