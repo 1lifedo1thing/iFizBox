@@ -404,6 +404,8 @@
     var known = C.names[bare] || C.names[bare.replace(/\/$/, "")] || C.names[bare + "/"] || null;
     var name = (known && known.name) || host;
     var path = u.pathname;
+    // a GitHub releases source: the API answers a list of releases (none here), not an AltStore object
+    if (host === "api.github.com" && /^\/repos\/[^/]+\/[^/]+\/releases\/?$/.test(path)) return { status: 200, type: "application/json", text: "[]" };
     if (/(^|\/)(In)?Release$/.test(path)) {
       return { status: 200, type: "text/plain", text: "Origin: " + name + "\nLabel: " + name + "\nSuite: stable\nVersion: 1.0\n" +
         "Codename: ios\nArchitectures: iphoneos-arm64\nComponents: main\nDescription: A sample source (the concept has no network)\n" };

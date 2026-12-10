@@ -11,7 +11,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [ ] **B584** Concept tool: in Lite mode every concept shows 'Some sources couldn't be updated' because the sample YTMusicUltimate source (a GitHub releases source, api.github.com/repos/<user>/<repo>/releases) gets netAnswer's made-up AltStore JSON object, and the app says 'GitHub's answer ... wasn't a list'. Fix in tools/concept/shell.js netAnswer: answer api.github.com .../releases with [] (or a small fixture release list from sample.py, so the row shows its name, not 'api.github.com'). Check: node tools/concept/check.mjs on a --mode sideload build, #/sources shows no error banner. | files: tools/concept/shell.js, tools/concept/sample.py | model: sonnet
 - [ ] **V55** Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag | after: all
 ### Research (any time, parallel)
 
