@@ -30,8 +30,10 @@
   Updating a (re-install over itself) at the limit worked. After uninstalling a, d installed; then a again was refused.
   So the count is installed apps, 3 at a time. Apple's server gave out the 4th profile without complaint: the limit
   is installd's, on the phone.
-- Conclusion: both claims fail here. No wildcard for a free account. The limit is installd's check on the phone, over
-  the pairing path as well. That transport differs from the in-app route only in how the IPA arrives.
+- Conclusion: no wildcard App ID for a free account (observed). The 3-app limit is installd's check on the phone and
+  holds over the USB pairing (observed); over LocalDevVPN it is expected to hold, since the check is installd's, but
+  that transport was not run (see Not verified). The wildcard profile step itself was inferred, not called.
+- Side effects: the "iFizBox Website" certificate was revoked (see State left behind), 4 of the week's 10 App IDs used.
 
 ## What failed or surprised
 - First runs of sign-in hit anisette 502s and "fetch failed" without the Apple CA in place.

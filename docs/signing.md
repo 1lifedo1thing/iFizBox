@@ -131,7 +131,10 @@ time, makes 10 App IDs a week, and its profiles last 7 days. iOS refuses apps wi
 website does the Apple side only: sign-in, the development certificate and the profiles. On the website, the first
 install takes a computer once (**Download for a Computer Install**, under Ready), or on iOS 27 the iPhone itself
 (**Install Without a Computer**, sideload.md "Phone Setup", while the website offers it). The sideload app does the Apple side
-itself and installs with the identity it keeps (below). A free Apple ID (a Personal Team) cannot make a wildcard App ID (Apple answers 1200 "not allowed"), so each app gets its own App ID; the 3-app limit is enforced by installd on the phone ("This device has reached the maximum number of installed apps using a free developer profile"), also for an install over the USB pairing.
+itself and installs with the identity it keeps (below). A free Apple ID (a Personal Team) cannot make a wildcard
+App ID (Apple answers 1200 "not allowed"), so each app needs its own App ID; the 3-app limit is enforced by installd
+on the phone ("This device has reached the maximum number of installed apps using a free developer profile"), also
+for an install over the USB pairing.
 
 On the website it sits in How Signing Works (the walkthrough Install opens when there's no certificate), under the two steps, as
 **Use a Free Apple ID**. It shows only when the Worker's Apple relay is on (`GET /apple/status` answers
