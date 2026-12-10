@@ -34,9 +34,11 @@ test("a broken or missing store is an empty set and never throws", () => {
 
 test("Sources: the first list teaches, a later add is New, opening it clears the mark", async () => {
   const backend = (keys) => ({ sources: async () => keys.map((key) => ({ key })) });
+  const store = memory();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
   assert.deepEqual(await noteAdded(backend(["a", "b"])), []);
   assert.deepEqual(await noteAdded(backend(["a", "b", "c"])), ["c"]);
-  assert.ok(loadNew(globalThis.localStorage).has("c") || globalThis.localStorage === undefined);
+  assert.ok(loadNew(store).has("c"));
   opened("c");
-  assert.equal(loadNew(globalThis.localStorage).has("c"), false);
+  assert.equal(loadNew(store).has("c"), false);
 });
