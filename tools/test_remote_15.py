@@ -283,14 +283,14 @@ class Rig(unittest.TestCase):
                 if p.poll() is None:
                     p.kill()
                 p.stdout.close()
-            if who != "T7":  # the detached tidy: free or USER-held gets lock (if free) then unlock, a task's gets nothing
-                for _ in range(100):
-                    if os.path.exists(self.lock) != (not freed):
-                        break
-                    time.sleep(.1)
-                time.sleep(.3)
-            self.assertEqual(not os.path.exists(self.lock), freed, (phone, who))
             want = {"USER": ["unlock USER"] * 2, None: ["lock USER"] + ["unlock USER"] * 2, "T7": []}[who]
+            if who != "T7":  # the detached tidy: free or USER-held gets lock (if free) then unlock, a task's gets nothing
+                # wait for the tidy's whole effect (lock state and its calls), not for a fixed pause: under load it
+                # runs late, and a late one must not leak into the next case's log
+                end = time.time() + 60
+                while time.time() < end and (os.path.exists(self.lock) != (not freed) or self.calls() != want):
+                    time.sleep(.1)
+            self.assertEqual(not os.path.exists(self.lock), freed, (phone, who))
             self.assertEqual(self.calls(), want, (phone, who))
 
     def test_stop_outlives_the_group_kill_and_survives_an_unreachable_phone(self):
