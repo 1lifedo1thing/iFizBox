@@ -334,6 +334,11 @@ class OnDeviceSigner(unittest.TestCase):
         w("thin32.ipa", rich_ipa(extra={"modules/old_libretro_ios.dylib": armv7(),
                                         "modules/fat32_libretro_ios.dylib": fat32(),
                                         "modules/new_libretro_ios.dylib": macho(6)}))
+        # B585: LiveExec32 carries armv7 frameworks (SystemConfiguration) as data: a nested bundle's 32-bit main
+        # executable is left as it is; the app's own must have 64-bit code
+        w("kit32.ipa", rich_ipa(kit=armv7(6)))
+        w("kitfat32.ipa", rich_ipa(kit=fat32()))
+        w("main32.ipa", rich_ipa(main_binary=armv7(2)))
         w("odd-names.ipa", odd_names_ipa())
         w("unsigned.macho", macho())
         w("fat.macho", fat())
