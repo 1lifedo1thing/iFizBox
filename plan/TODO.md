@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B583** (follow-up, high) Fix the release of Release: bump the version where the project keeps it, per the project's versioning rules, move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow… (V54): no release appeared after the merge. Read the workflow's failure log (gh run view --log-failed), fix it and publish the release.
 - [~] **F512** Build the option a person approves on concept K18's page: AltStore app page: App Store version in the Version group, plus a footer when the source's copy is a whole major version behind the App Store (BeReal 0.31 vs 3.x). Build as F511 describes: mergeDetails returns the App Store version whatever 'need' is; pure major-version helper with tests; footer 'This copy is older than the App Store's. Old copies of online apps may not sign in or connect.' replaces 'Updated <date>' only then; Chromium shots; release note. | files: web/app/core/applookup.js, web/app/core/applookup.test.js, web/app/screens/details.js, web/app/screens/altstore.js BLOCKED: waiting for your OK on https://claude.ai/artifact/F4gzuVfja4SgLgteK5yQzS (asked 2026-12-09 17:54)
 ### Research (any time, parallel)
 
