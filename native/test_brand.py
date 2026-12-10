@@ -2,7 +2,7 @@
 (sign/Brand.swift, index.html, manifest.json, source.json) are up to date (`python3 native/brand.py sync`); and no
 string a person reads in web/app, worker/ or the Swift code says the old name or spells the name itself.
 
-F171: no file outside plan/, journal/ and docs/concepts says the old name in any case (IDs, storage keys, paths,
+F171: no file outside plan/ and docs/concepts says the old name in any case (IDs, storage keys, paths,
 env variables, file names). F172 moved the domain and repo slug; F180a dropped the last exception (URLs of assets
 published under the old name). The old name is spelled in pieces here so this file passes its own grep."""
 import json
@@ -200,15 +200,15 @@ class NoOldName(unittest.TestCase):
 
 
 class NoOldIds(unittest.TestCase):
-    """F171: the old name is gone from every tracked text file but plan/, journal/ and docs/concepts (the record)."""
-    SKIP = ("plan/", "journal/", "docs/concepts/")
+    """F171: the old name is gone from every tracked text file but plan/ and docs/concepts (the record)."""
+    SKIP = ("plan/", "docs/concepts/")
     # F180a: no exception for assets published under the old name any more: source.json lists only the brand's
     # release IPAs and the test-fixtures pre-release holds only renamed files.
 
     def test_no_old_domain(self):
         """F172: the old domain is gone from every tracked file but the record (no fallback to it, user 2026-11-18)."""
         import subprocess
-        out = subprocess.run(["git", "grep", "-lIi", OLD_WORD + r"\.dev", "--", ".", ":!plan", ":!journal",
+        out = subprocess.run(["git", "grep", "-lIi", OLD_WORD + r"\.dev", "--", ".", ":!plan",
                               ":!docs/concepts"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(out, [], "files that still name the old domain (use brand.js DOMAIN)")
 
@@ -227,7 +227,7 @@ class NoOldIds(unittest.TestCase):
             with open(p, "rb") as f:
                 data = f.read()
             if b"\0" in data[:8192]:
-                continue  # binary: zsign.wasm is rebuilt from source, the fixtures were rewritten (journal F171)
+                continue  # binary: zsign.wasm is rebuilt from source, the fixtures were rewritten
             text = data.decode("utf-8", "replace")
             for n, line in enumerate(text.splitlines(), 1):
                 if OLD_ANY.search(line):
@@ -237,7 +237,7 @@ class NoOldIds(unittest.TestCase):
     def test_ids_follow_brand_env(self):
         """Every com.ryha ID is the brand's bundle ID or one of its suffixes (or the tests' com.ryha.test, the wildcard, the rig's WDA)."""
         import subprocess
-        out = subprocess.run(["git", "grep", "-ohI", r"com\.ryha\.[A-Za-z0-9_-]*", "--", ".", ":!plan", ":!journal",
+        out = subprocess.run(["git", "grep", "-ohI", r"com\.ryha\.[A-Za-z0-9_-]*", "--", ".", ":!plan",
                               ":!docs/concepts"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         bundle = brand.BRAND["BRAND_BUNDLE_ID"]
         self.assertEqual(brand.BRAND["BRAND_PACKAGE"], bundle)

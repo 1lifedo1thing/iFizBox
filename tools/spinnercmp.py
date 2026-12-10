@@ -3,7 +3,7 @@
 
 Local reference tool (Pillow, rsvg-convert, node; needs ref/ linked in). Renders each style at the 4S's @2x size,
 composites both on a background like the one it sits on, prints the per-pixel difference in levels, and writes a
-4x side-by-side (4S left, ours right) to the path given (default journal/2026-11-18-f166-spinners/compare-4x.png).
+4x side-by-side (4S left, ours right) to the path given (default /tmp/spinners-compare-4x.png).
 """
 import math
 import subprocess
@@ -58,4 +58,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "journal/2026-11-18-f166-spinners/compare-4x.png"))
+    main(sys.argv[1] if len(sys.argv) > 1 else "/tmp/spinners-compare-4x.png")

@@ -30,7 +30,6 @@ ALLOW = [
 # Already in history before the guard: they cost nothing more where they are, and removing them from the tip saves
 # no space in .git. Don't add to this list: shrink the new file or keep it in ref/.
 GRANDFATHERED = {
-    "journal/F1/trace.json.gz",
     "marketing/video/clips/showcase-4x5.mp4",
     "marketing/video/clips/showcase-9x16.mp4",
 }
@@ -66,7 +65,7 @@ def oversized(root, limit=LIMIT):
 
 def report(bad):
     lines = [f"  {size / 1048576:.1f} MB  {path}" for size, path in bad]
-    return ("files over 1 MB (move journal media to ref/ or downscale it; a build output that must be committed "
+    return ("files over 1 MB (move media to ref/ or downscale it; a build output that must be committed "
             "goes on ALLOW in tools/test_sizeguard.py):\n" + "\n".join(lines))
 
 
@@ -94,14 +93,14 @@ class SizeGuard(unittest.TestCase):
 
     def test_fake_2mb_file_fails(self):
         repo = self._repo()
-        (repo / "journal" / "x").mkdir(parents=True)
-        (repo / "journal" / "x" / "clip.mp4").write_bytes(b"\0" * (2 * LIMIT))
+        (repo / "media" / "x").mkdir(parents=True)
+        (repo / "media" / "x" / "clip.mp4").write_bytes(b"\0" * (2 * LIMIT))
         (repo / "small.png").write_bytes(b"\0" * 1000)
         # Untracked but not ignored: `done` would commit it, so it counts.
-        self.assertEqual(oversized(repo), [(2 * LIMIT, "journal/x/clip.mp4")])
+        self.assertEqual(oversized(repo), [(2 * LIMIT, "media/x/clip.mp4")])
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "big")
-        self.assertEqual(oversized(repo), [(2 * LIMIT, "journal/x/clip.mp4")])
+        self.assertEqual(oversized(repo), [(2 * LIMIT, "media/x/clip.mp4")])
 
     def test_ignored_allowed_and_exact_limit_pass(self):
         repo = self._repo()
@@ -115,8 +114,8 @@ class SizeGuard(unittest.TestCase):
 
     def test_allow_patterns_do_not_reach_lookalikes(self):
         self.assertTrue(allowed("native/icon/Assets.car"))
-        self.assertFalse(allowed("journal/native/icon/Assets.car"))
-        self.assertFalse(allowed("journal/F1/other.json.gz"))
+        self.assertFalse(allowed("media/native/icon/Assets.car"))
+        self.assertFalse(allowed("media/F1/other.json.gz"))
 
 
 if __name__ == "__main__":

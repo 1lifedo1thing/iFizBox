@@ -15,7 +15,7 @@ iFizBox: a package manager with the iOS 6 Cydia look, for modern iPhones. Three 
 3. The sideload IPA (`iFizBox.ipa`, "Lite"): the same `native/` shell built without the root helper, for phones
    without a jailbreak. It's a main build, used all the time: AltStore sources, signing and installing apps on the
    phone, re-signing and updating them (plan section "IPA: sideload management"). One app, two builds; there is
-   no separate `ipa/`. (The early "drop the IPA" research was overruled: `journal/2026-11-17-r4-ipa-decision/`.)
+   no separate `ipa/`. (The early "drop the IPA" research was overruled.)
 
 Shortcuts recipes live in `docs/shortcuts.md`.
 
@@ -100,7 +100,7 @@ UI concepts (a screen proposed before it's built) go through the concept skill, 
   for Lite, through `tools/ui-7.sh` / `tools/ui-15.sh` under their locks. Chromium and the concept preview don't
   count as proof for these: a pull to refresh passed headless and failed on the user's phone.
 - License: GPL-3.0-or-later. Code taken from GPLv3 projects (Cydia) is fine; never copy code under a license GPLv3 can't include.
-- Write findings worth keeping to `journal/<ID>/notes.md`.
+- Write findings worth keeping to `journal/<ID>/notes.md` in the plan repo (iFizBox-plan).
 - A task that changes something users see adds `release-notes/<ID>.md`: one plain sentence on what a user notices or
   must do, no task IDs, file/API names or internal terms (`release-notes/README.md`).
 - Before a release, merge and shorten the waiting `release-notes/*.md` (format: `docs/release.md`, "Release notes"),
