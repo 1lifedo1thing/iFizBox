@@ -1,7 +1,7 @@
 """F180: the build outputs and release assets are <BRAND_NAME>.ipa, <BRAND_NAME>.deb and <BRAND_NAME>.app (and the
 extensions <BRAND_NAME>Share.appex, <BRAND_NAME>Widget.appex), named from native/brand.env, never the old name.
 
-- No tracked file outside plan/ and journal/ names an old-named build output or asset (the .ipa, .deb, .app, the
+- No tracked file outside plan/ names an old-named build output or asset (the .ipa, .deb, .app, the
   extensions, the icon, the test source's IPAs). F180a: web/app/source.json too, versions[] included (the 0.9.4
   release's update dropped the entries for releases published under the old name).
 - The build and release scripts take the names from BRAND_NAME: none spells <BRAND_NAME>.ipa/.deb/.app in its code.
@@ -20,7 +20,7 @@ import brand  # noqa: E402
 
 OLD = "Cy" + "dian"
 OLD_ASSET = re.compile(OLD + r"(?:\.(?:ipa|deb|app)\b|Share|Widget|Icon)|test-fixtures/" + OLD.lower() + r"-", re.I)
-SKIP = ("plan/", "journal/")
+SKIP = ("plan/",)
 
 
 class NoOldAssetNames(unittest.TestCase):
