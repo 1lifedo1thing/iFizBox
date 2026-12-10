@@ -1,7 +1,7 @@
 # agent-runner (https://github.com/FIZL0/agent-runner): `tmux new -s ifizbox agent-runner run 3`
 [plan]
-dir = "plan"
 journal = "journal"
+repo = "https://github.com/RyanAHayden/iFizBox-plan.git"
 
 [run]
 auto_upgrade = true  # upgrade agent-runner by itself when a newer release is out, between merges
