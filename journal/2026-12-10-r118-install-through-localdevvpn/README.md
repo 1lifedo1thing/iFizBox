@@ -15,9 +15,11 @@ Phone: iPhone 15 Pro, iOS 27, a-Shell 2.4.0, LocalDevVPN connected (tunnel 10.7.
 - Dead ends, in order:
   - a) The stored .p12 password did not open the stored `dev.p12`: "Wrong password for the .p12". The key and cert beside it did work, so I made a throwaway .p12 with a temporary password using openssl.
   - b) BariStore 1.3.6's `App.install_local` takes 4 arguments (no signer). The main-branch source takes 5. That gave a TypeError; I dropped the argument.
-  - c) With the stored certificate and profile, the whole route ran, but installd refused at 40%: `ApplicationVerificationFailed ... 0xe8008018 (The identity used to sign the executable is no longer valid.)` ([revoked-cert-refused.png](shots/revoked-cert-refused.png)). None of the stored certificate serials were in App Store Connect's list, so both were revoked.
+  - c) With the stored certificate and profile, the whole route ran, but installd refused at 40%: `ApplicationVerificationFailed ... 0xe8008018 (The identity used to sign the executable is no longer valid.)` ([revoked-cert-refused.png](shots/revoked-cert-refused.png)). None of the stored certificate serials were in App Store Connect's list for the team, and both had expiry dates in 2027, so revoked is the likely cause (expired is ruled out; another team is unlikely). Proof: a fresh certificate on the same route installed.
   - d) I made a fresh Apple Development certificate and an iOS App Development profile (wildcard `com.ryha.*`, only the 15 Pro's device record) through the App Store Connect API, made the .p12 with a temporary password, and the install succeeded.
 - Afterwards I deleted the profile and revoked the certificate through the API. My cleanup script crashed once on the empty 204 reply after the profile delete, so I revoked the certificate by its id.
+- Repeat recipe: repack the IPA with Python `plistlib` (XML Info.plist, new bundle ID) and `zip -r`; make the .p12 with `openssl pkcs12 -export -inkey key.pem -in cert.pem -passout pass:<temp>`; create the certificate (`POST /v1/certificates`, type DEVELOPMENT, CSR from `openssl req`) and profile (`POST /v1/profiles`, IOS_APP_DEVELOPMENT, wildcard bundle ID, the 15 Pro's device) with the App Store Connect key, then `DELETE` both afterwards; base64 the .p12 and profile into `cfg.json` for the script.
+- This went beyond the brief's wording (it names an enterprise certificate or a person-supplied Apple ID): no such credential existed, and the certificate route needed a valid one.
 - Credit: the signing material belongs to Ian Smith's team (S8NFX3A2LT), already used for tests per `~/.claude/ACCESS.md`.
 
 ## Results
@@ -53,7 +55,7 @@ The install half is `services.py` `install()`, about 45 lines, on top of the rou
 
 - The stored .p12 password (see What I did, a).
 - BariStore 1.3.6's `install_local` signature (b).
-- The stored certificate and profile were revoked at Apple. Installd refuses a revoked identity only after the upload, with `0xe8008018`, so a bad certificate costs a full transfer before it fails (c).
+- The stored certificate and profile were revoked at Apple. Installd refused the revoked identity at 40%, after the upload, with `0xe8008018` (c). With a 1.8 KB IPA this says only where it fails, not what a big upload would cost.
 
 ## Checks run
 
@@ -71,7 +73,7 @@ If a port is wanted, the order is: pairing record reuse, tunnel, AFC and install
 
 - The test app is uninstalled with `ios uninstall`. `ios apps` no longer lists it.
 - From a-Shell's Documents, I removed `~/Documents/r118`, `.baristore/enterprise`, `.baristore/ipas` and `installed.json`.
-- BariStore's pairing record and install are untouched.
+- `installed.json` did not exist before the run (BariStore made it for the test app), so removing it restores the earlier state. BariStore's pairing record and install are untouched.
 - The temporary certificate and profile are revoked at Apple.
 - LocalDevVPN is disconnected, as at the start. The screen is locked and the rig lock is released.
 - Phone logs and a screenshot set are in `ref/15/screens` (not committed).

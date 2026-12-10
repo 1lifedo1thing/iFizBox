@@ -43,4 +43,6 @@ while time.time() - t0 < 300:
     if t.get("done"):
         break
     time.sleep(0.5)
-print("END", t.get("title"), "|", t.get("step"), "|", t.get("error"))
+if not t.get("done"):
+    print("TIMED OUT after 300 s")
+print("END",t.get("title"), "|", t.get("step"), "|", t.get("error"))
