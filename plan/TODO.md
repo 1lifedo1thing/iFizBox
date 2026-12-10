@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **B584** Concept tool: in Lite mode every concept shows 'Some sources couldn't be updated' because the sample YTMusicUltimate source (a GitHub releases source, api.github.com/repos/<user>/<repo>/releases) gets netAnswer's made-up AltStore JSON object, and the app says 'GitHub's answer ... wasn't a list'. Fix in tools/concept/shell.js netAnswer: answer api.github.com .../releases with [] (or a small fixture release list from sample.py, so the row shows its name, not 'api.github.com'). Check: node tools/concept/check.mjs on a --mode sideload build, #/sources shows no error banner. | files: tools/concept/shell.js, tools/concept/sample.py | model: sonnet
 - [~] **F512** Build the option a person approves on concept K18's page: AltStore app page: App Store version in the Version group, plus a footer when the source's copy is a whole major version behind the App Store (BeReal 0.31 vs 3.x). Build as F511 describes: mergeDetails returns the App Store version whatever 'need' is; pure major-version helper with tests; footer 'This copy is older than the App Store's. Old copies of online apps may not sign in or connect.' replaces 'Updated <date>' only then; Chromium shots; release note. | files: web/app/core/applookup.js, web/app/core/applookup.test.js, web/app/screens/details.js, web/app/screens/altstore.js BLOCKED: waiting for your OK on https://claude.ai/artifact/F4gzuVfja4SgLgteK5yQzS (asked 2026-12-09 17:54)
 ### Research (any time, parallel)
 
