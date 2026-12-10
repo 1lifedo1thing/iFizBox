@@ -8,7 +8,8 @@ pair-setup (SRP) and has no install code: the research stopped before both.
 The advert's shape (record types, TXT keys, authTag, port range) comes from BariStore's published
 docs/pairing.md (MIT, github.com/barismd/BariStore, (c) its authors); no BariStore code was copied.
 Extra over the brief's "unicast to the Wi-Fi IP": also sent from a socket bound to 5353 and to the subnet broadcast.
-Usage: python3 ifz_advert.py [name] [seconds]
+R119 copy: python3 ifz_txt.py [name] [seconds] [model] [flags] [ver] [minVer] [btAddr]
+(the TXT values only; the handshake reply still says model Mac17,7)
 """
 import base64, json, os, random, socket, struct, sys, threading, time, uuid
 

@@ -31,8 +31,9 @@ toggle, and a reboot.
 ## Not possible / not tried
 
 - No button removes BariStore's pairing: it is not listed in Paired Devices.
-- Reset Network Settings: not done. It wipes Wi-Fi passwords and the VPN setup (LocalDevVPN), and this machine does not
-  know the Wi-Fi password. Asked the person.
+- Reset Network Settings: not done. It wipes Wi-Fi passwords, the VPN setup (LocalDevVPN) and Bluetooth pairings, and this
+  machine does not know the Wi-Fi password. Asked the person; the answer "none does" holds for everything tried except
+  this, and stands if the person says No.
 - Developer Mode off and on: not done. Project rule: never toggle it on the 15.
 - Not tested: waiting several hours without a reboot; a pairing made by a Mac-type host after BariStore's.
 - Whether the row would come back if the same BariStore pairing record were replaced by re-pairing: impossible without
