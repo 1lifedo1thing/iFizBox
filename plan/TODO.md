@@ -22,6 +22,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
+- [ ] **R115** (follow-up, low) Phone Setup in a-Shell (App Store id 1473805438): on the iPhone 15 Pro with LocalDevVPN, run BariStore's pairing (github.com/barismd/BariStore, docs/pairing.md) to confirm the unicast-mDNS 'Pair with' row, PiP keep-alive and a test install work on our phone, then write what a Python port of tools/setup's phone path needs. iSH failed in R114 (no multicast, suspended in background, row never appeared). Needs a-Shell installed from the App Store first. Check: journal records row seen or not, pairing done or not. | files: plan/audits/r114-ashell.md
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js — User 2026-12-09: keep queued for a future jailbreak; jailbreakme.dev is now only a UI throwback, no Calif exploit coming.
