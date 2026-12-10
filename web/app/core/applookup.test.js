@@ -4,7 +4,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memStorage as memStore } from "../fakes.test-helper.js";
 import { lookupUrl, workerLookupUrl, regionOf, parseLookup, lookupNeed, mergeDetails, pageLinks, pageKey, lookupApp,
-  clearLookupMemory, LOOKUP_TTL } from "./applookup.js";
+  clearLookupMemory, LOOKUP_TTL, majorOf, majorsBehind } from "./applookup.js";
+
+test("F512: a copy a whole major version behind the App Store", () => {
+  assert.equal(majorOf("0.31 (12)"), 0);
+  assert.equal(majorOf("v3.2.1"), 3);
+  assert.equal(majorOf(""), null);
+  assert.equal(majorsBehind("0.31", "3.2"), true, "BeReal");
+  assert.equal(majorsBehind("3.1", "3.9"), false, "same major");
+  assert.equal(majorsBehind("4.0", "3.2"), false, "ahead");
+  assert.equal(majorsBehind("beta", "3.2"), false, "no number");
+  assert.equal(majorsBehind("1.0", null), false);
+});
 import { appLinks } from "./previews.js";
 import { storeLookup } from "../screens/altstore.js";
 
@@ -78,6 +89,7 @@ test("mergeDetails: the source's fields win; the App Store fills only the gaps",
   assert.equal(link.category, null);
   assert.deepEqual(link.screenshots, []);
   assert.equal(link.description, null);
+  assert.equal(link.version, "3.2", "F512: the App Store's version whatever need is");
   assert.equal(mergeDetails(own, { ...store, rating: null, ratingCount: null }, "link").rating, null);
   const none = mergeDetails(appTesters, null);
   assert.equal(none.developer, null);

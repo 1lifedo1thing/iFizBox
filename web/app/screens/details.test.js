@@ -80,7 +80,10 @@ test("F350: an app's rows: Add Tweaks in the sideload build only, Version, Infor
   const jb = appRows({ sideload: false, bundleId: "com.x.app", version: "1.0", tooBig: true, size: "3.0 GB",
     storeVersion: "1.1", storeRequires: "iOS 16 or later" });
   assert.equal(jb.addTweaks, false);
-  assert.deepEqual(labels(jb.info), ["Source", "Category", "Works On", "Size", "App Store Version", "App Store Requires", "Bundle ID"]);
+  assert.deepEqual(labels(jb.info), ["Source", "Category", "Works On", "Size", "App Store Requires", "Bundle ID"]);
+  assert.deepEqual(labels(jb.version), ["Version", "App Store"], "F512: the App Store's version sits under Version");
+  assert.equal(jb.version[0].cls, undefined);
+  assert.equal(appRows({ version: "0.31", storeVersion: "3.2", older: true }).version[0].cls, "size-over");
   assert.equal(jb.info.find((r) => r.key === "size").cls, "size-over", "red past the website's cap");
   assert.equal(jb.info[1].detail, "App", "no category: App");
 });

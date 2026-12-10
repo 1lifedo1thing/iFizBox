@@ -164,15 +164,30 @@ export function mergeDetails(app, store, need = "full") {
     version: null, minimumOs: null, trackViewUrl: store?.trackViewUrl ?? null };
   if (!store) return out;
   if (store.rating != null) { out.rating = store.rating; out.ratingCount = store.ratingCount ?? null; }
+  out.version = store.version || null; // F512: the App Store's version is shown whatever `need` is
   if (need !== "full") return out;
   if (!str(app?.developerName) && store.developer) out.developer = store.developer;
   if (!sourceCategory(app) && store.category) out.category = store.category;
   if (!hasShots(app)) out.screenshots = store.screenshots;
   if (store.description && !sameText(store.description, app?.localizedDescription)) out.description = store.description;
-  out.version = store.version || null;
   out.minimumOs = store.minimumOs || null;
   return out;
 }
+
+// F512: the leading whole number of a version ("3.2.1" -> 3, "v0.31 (12)" -> 0), else null.
+export function majorOf(version) {
+  const m = /(\d+)/.exec(str(version));
+  return m ? Number(m[1]) : null;
+}
+
+// F512: true when the source's copy is a whole major version behind the App Store's (0.31 vs 3.x). False when either
+// version has no number or the source is not behind.
+export function majorsBehind(sourceVersion, storeVersion) {
+  const a = majorOf(sourceVersion), b = majorOf(storeVersion);
+  return a != null && b != null && a < b;
+}
+
+export const OLDER_COPY_FOOTER = "This copy is older than the App Store's. Old copies of online apps may not sign in or connect.";
 
 // One page, however it is spelled: http/https, www., trailing slash, case, and a query only Apple's links carry.
 export function pageKey(url) {
