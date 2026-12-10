@@ -29,6 +29,7 @@ import { sourceIconImage } from "../source-icon.js";
 import { settings } from "../settings-store.js";
 import { catalog } from "../catalog.js"; // F382
 import * as manage from "./manage.js";
+import * as newSources from "./newsources.js"; // F513
 import { orderSources, loadOrder, filterSources } from "../core/sourcelist.js";
 import { healthOf } from "../core/health.js";
 import { builtinFirst, isBuiltin } from "../core/essential.js";
@@ -60,6 +61,9 @@ export const TWEAK_HIDDEN_KEY = KEYS.hiddenTweakSources; // F344a: kept, so a hi
 
 const state = {
   sources: null,   // the list as last loaded, sorted
+  known: null,     // F513: the keys the last list had (an add shows as the keys after it that are not here)
+  newKeys: newSources.loadNew(), // F513: added, not yet opened: the New badge
+  scrollKey: null, // F513: the added source the list scrolls to once its row is drawn
   busy: false,     // a refresh is running
   tried: new Set(), // F43: keys first-loaded this session (core/sources.js loadNeverLoaded)
   loading: new Set(), // keys being refreshed right now: their rows spin, the Sources badge spins (Cydia)
@@ -139,6 +143,7 @@ export function nav(route, ctx) {
   if (more.isMore(route)) return more.nav(route, ctx); // F327 (and the old manage/recommended)
   if (manage.isManage(route)) return manage.nav(route, ctx);
   if (route.path.length) {
+    if (route.path[0] !== "*") opened(route.path[0]); // F513
     return browse.nav(route, (key) => { const s = byKey(key); return s ? displayName(s) : null; });
   }
   return {
@@ -163,6 +168,7 @@ settings.onChange((key) => { if (key === "device") drawAll(); });
 // B141: and a source that came in already read (Add's IPA record, the website's Open in App import) goes into the
 // catalog at once (feedCatalog: ctx.loadData), so Search finds its apps without a Refresh.
 manage.onSourcesChanged((ctx) => {
+  noteAdded(); // F513
   if (views.all().length) load(ctx ?? state.ctx); else loadNew(ctx);
   feedCatalog(ctx ?? state.ctx);
 });
@@ -215,10 +221,58 @@ export function render(el, route, ctx) {
   load(ctx);
 }
 
+// F513: after any add, the keys the list has that it did not have before are New, and the list scrolls to the first.
+// The first list ever read only teaches `known` (everything in it was there before). Exported for the tests.
+export async function noteAdded(backend = getBackend()) {
+  let list;
+  try { list = await backend.sources(); } catch { return []; }
+  const keys = list.map((s) => s.key);
+  const added = state.known ? newSources.addedKeys(state.known, keys) : [];
+  state.known = keys;
+  if (!added.length) return added;
+  state.newKeys = newSources.markNew(added, { existing: keys });
+  state.scrollKey = added[0];
+  if (state.sources) { state.sources = list; drawAll(); }
+  return added;
+}
+
+// F513: opening a source clears its New badge.
+export function opened(key) {
+  if (state.scrollKey === key) state.scrollKey = null;
+  if (!state.newKeys.has(key)) return;
+  newSources.clearNew(key);
+  state.newKeys = newSources.loadNew();
+  for (const li of rowsOf(key)) li.querySelector(".new-badge")?.remove();
+}
+
+// F513: the blue pill beside a row's count (paintRow keeps the count last, so it goes before it).
+function paintNew(li) {
+  if (!li) return;
+  const inner = li.querySelector(".cell-inner");
+  const on = state.newKeys.has(li.dataset.key);
+  const had = inner?.querySelector(".new-badge");
+  if (!inner || Boolean(had) === on) return;
+  if (!on) { had.remove(); return; }
+  const pill = Object.assign(document.createElement("span"), { className: "new-badge", textContent: "New" });
+  const count = inner.querySelector(".cell-count");
+  if (count) count.before(pill); else inner.append(pill);
+}
+
+// F513: smooth scroll to the added source once its row is on screen (a list that is not showing keeps it for later).
+function scrollToNew() {
+  const key = state.scrollKey;
+  if (key == null) return;
+  const li = rowsOf(key).find((r) => r.getClientRects().length);
+  if (!li) return;
+  state.scrollKey = null;
+  li.scrollIntoView?.({ block: "center", behavior: "smooth" });
+}
+
 async function load(ctx) {
   if (ctx) state.ctx = ctx;
   try {
     state.sources = await getBackend().sources();
+    state.known ??= state.sources.map((s) => s.key);
   } catch (e) {
     state.sources = [];
     state.loadError = e.message;
@@ -633,6 +687,7 @@ function draw(view) {
     g.list.forEach((s, i) => {
       const li = cells[at + i];
       decorate(li, s, backend);
+      paintNew(li); // F513
       if (g.tweak) li.classList.add("tweak-source-row");
     });
     at += g.list.length;
@@ -640,6 +695,7 @@ function draw(view) {
   attachRowGestures(ul);
   attachDeleteSwipe(ul); // B356
   box.replaceChildren(ul);
+  scrollToNew(); // F513
   if (tweakList.length) noteFilteredTweakSources(ul, tweakList); // F382
   if (!list.length && !tweakList.length) {
     box.append(note(searching ? "No sources match." : "No sources. Tap Manage, then Sources."));

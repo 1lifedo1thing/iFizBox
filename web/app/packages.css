@@ -460,6 +460,9 @@ html[data-theme="dark"]:not([data-style="ios7"]):not([data-style="ios13"]):not([
 .tv-badge { flex: none; align-self: center; box-sizing: border-box; border-radius: 8px; padding: 0 6px;
   font-size: 11px; font-weight: bold; line-height: 14px; text-align: center; }
 .tv-badge[hidden] { display: none; }
+/* F513: "New" on a source row added and not yet opened: the blue pill, before the count (look: ios6.css .tv-badge) */
+.new-badge { flex: none; align-self: center; box-sizing: border-box; border-radius: 8px; padding: 0 6px; margin-left: 6px;
+  font-size: 11px; font-weight: bold; line-height: 14px; text-align: center; }
 .compat-mark { flex: none; align-self: center; width: 14px; height: 14px; }
 .compat-mark:not([data-mark]) { display: none; }
 html[data-compat-marks="off"] .compat-mark { display: none; }

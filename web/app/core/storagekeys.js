@@ -86,6 +86,7 @@ export const KEYS = Object.freeze({
   transferDone: "ifizbox.transferDone",
   trustedSources: "ifizbox.trustedSources",
   tweakInfo: "ifizbox.tweakInfo",
+  newSources: "ifizbox.newSources", // F513
   udid: "ifizbox.udid",
   udidPending: "ifizbox.udid.pending",
   webBuild: "ifizbox.webBuild",
