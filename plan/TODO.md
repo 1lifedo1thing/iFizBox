@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **R114** Phone Setup in iSH: build tools/setup for i686-unknown-linux-musl, run the setup line inside iSH (App Store, id 1436902243) on the iPhone 15 Pro with LocalDevVPN, and check the Pair with iFizBox row, pairing and install of a test app. AltLoad (altload.org) says its Apple ID Install runs from iSH. If iSH fails (no Bonjour advert, no route to 10.7.0.1), try a-Shell (App Store, id 1473805438), where BariStore (github.com/barismd/BariStore) pairs and installs in Python: find out how, and what our setup would need there. If one passes, file the website change to offer Install Without a Computer with that shell. Journal what works and what doesn't. | files: tools/setup/release.sh, tools/setup/install.sh.in, docs/sideload.md
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
