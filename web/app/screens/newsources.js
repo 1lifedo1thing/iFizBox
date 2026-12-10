@@ -1,6 +1,7 @@
 // F513: the sources added since the user last opened them. A small set of source keys kept in localStorage
 // (ifizbox.newSources); Sources shows a blue "New" pill on each row until its page is opened.
-export const NEW_KEY = "ifizbox.newSources";
+import { KEYS } from "../core/storagekeys.js";
+export const NEW_KEY = KEYS.newSources;
 
 export function loadNew(storage = globalThis.localStorage) {
   try {
