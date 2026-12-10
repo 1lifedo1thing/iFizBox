@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deviceError } from "./signing.js";
 import { ipaError } from "./ipainstall.js";
-import { deniedStatus } from "./downloaddenied.js";
+import { deniedStatus } from "./insecureipa.js";
 
 test("B586: a 403 download says what to do, not a bare status", () => {
   assert.equal(deniedStatus("network: the server answered 403"), 403);

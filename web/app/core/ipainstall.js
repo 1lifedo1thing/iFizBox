@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { NAME } from "../brand.js";
 import { isAts, ATS_TITLE, atsText, isInsecure, INSECURE_IPA_ALERT } from "./insecureipa.js"; // B104, B113
-import { deniedStatus, deniedText } from "./downloaddenied.js"; // B586
+import { deniedStatus, deniedText } from "./insecureipa.js"; // B586
 
 export function ipaUrl(text) {
   let s = String(text ?? "").trim();

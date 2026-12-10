@@ -14,7 +14,7 @@ import { DOMAIN, SIGN_HOST, NAME, BUNDLE_ID } from "../brand.js";
 import { isAts, ATS_TITLE, atsText, INSECURE_IPA_ALERT, insecureText } from "./insecureipa.js"; // B104
 import { signingPage } from "./signingpage.js"; // C15: the sideload build's page is Installation & Signing
 import { developerModeFailure } from "./installroute.js"; // F300
-import { deniedStatus, deniedText } from "./downloaddenied.js"; // B586
+import { deniedStatus, deniedText } from "./insecureipa.js"; // B586
 import { routeFailureOf } from "./installroute.js"; // B316
 import { droppedPairing, hasSocketText, plainSocket } from "./installroute.js"; // B416
 
