@@ -24,7 +24,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **R119** (follow-up, low) iPhone 15 Pro: after a BariStore pairing no Pair-with row shows (R117 found the pairing is the trigger). Find a way to bring it back: wait over an hour, then try removing the pairing or a network-settings reset (ask first), and test other advert TXT values. Check: a journal entry names the change that brings the row back, or says none does. | files: journal/** | after: R117
+- [~] **R119** (follow-up, low) iPhone 15 Pro: after a BariStore pairing no Pair-with row shows (R117 found the pairing is the trigger). Find a way to bring it back: wait over an hour, then try removing the pairing or a network-settings reset (ask first), and test other advert TXT values. Check: a journal entry names the change that brings the row back, or says none does. | files: journal/** | after: R117 BLOCKED: DECIDE: Reset Network Settings on the iPhone 15 Pro (wipes Wi-Fi, VPN, Bluetooth pairings) to test if the Pair-with row returns? [No, skip the reset (recommended) / Yes, reset it] (asked 2026-12-10 16:26)
 ### Parked
 
 - [ ] **F107** (later, when the jailbreakme.dev exploit is ready) Upgrading & Jailbreaking Help stays unlocked on the website's locked Home (user 2026-11-18: 'we will not have the jailbreak tutorial thing locked when jailbreakme.dev exploit is ready, thats for later'): leave that row out of websign-gate's browsingLocked set in screens/home.js and point it at the jailbreak guide. | files: web/app/screens/home.js — User 2026-12-09: keep queued for a future jailbreak; jailbreakme.dev is now only a UI throwback, no Calif exploit coming.
