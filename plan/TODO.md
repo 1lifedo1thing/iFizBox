@@ -11,6 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
+- [ ] **F513** Sources: a newly added source is scrolled to and marked New until opened. After any add (Add alert, paste, link, More Sources), Sources scrolls the new row into view (smooth) and the row shows a blue iOS 6 'New' badge (Cydia's new-package style from ios6.css if there is one) beside its count; opening the source clears it. Keep the new keys in a small persisted set (localStorage ifizbox.newSources, try/catch). Check: node --test for the set logic, and node tools/smoke/open.mjs shots of Sources right after adding a local source (scrolled, badge) and after opening it (badge gone). Release note. | files: web/app/screens/sources.js, web/app/screens/manage.js, web/app/screens/sources.test.js, release-notes/
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
