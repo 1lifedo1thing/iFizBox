@@ -15,6 +15,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { NAME } from "../brand.js";
 import { isAts, ATS_TITLE, atsText, isInsecure, INSECURE_IPA_ALERT } from "./insecureipa.js"; // B104, B113
+import { deniedStatus, deniedText } from "./downloaddenied.js"; // B586
 
 export function ipaUrl(text) {
   let s = String(text ?? "").trim();
@@ -128,6 +129,8 @@ export function ipaError(err, name = "") {
     return { code: "insecure", title: INSECURE_IPA_ALERT.title, detail: said, lines: [],
       message: `${name || "The app"} is only offered over plain http, without encryption, and nothing asked whether to install it anyway. Install it again to choose.` };
   }
+  const denied = deniedStatus(said); // B586
+  if (denied) return { code, title: "Download Refused", message: deniedText(denied, app), detail: said, lines: [] };
   let message;
   let lines = [];
   switch (code) {
