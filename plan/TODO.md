@@ -21,7 +21,6 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Follow-ups
 
-- [ ] **R118** (follow-up, low) Test an install through LocalDevVPN (10.7.0.1) from a-Shell on the iPhone 15 Pro using BariStore with an enterprise certificate or a person-supplied Apple ID; the earlier a-Shell research stopped before this because BariStore signs on the phone and needs an Apple ID. Record whether a test IPA installs and what the install path needs that a Python port of the Phone Setup install would have to copy. Check: a journal entry records installed or not, and the steps used. | files: journal/** | after: R117
 - [ ] **R119** (follow-up, low) iPhone 15 Pro: after a BariStore pairing no Pair-with row shows (R117 found the pairing is the trigger). Find a way to bring it back: wait over an hour, then try removing the pairing or a network-settings reset (ask first), and test other advert TXT values. Check: a journal entry names the change that brings the row back, or says none does. | files: journal/** | after: R117
 ### Parked
 
