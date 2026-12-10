@@ -436,7 +436,7 @@ html[data-theme="dark"] .pair-button.delete-button:is(:active, .is-pressed) {
 }
 
 /* F473: "tvOS" on an app row and app page whose builds are tvOS: the same pill as .badge, in the kit's blue gloss. */
-.tv-badge {
+.tv-badge, .new-badge {
   border: var(--badge-ring); color: #fff;
   background: var(--tv-badge);
   box-shadow: var(--badge-shadow);
