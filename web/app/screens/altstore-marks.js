@@ -185,7 +185,7 @@ export function appPageOf(id) {
 // left behind brings the record back (restoreSourceRecords) and the nav button keeps reading Modify.
 export const MARK_INSTALLED_LABEL = "Mark as Installed";
 export const MARK_NOT_INSTALLED_LABEL = "Mark as Not Installed";
-export const FORGET_SIGNED_TITLE = "iFizBox will stop tracking when this app expires.";
+export const FORGET_SIGNED_TITLE = `${NAME} will stop tracking when this app expires.`;
 
 const markRecordOf = (app, pkg, source, version) => ({ id: app.bundleIdentifier, name: app.name, version, key: pkg?.key ?? null,
   source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL });
