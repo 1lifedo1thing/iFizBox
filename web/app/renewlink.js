@@ -6,6 +6,7 @@
 //   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { liveHUD } from "./nav/hud.js";
+import { NAME } from "./brand.js";
 import { nativeBridge } from "./native.js";
 import { iphoneSetUp } from "./core/installroute.js";
 import { getServer } from "./signing/identity.js";
@@ -20,7 +21,7 @@ export const NOTICES = {
   "no-host": "Renew: LiveContainer isn't one of the apps signed here, so nothing was renewed.",
   "no-pairing": "Renew skipped: pair this iPhone in Settings first.",
   "no-route": "Renew skipped: finish setting up This iPhone in Installation & Signing first.",
-  failed: "Renew didn't finish: open iFizBox again to check.",
+  failed: `Renew didn't finish: open ${NAME} again to check.`,
 };
 
 export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait = (ms) => new Promise((r) => setTimeout(r, ms)),
