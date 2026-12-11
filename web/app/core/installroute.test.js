@@ -203,3 +203,16 @@ test("F428a: Restore My VPN's footer says Don't Ask Again was chosen", () => {
   assert.notEqual(restoreFooter(st({}), "add"), usual);
   assert.equal(restoreFooter(st({ restore: false, restoreNever: true }), ""), restoreFooter(st({ restore: false }), ""));
 });
+
+test("F521: Clash's links, and the hosted loopback module it adds", async () => {
+  const { ROUTE_APP, ROUTE_APP_LINK, ROUTE_MODULE_URL, ROUTE_MODULE_LINK, setupSteps } = await import("./installroute.js");
+  assert.equal(ROUTE_APP, "Clash");
+  assert.equal(ROUTE_APP_LINK, "https://apps.apple.com/app/id6794257189");
+  assert.equal(ROUTE_MODULE_LINK, `clash://install-module?url=${ROUTE_MODULE_URL}`);
+  assert.match(ROUTE_MODULE_URL, /^https:\/\/[^/]+\/clash-loopback\.sgmodule$/);
+  const mod = readFileSync(new URL("../clash-loopback.sgmodule", import.meta.url), "utf8");
+  assert.match(mod, /^tun-included-routes = %INSERT% 10\.7\.0\.1\/32$/m);
+  assert.match(mod, /^\[IP Rewrite\]\n10\.7\.0\.1 = reflect$/m);
+  const steps = setupSteps({ paired: "rp", vpn: vpn({ via: "app", tested: false }) });
+  assert.deepEqual(steps.map((s) => s.key), ["pair", "app", "module", "test"]);
+});
