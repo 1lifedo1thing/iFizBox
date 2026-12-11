@@ -291,7 +291,7 @@ export function markToggle(app, pkg, source, { store = apps, signedOf = (id) => 
     try {
       const on = await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn, ask }); // B372: held on the page
       show(Boolean(on));
-      if (on !== "kept") feedback(on ?"Marked as Installed" : "Marked as Not Installed");
+      if (on !== "kept") feedback(on ? "Marked as Installed" : "Marked as Not Installed");
       try { await after?.(); } catch { /* the page is gone */ }
     } catch (e) {
       // B338: signing.forget failed: an alert, as Installed's Remove from List shows; no store: nothing changed
