@@ -10,7 +10,7 @@ already cover every other step, so this one joins them and adds one new measurem
 |---|---|---|
 | Phone state at start | Clash and LocalDevVPN installed, both off; LiveContainer 3.8.0 and iFizBox installed; BariStore paired once (R115) | `ios apps` today |
 | Pair from a-Shell with our own advert | **Blocked.** No "Pair with" row, now 19 h 45 min after the pairing. [no-row-day2.png](shots/no-row-day2.png) | this run, R117, R119 |
-| Forget earlier pairings | **Impossible.** BariStore's pairing is not listed in Paired Devices; no phone button removes it. Only Reset Network Settings is untried, and the person said No in R117 | R117, R119 |
+| Forget earlier pairings | **Not possible from the phone's buttons.** BariStore's pairing is not listed in Paired Devices. Reset Network Settings is untried (not shown impossible), and the person said No in R117 | R117, R119 |
 | Clash with the loopback module, LocalDevVPN off | Works: pair-verify, TLS-PSK, CDTunnel, RSD, 14 apps listed | R121 |
 | Install through the loopback | Not shown under the task's conditions: the install ran through LocalDevVPN (R118); through Clash only the session and app list ran (R121) | R118, R121 |
 | LiveContainer signed with the spare free Apple ID, Lite as a guest | Not run: ACCESS.md has the spare ID, but its 2FA codes go to the person, and the sign-in churns its certificates; unattended there is no one to give a code | R120 |
@@ -38,18 +38,18 @@ first pairing works.
 
 ## Answer
 
-The first pairing is the weak link: one per phone, and the row does not return. The chain cannot be shown to work, so
+The first pairing is the weak link: the row did not return 19 h after the pairing, and the one way to clear it (Reset Network Settings) is untried. The chain cannot be shown to work, so
 no build tasks are filed. R131 (later) asks for the first-pairing test on a clean phone or after a reset.
 
 ## Left on the phone
 
 a-Shell: my script and WAV removed (`r115.log` was already there). a-Shell restarted. BariStore record untouched.
-Clash and LocalDevVPN off, as at the start. Screen locked and the phone lock released by `ui-15.sh unlock`.
+Clash and LocalDevVPN off, as at the start. Screen locked.
 
 ## Not verified
 
 - Pair-setup (SRP) from our own script: needs a row.
-- LiveContainer signed with the spare ID and Lite as a guest: needs a 2FA code from a person.
+- LiveContainer signed with the spare ID and Lite as a guest: R120 says it needs a 2FA code from a person; an older note says the spare ID is already signed in on the 15 and needs none. Not retried, and it does not need the pairing.
 - A Clash-route install of a real IPA.
 - Whether Reset Network Settings brings the row back.
 - The advert on the wire today (phone log only).
