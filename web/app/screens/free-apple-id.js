@@ -38,7 +38,7 @@ import { NAME, BUNDLE_ID, DOMAIN } from "../brand.js";
 import { openRecord } from "../core/websign.js"; // F460b
 import { showAlert } from "../nav/alert.js";
 import { relayTransport, relayWsUrl, anisetteV3, AppleIdSession, DevPortal, signInAlert, b64encode, b64decode } from "../core/gsa.js";
-import { runSetup, refreshApps, pickTeam, setupError, SETUP_STEPS, otherTool, freeExpiry, savedCertListed } from "../core/freeroute.js";
+import { hostOf, hostBundleId, runSetup, refreshApps, pickTeam, setupError, SETUP_STEPS, otherTool, freeExpiry, savedCertListed } from "../core/freeroute.js";
 import { progressHUD } from "../nav/progress.js"; // F458
 import { appIdsGroup, forgetDeletedApps } from "./app-ids.js"; // F463d
 import { storedZip } from "../core/freecert.js";
@@ -696,10 +696,15 @@ function resumeKept(ctx) {
   return true;
 }
 
+// F516: the website's page can sign LiveContainer as Lite's host (?host=livecontainer); the app signs Lite itself.
+export function pageHost(ctx, search = globalThis.location?.search ?? "") {
+  return ctx?.native ? "own" : hostOf(new URLSearchParams(search).get("host"));
+}
+
 async function runSetupOnce(ctx, saved) {
   try {
     if (ctx.native) flow.phone = await nativePhone(ctx.native);
-    const r = await runSetup({ portal: flow.portal, teamId: flow.team.teamId, phone: flow.phone, saved, bundleId: BUNDLE_ID, appName: NAME, app: !!ctx.native,
+    const r = await runSetup({ portal: flow.portal, teamId: flow.team.teamId, phone: flow.phone, saved, bundleId: hostBundleId(pageHost(ctx), BUNDLE_ID), appName: pageHost(ctx) === "livecontainer" ? "LiveContainer" : NAME, app: !!ctx.native,
       onStep: (s) => { flow.steps[s.id] = s; ctx.redraw(); }, askRevoke: (certs) => askRevoke(ctx, certs) });
     saveFreeIdentity({ ...r.identity, teamName: flow.team.name ?? null, profile: r.profile.data, appId: r.appId }, ctx.store);
     resetComputerInstall(); // F436: signed with the profile before this one
