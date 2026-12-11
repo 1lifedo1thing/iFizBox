@@ -3,7 +3,7 @@
 // livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app&open-url=<encoded ifizbox://renew> renews it weekly.
 // No alert. installd ends the host during the install, so the install call never returns: the app list is read
 // again until the host's signature is newer. Skipped with a notice (the HUD, not an alert) when pairing or the route is missing.
-//   await renewHost({ native, hud, wait, handProfiles, route, now }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"
+//   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { liveHUD } from "./nav/hud.js";
 import { nativeBridge } from "./native.js";
@@ -30,13 +30,14 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   try { st = await native.call("idevice.status", {}); } catch { st = null; }
   if (!st?.paired) return say("no-pairing");
   if (!iphoneSetUp(st)) return say("no-route");
-  const before = hostRecord((await native.call("signing.installed", {}))?.apps);
+  let before = null;
+  try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
   if (!before) return say("no-host");
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
   await hand(native);
   const h = hud("Renewing");
   // started, never awaited to its end: the host (and this guest) goes down with the install
-  let settled = null;
+  let settled = null, done = false;
   const run = (sign ?? ((p) => native.call("signing.resign", p)))({ bundleId: before.bundleId, manifestServer: getServer(), route: "idevice" });
   Promise.resolve(run).then(() => { settled = "done"; }, () => { settled = "failed"; });
   try {
@@ -44,9 +45,9 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
       await wait(limits.every);
       let now = null;
       try { now = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { now = null; }
-      if (now && stamp(now) > stamp(before)) { h.done?.("Renewed"); return "renewed"; }
-      if (settled === "failed") { h.hide(); return say("failed"); }
+      if (now && stamp(now) > stamp(before)) { done = true; h.done?.("Renewed"); return "renewed"; }
+      if (settled === "failed") break;
     }
-  } finally { h.hide(); }
+  } finally { if (!done) h.hide(); }
   return say("failed");
 }
