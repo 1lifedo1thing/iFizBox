@@ -10,7 +10,7 @@
 #   tools/ui-sim.sh ME swipe X1 Y1 X2 Y2 [secs]
 #   tools/ui-sim.sh ME type TEXT      type into the focused field
 #   tools/ui-sim.sh ME open URL       open a URL, e.g. ifizbox://sources or https://example.com in Safari
-#   tools/ui-sim.sh ME install APP    install a simulator .app (or an .ipa)
+#   tools/ui-sim.sh ME install APP    install a simulator .app or a device .ipa (the Lite IPA installs)
 #   tools/ui-sim.sh ME launch BUNDLE  launch an app; the brand's ID if BUNDLE is omitted
 #   tools/ui-sim.sh ME home           Home
 #   tools/ui-sim.sh ME shot NAME      screenshot -> ref/sim/screens/NAME.png (or NAME itself when it is a path)

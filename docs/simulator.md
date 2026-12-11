@@ -12,7 +12,7 @@ check:
 
 - the web view: Safari or the app's WKWebView showing `web/app/`, iOS WebKit's own rendering and bugs;
 - layout on a Dynamic Island phone: safe areas, the status bar, rotation, Dynamic Type, dark mode;
-- the launch screen, with a build of the app installed on it;
+- the launch screen, with a build of the app installed on it (once touch and launch work: Setup, below);
 - live sources, deep links (`ifizbox://…`) and real examples, for screenshots and screen recordings (marketing,
   README).
 
@@ -20,7 +20,7 @@ It can't check anything that needs a real device: signing and provisioning profi
 apps, VPN and pairing, the jailbreak (root helper, apt), push notifications from Apple, Home Screen icon caching. The
 iPhone 15 Pro (`docs/iphone15.md`) stays the test phone for the Lite build and the iPhone 7 (`docs/iphone7.md`) for
 the jailbreak build; web changes are still checked in Chromium first (AGENTS.md). The simulator replaces the Mac
-Simulator route (ssh to the MBA) for layout and launch-screen checks.
+Simulator route (ssh to the MBA) for layout checks; launch-screen checks too once touch and launch work.
 
 ## Using it
 
@@ -72,7 +72,7 @@ tools/ui-sim.sh T99 record stop            # finishes the MP4 and prints its pat
 
 The MP4 is H.264 at the screen's size (1206x2622, 60 fps). x86sim takes NVIDIA's encoder whenever ffmpeg lists it,
 which Arch's ffmpeg does with no NVIDIA card; `record start` then puts an ffmpeg shim first on the PATH that hides
-it, so libx264 encodes. The network is real, so a recording can show
+it, so libx264 encodes (only for `record`: the hub's own record button may still pick NVENC). The network is real, so a recording can show
 live sources and real apps; set the status bar first if it should read 9:41 with full bars (the hub's device page,
 Simulate). Videos stay in `ref/` (gitignored); trim or scale them with ffmpeg before they go anywhere.
 
