@@ -60,5 +60,18 @@ class OpenRescueWiring(unittest.TestCase):
         self.assertIn("picker.directoryURL", pick)
 
 
+class ShellTakesWhatThePageHandles(unittest.TestCase):
+    """B589: every ifizbox:// host web/app/incoming.js handles must be in IncomingLink.hosts, or the shell drops it."""
+
+    def test_renew_is_a_host(self):
+        src = read("sign", "Handoff.swift")
+        hosts = re.search(r"static let hosts: Set<String> = Set\(\[([^\]]*)\]\)", src).group(1)
+        self.assertIn('"renew"', hosts)
+
+    def test_page_handles_renew(self):
+        page = read("..", "web", "app", "incoming.js")
+        self.assertIn("ifizbox:\\/\\/renew", page)
+
+
 if __name__ == "__main__":
     unittest.main()
