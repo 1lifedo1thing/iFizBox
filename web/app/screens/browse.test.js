@@ -408,3 +408,15 @@ test("F402: a found package's row links with its name and icon, the rest are pla
     assert.deepEqual([...g.querySelector("ul").children].map((li) => li.querySelector(".cell-inner").tagName), ["DIV", "A", "A", "DIV"]);
   });
 });
+
+// B592: Share on an app's row opens the app page's sheet (handoff.js showShareFor, app: true), not just Copy Link.
+test("B592: an ipa row or an AltStore source's row shares like the app's page", async () => {
+  const { packageShareApp } = await import("./browse.js");
+  const alt = { key: "alt:https://x.test/apps.json", kind: "altstore", uri: "https://x.test/apps.json" };
+  const apt = { key: "https://repo.test/", kind: "apt" };
+  assert.deepEqual(packageShareApp({ id: "com.ryuk", kind: "ipa" }, alt), { app: true, appId: "com.ryuk" });
+  assert.deepEqual(packageShareApp({ id: "com.ryuk" }, alt), { app: true, appId: "com.ryuk" });
+  assert.equal(packageShareApp({ id: "tweak", kind: "deb" }, apt), null);
+  assert.equal(packageShareApp({ id: "com.ryuk", kind: "ipa" }, null), null); // no source: the tweak sheet
+  assert.equal(packageShareApp({}, alt), null);
+});
