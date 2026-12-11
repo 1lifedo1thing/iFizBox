@@ -374,6 +374,6 @@ export function renewOutcome(marker, host, now = Date.now()) {
     const day = new Date(stamp(host.expires)).toISOString().slice(0, 10);
     return { state: "renewed", text: `${LIVECONTAINER_NAME} renewed: expires ${day}.` };
   }
-  if (host && now - (marker.at ?? 0) < RENEW_PENDING_MS) return { state: "pending", text: "" };
+  if (now - (marker.at ?? 0) < RENEW_PENDING_MS) return { state: "pending", text: "" }; // also a list with no host yet
   return { state: "failed", text: `${LIVECONTAINER_NAME} wasn't renewed: open the renew link again.` };
 }

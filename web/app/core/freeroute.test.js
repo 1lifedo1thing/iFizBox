@@ -528,5 +528,6 @@ test("renewOutcome: newer expiry is renewed, young marker is pending, old marker
   assert.match(renewOutcome(marker, host("2026-12-08T00:00:00Z"), 2000).text, /expires 2026-12-08/);
   assert.equal(renewOutcome(marker, host("2026-12-01T00:00:00Z"), 2000).state, "pending");
   assert.equal(renewOutcome(marker, host("2026-12-01T00:00:00Z"), 1000 + RENEW_PENDING_MS).state, "failed");
-  assert.equal(renewOutcome(marker, null, 2000).state, "failed");
+  assert.equal(renewOutcome(marker, null, 2000).state, "pending");
+  assert.equal(renewOutcome(marker, null, 1000 + RENEW_PENDING_MS).state, "failed");
 });
