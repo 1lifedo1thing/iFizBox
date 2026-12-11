@@ -10,14 +10,15 @@
 #   tools/ui-sim.sh ME swipe X1 Y1 X2 Y2 [secs]
 #   tools/ui-sim.sh ME type TEXT      type into the focused field
 #   tools/ui-sim.sh ME open URL       open a URL, e.g. ifizbox://sources or https://example.com in Safari
-#   tools/ui-sim.sh ME install APP    install a simulator .app (or an .ipa)
+#   tools/ui-sim.sh ME install APP    install a simulator .app or a device .ipa (the Lite IPA installs)
 #   tools/ui-sim.sh ME launch BUNDLE  launch an app; the brand's ID if BUNDLE is omitted
 #   tools/ui-sim.sh ME home           Home
 #   tools/ui-sim.sh ME shot NAME      screenshot -> ref/sim/screens/NAME.png (or NAME itself when it is a path)
 #   tools/ui-sim.sh ME record start NAME [SECS]   record the screen -> ref/sim/videos/NAME.mp4 (or the path NAME),
 #                                     in the background, at most SECS seconds (default and limit 300)
 #   tools/ui-sim.sh ME record stop    finish the MP4 and print its path
-#   tools/ui-sim.sh serve             the browser view (x86sim's hub) on 127.0.0.1:8103, in the foreground; the
+#   tools/ui-sim.sh serve             the browser view (x86sim's hub) in the foreground: 127.0.0.1:8103 here, and
+#                                     HTTPS on the tailnet only (tailscale serve, port 10000) for a phone; the
 #                                     runner's Tools page starts it (runner.toml [run.tools.simulator])
 #   tools/ui-sim.sh unlock ME         stop a recording, go Home and release it; always do this when done, even after
 #                                     a failure (IFIZBOX_UI_TIDY=0: just release it). The device stays booted.
@@ -31,6 +32,7 @@ export SIMBOX_HOME=${SIMBOX_HOME:-$HOME/.local/share/simbox/home}
 simbox=${IFIZBOX_SIMBOX:-$(command -v simbox || echo "$HOME/.local/share/simbox/venv/bin/simbox")}
 dev=${IFIZBOX_SIM_DEVICE:-ifizbox}
 port=${IFIZBOX_SIM_PORT:-8103}
+ts_port=${IFIZBOX_SIM_TS_PORT:-10000}  # x86sim takes 443, 8443 or 10000; 443 is another service's here
 
 holder() { cat "$lock/owner" 2>/dev/null || echo '?'; }
 sb() { "$simbox" -q "$@"; }
@@ -60,8 +62,15 @@ case ${1:-} in
     [ "${IFIZBOX_UI_TIDY:-1}" = 1 ] && { timeout 120 sh "$0" "$2" tidy || echo "couldn't tidy the iOS Simulator" >&2; }
     rm -rf "$lock"; exit 0 ;;
   serve)
-    exec "$simbox" native serve start --listen "127.0.0.1:$port" --foreground ;;
-  ''|-h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    # x86sim directly: simbox's serve can't pick the Tailscale port. On the tailnet the owner is known by their
+    # Tailscale login (no token); a browser on this desktop needs none at 127.0.0.1. Stopping it (SIGTERM) takes the
+    # tailscale serve entry down again. Without Tailscale: this desktop only.
+    x86sim=$SIMBOX_HOME/engine/x86sim/current/x86sim.AppImage
+    if tailscale status >/dev/null 2>&1; then
+      exec "$x86sim" serve run --listen "127.0.0.1:$port" --tailscale --ts-port "$ts_port"
+    fi
+    exec "$x86sim" serve run --listen "127.0.0.1:$port" ;;
+  ''|-h|--help) sed -n '2,27p' "$0"; exit 0 ;;
 esac
 
 me=$1; cmd=$2; shift 2
@@ -83,7 +92,8 @@ case $cmd in
   tap) sb native tap "$dev" --x "$1" --y "$2" >/dev/null ;;
   swipe) sb native swipe "$dev" --coords "$1" "$2" "$3" "$4" --ms "$(python3 -c "print(round(${5:-0.3}*1000))")" >/dev/null ;;
   type) sb native type "$dev" "$1" >/dev/null ;;
-  open) sb native open-url "$dev" "$1" >/dev/null ;;
+  open)  # x86sim directly: simbox refuses a bare scheme such as ifizbox://
+    "$SIMBOX_HOME/engine/x86sim/current/x86sim.AppImage" --phone "$dev" openurl "$1" >/dev/null ;;
   install)
     case $1 in /*) app=$1 ;; *) app=$PWD/$1 ;; esac
     sb native install "$dev" "$app" >/dev/null && echo "installed $1" ;;
