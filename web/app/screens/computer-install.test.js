@@ -274,7 +274,6 @@ test("F518: the LiveContainer host signs LiveContainer's IPA under its ID and Re
   const ents = hostEntitlements("livecontainer", { "get-task-allow": true, "keychain-access-groups": ["T.x"] }, "TEAM1");
   assert.equal(ents["keychain-access-groups"].length, 128);
   assert.deepEqual(hostEntitlements("own", { a: 1 }, "T"), { a: 1 });
-  assert.equal(hostReadySection("own", {}), null);
-  assert.equal(hostReadySection("livecontainer", null), null);
-  assert.equal(hostReadySection("livecontainer", {}).rows[0].href, `livecontainer://livecontainer-launch?bundle-name=${BUNDLE_ID}.app`);
+  assert.equal(hostReadySection("own"), null);
+  assert.equal(hostReadySection("livecontainer").rows[0].href, `livecontainer://livecontainer-launch?bundle-name=${BUNDLE_ID}.app`);
 });

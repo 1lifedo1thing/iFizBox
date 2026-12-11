@@ -822,7 +822,7 @@ function download(bytes, name, type = "application/zip") {
 }
 
 function signOut(ctx) {
-  flow.session = null; flow.portal = null; flow.team = null; flow.steps = {}; flow.auth = null;
+  flow.session = null; flow.portal = null; flow.team = null; flow.steps = {}; flow.auth = null; flow.host = undefined; // F518
   ctx.appIds = null; // F463d
   dropFreeSession(ctx.store); // B473
   flow.view = "signin";

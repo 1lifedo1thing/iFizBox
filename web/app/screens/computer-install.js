@@ -132,8 +132,8 @@ export function finishSetupSection(store) {
 const state = { signed: null, code: null, until: 0, plain: null }; // plain: Save the IPA's, signed apart (F460)
 let busy = false, redraw = () => {}; // redraw: the block on the page now
 // F518: Ready for the LiveContainer host: Lite opens through LiveContainer's launch link (no free-id link: the guest takes none).
-export function hostReadySection(host, signed) {
-  if (!signed || host !== HOSTS.livecontainer) return null;
+export function hostReadySection(host) {
+  if (host !== HOSTS.livecontainer) return null;
   return { header: FINISH_HEADER, rows: [{ label: READY_LINK_LABEL, href: liteLink(host, BUNDLE_ID), chevron: false, cls: "free-primary" }],
     footer: READY_LINK_FOOTER };
 }
@@ -291,7 +291,7 @@ export function computerInstallBlock({ id, record = null, expired = false, fix, 
         timer.unref?.();
       }
     }
-    const finish = hostReadySection(host, state.signed) ?? finishSetupSection(store); // F460: also after a reload, once an install was made; F518: the LiveContainer host opens Lite in it instead
+    const finish = hostReadySection(host) ?? finishSetupSection(store); // F460: also after a reload, once an install was made; F518: the LiveContainer host opens Lite in it instead
     if (finish) parts.push(grouped([finish]));
     if (state.signed && s.stage !== "off") {
       parts.push(grouped([{ rows: [{ label: "Save the IPA", cls: "free-button", onClick: () => savePlain(id, ask, record, save, host) }],
