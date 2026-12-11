@@ -94,9 +94,11 @@ async function boot(port, mode) {
     ws.close();
     return { booted, errors };
   } finally {
+    const exited = new Promise(r => chrome.exitCode !== null || chrome.signalCode ? r() : chrome.once("exit", r));
     chrome.kill();
-    await sleep(200);
-    await rm(prof, { recursive: true, force: true });
+    await Promise.race([exited, sleep(10_000)]);
+    // Chromium's helper processes may still write for a moment: retry instead of failing on ENOTEMPTY.
+    await rm(prof, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   }
 }
 
