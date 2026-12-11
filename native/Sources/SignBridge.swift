@@ -331,7 +331,10 @@ final class Download: NSObject, URLSessionDownloadDelegate {
         let d = Download(dest, max, progress, done)
         d.bytes = bytes
         d.answer = answer
-        let cfg = URLSessionConfiguration.default
+        // B587: nothing kept between tries: no cached redirect (a signed release-assets link expires after about an hour)
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         cfg.timeoutIntervalForRequest = timeout
         cfg.timeoutIntervalForResource = 60 * 60
         let s = URLSession(configuration: cfg, delegate: d, delegateQueue: nil)
@@ -368,7 +371,10 @@ final class Download: NSObject, URLSessionDownloadDelegate {
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         if let http = downloadTask.response as? HTTPURLResponse, http.statusCode >= 400 {
-            return finish("network: the server answered \(http.statusCode)")
+            // B587: which host refused (the link the source gave, or the one it sent us on to) goes in the Log
+            let host = http.url?.host ?? downloadTask.originalRequest?.url?.host
+            DeviceLog.say("[sideload] download refused: HTTP \(http.statusCode) from \(host ?? "?") (asked \(downloadTask.originalRequest?.url?.host ?? "?")); the link's query is left out, it holds a signature")
+            return finish("network: the server answered \(http.statusCode)" + (host.map { " (\($0))" } ?? ""))
         }
         do {
             try? FileManager.default.removeItem(at: dest)
