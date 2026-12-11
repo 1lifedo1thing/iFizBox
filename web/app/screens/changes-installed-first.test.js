@@ -42,6 +42,12 @@ catalog.partial.changes = () => new Promise((resolve) => { listDays = resolve; }
 catalog.upgrades = catalog.partial.upgrades;
 
 const settle = () => new Promise((r) => setTimeout(r, 100));
+// Wait for what the test needs to see, not for a fixed time: under load the screen's async chain (and its
+// animation-frame timers) takes as long as it takes. The deadline only ends a real hang.
+const until = async (ok) => {
+  const end = Date.now() + 30000;
+  while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+};
 
 test("the upgrades draw before a slow catalog.changes() resolves; the days slide in under them", async () => {
   const changes = await import("./changes.js");
@@ -68,16 +74,18 @@ test("the rows that arrive after the upgrades slide in; the upgrades stay put", 
   const changes = await import("./changes.js");
   const page = fakePage();
   const ctx = { setBadge() {} };
+  listDays = null;
   catalog.partial.changes = () => new Promise((resolve) => { listDays = resolve; });
   // A fresh module state: its own copy of the screen, as a first open.
   const fresh = await import("./changes.js?fresh");
   assert.notEqual(fresh, changes);
   fresh.render(page, { tab: "changes", path: [] }, ctx, { rightButton: () => null });
-  await settle();
+  await until(() => /Upgrade Me/.test(page.textContent) && typeof listDays === "function");
   assert.match(page.textContent, /Upgrade Me/);
   slid.length = 0;
   listDays([{ day: Date.now(), rows: [row("a.other", "Something Else", "3.0")] }]);
-  await settle();
+  await until(() => /Something Else/.test(page.textContent) && slid.length >= 2);
+  await settle(); // anything extra that would slide has had its say
   assert.match(page.textContent, /Something Else/);
   assert.equal(slid.length, 2, "the day's header and its row");
   assert.ok(slid.every((a) => !a.text.includes("Upgrade Me")));
