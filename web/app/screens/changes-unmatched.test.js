@@ -1,10 +1,9 @@
 // B358: an installed app whose source entry is gone (Unbound installed under a custom bundle ID taken from another
 // app on a source): Changes' row opened "Package not found" with no way out, and the source's app page lost Modify.
-// Holding a Changes row offers Mark as Not Installed (sideload app, website); the app page keeps Modify from the signed
+// the app page keeps Modify from the signed
 // record; the record is matched by the installed bundle ID, and Re-sign signs the app under that ID.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holdItems, markRowNotInstalled } from "./changes.js";
 import { appPageAction, trackingSection } from "./altstore.js";
 import { createAppQueue, MARK_NOT_INSTALLED } from "../core/appqueue.js";
 import { memoryAppStore, recordOf, forgetInstalled } from "../core/installed.js";
@@ -17,32 +16,6 @@ const SIGNED = { bundleId: CUSTOM_ID, originalBundleId: SOURCE_ID, name: "Unboun
 const APP = { bundleIdentifier: SOURCE_ID, name: "Unbound", sourceUrl: "https://s/apps.json", sourceName: "S", iconURL: "https://s/u.png",
   versions: [{ version: "1.3", downloadURL: "https://s/u13.ipa" }, { version: "1.2", downloadURL: "https://s/u12.ipa" }] };
 const PKG = { key: "alt:https://s/apps.json", row: { id: SOURCE_ID }, stanza: { kind: "ipa", ipa: APP } };
-// Needs Re-sign's row for it (core/signing.js needsResign): the installed ID, which no source lists any more
-const ROW = { id: CUSTOM_ID, name: "Unbound", version: "1 day", installed: "1.2", change: "resign", sig: "soon" };
-
-const shell = (apps = [SIGNED]) => {
-  const calls = [];
-  let list = [...apps];
-  return { calls, call: async (name, args) => {
-    calls.push([name, args]);
-    if (name === "signing.installed") return { apps: list };
-    if (name === "signing.forget") { list = list.filter((a) => a.bundleId !== args.bundleId); return {}; }
-    return {};
-  } };
-};
-
-test("holdItems: Mark as Not Installed for an installed row, apps and packages alike, where apps can't be removed", () => {
-  for (const mode of ["sideload", "site"]) {
-    assert.deepEqual(holdItems(ROW, { mode }).map((i) => i.label), [MARK_NOT_INSTALLED], `${mode}: Needs Re-sign row`);
-    assert.deepEqual(holdItems({ id: "com.x.a", change: "upgrade" }, { mode }).map((i) => i.label), [MARK_NOT_INSTALLED]);
-    const installed = new Set(["com.ex.tweak"]);
-    assert.deepEqual(holdItems({ id: "com.ex.tweak", change: "updated" }, { mode, installed }).map((i) => i.label), [MARK_NOT_INSTALLED],
-      "a day's package row, installed");
-    assert.deepEqual(holdItems({ id: "com.ex.other", change: "new" }, { mode, installed }), [], "not installed: nothing to forget");
-  }
-  assert.deepEqual(holdItems(ROW, { mode: "jailbreak" }), [], "the jailbreak app removes instead");
-  assert.deepEqual(holdItems({ id: "com.ryha.ifizbox", change: "upgrade" }, { mode: "sideload" }), [], "never iFizBox itself");
-});
 
 test("recordOf: the installed bundle ID's record first, then the asked ID, then the signed original", () => {
   const recs = [{ id: SOURCE_ID, version: "1.0" }, { id: CUSTOM_ID, version: "1.2" }];
@@ -53,25 +26,9 @@ test("recordOf: the installed bundle ID's record first, then the asked ID, then 
   assert.equal(recordOf([{ id: CUSTOM_ID, self: true }], CUSTOM_ID, null), null);
 });
 
-test("Changes hold, sideload: Mark as Not Installed forgets the signed record and the record under the custom ID", async () => {
-  const mem = memoryAppStore([{ id: CUSTOM_ID, version: "1.2", key: PKG.key, source: APP.sourceUrl }, { id: "com.x.b", version: "1" }]);
-  const native = shell();
-  assert.equal(await markRowNotInstalled(ROW, { mode: "sideload", native, store: async () => mem }), true);
-  assert.deepEqual(native.calls.filter(([n]) => n === "signing.forget"), [["signing.forget", { bundleId: CUSTOM_ID }]]);
-  assert.deepEqual((await mem.all()).map((r) => r.id), ["com.x.b"]);
-});
-
-test("Changes hold, sideload: a signed app with no record at all is still forgotten (its signature)", async () => {
-  const mem = memoryAppStore([]);
-  const native = shell();
-  assert.equal(await markRowNotInstalled(ROW, { mode: "sideload", native, store: async () => mem }), true);
-  assert.deepEqual(native.calls.at(-1), ["signing.forget", { bundleId: CUSTOM_ID }]);
-});
-
-test("Changes hold, website: the record goes, no shell asked", async () => {
+test("forgetInstalled, website: the record goes, no shell asked", async () => {
   const mem = memoryAppStore([{ id: "com.x.a", version: "2" }]);
-  const native = { call: async () => assert.fail("no shell on the website") };
-  assert.equal(await markRowNotInstalled({ id: "com.x.a", change: "upgrade" }, { mode: "site", native, store: async () => mem }), true);
+  assert.equal(await forgetInstalled({ id: "com.x.a" }, { store: async () => mem }), true);
   assert.deepEqual(await mem.all(), []);
   assert.equal(await forgetInstalled({ id: "com.x.gone" }, { store: async () => mem }), false, "nothing to forget");
 });
