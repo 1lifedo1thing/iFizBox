@@ -115,7 +115,7 @@ function cssMenu(anchor, items, { x = null } = {}) {
   row.append(probe);
   const arrowW = probe.offsetWidth || 36;
   probe.remove();
-  const pages = pageMenu(widths, (globalThis.innerWidth || 390) - 12, arrowW);
+  const pages = pageMenu(widths, (globalThis.innerWidth || 390) - 14, // 6px margins and the 1px borders arrowW);
   let pageNo = 0;
   const showPage = (n) => {
     pageNo = n;
