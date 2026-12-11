@@ -19,7 +19,7 @@ Setup was on the iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0 and iFizBox
    with that machine saved, worked. The code alert is on the phone: tap Allow (a Home press comes first, since the
    screen can be black), then read the code from the accessibility tree. The digits are separate StaticText labels.
 3. New development certificate (machine name "R123 Test") made from an openssl CSR. App IDs
-   `com.kdt.livecontainer.TEAM` (existed) and `com.ryha.ifizbox.TEAM` (new) made, and profiles downloaded.
+   `com.kdt.livecontainer.TEAM` (already there from R120, reused) and `com.ryha.ifizbox.TEAM` (made new) were used, and a profile for each was downloaded (TEAM is 4549VNVVAG).
 4. Lite 1.4.8 release IPA, PlugIns removed, signed with the rig's zsign (bundle ID `com.ryha.ifizbox.TEAM`, entitlements
    application-identifier, team-identifier, get-task-allow, and its own keychain group). Installed over USB with
    `ui-15.sh install --as-is`. Developer trusted in Settings > General > VPN & Device Management (search "VPN & Device").
@@ -35,7 +35,7 @@ Setup was on the iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0 and iFizBox
    `livecontainer://install?url=https://github.com/RyanAHayden/iFizBox/releases/download/v1.4.8/iFizBox.ipa`.
 7. Guest tests over Web Inspector, on the guest's page.
 8. Renewal: downloaded a new profile for the same App ID, `signing.addProfile`, `library.unsign` and `library.sign`,
-   then installed over LiveContainer.
+   then installed it over the old LiveContainer copy by USB (go-ios), not from inside the app.
 
 ## Results
 
@@ -47,9 +47,9 @@ Setup was on the iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0 and iFizBox
 | removeExtensions | The three appexes are gone, but an empty `PlugIns/` folder is left. |
 | Injected dylib | `Frameworks` gets `ifizbox-groupfix.dylib` and `ifizbox-groupfix.plist` (groups `group.com.SideStore.SideStore` and `group.com.rileytestut.AltStore`, keychain true). |
 | Signed LiveContainer over USB | Installs, launches, and takes the certificate (Settings shows Remove Certificate). |
-| Renewal with a fresh profile | A re-downloaded profile for the same App ID has a new expiry, 7 days from download: created 02:12:12Z, expires 2026-12-18T02:12:12Z (the first was 02:04:48Z). `library.sign` right after `signing.addProfile` reused the existing signed copy, which still had the old expiry (02:04:48Z). After `library.unsign` it signed again with the new profile. Installed over the old copy: the guest stayed in My Apps (iFizBox 1.4.8), LiveContainer kept its certificate (Remove Certificate still shown), and the guest launched. The install was by USB, not from inside the guest. |
-| Quick Actions | The guest's `UIApplication.shortcutItems` (app.shortcuts `{upgrades: 2}`) show on LiveContainer's Home Screen icon as "Upgrade All, 2 upgrades" (long press on the LiveContainer icon). Tapping it opened LiveContainer on the guest's Changes page, so the action reaches the guest. |
-| Notifications | The guest gets no prompt. `app.badge {count: 2}` in the guest fails with UNErrorDomain error 1 (notifications not allowed). `updates.watch`, which asks once, showed no alert. iOS Settings > Notifications lists iFizBox (the native Lite copy, which was asked and allowed) but no LiveContainer entry. So a guest's notifications and icon badge are not available in this setup. Not tried: enabling notifications in LiveContainer itself. |
+| Renewal with a fresh profile | A re-downloaded profile for the same App ID has a new expiry, 7 days from download: created 02:12:12Z, expires 2026-12-18T02:12:12Z (the first profile, downloaded on 2026-12-11 UTC at 02:04:48Z, expired 2026-12-18T02:04:48Z). `library.sign` right after `signing.addProfile` reused the existing signed copy, which still had the old expiry (02:04:48Z). After `library.unsign` it signed again with the new profile. Installed over the old copy: the guest stayed in My Apps (iFizBox 1.4.8), LiveContainer kept its certificate (Remove Certificate still shown), and the guest launched. The install was by USB, not from inside the guest. |
+| Quick Actions | The guest's `UIApplication.shortcutItems` (app.shortcuts `{upgrades: 2}`) show on LiveContainer's Home Screen icon as "Upgrade All, 2 upgrades" (long press on the LiveContainer icon). Tapping it opened LiveContainer on the guest's Changes page, so the shortcut reaches the guest. The items were set by hand with a bridge call, not by real upgrades, and what "Upgrade All" then does in the guest was not checked. |
+| Notifications | The guest gets no prompt. `app.badge {count: 2}` in the guest fails with UNErrorDomain error 1 (notifications not allowed). `updates.watch`, which asks once, showed no alert. iOS Settings > Notifications lists iFizBox (the native Lite copy, which was asked and allowed) but no LiveContainer entry. So no permission prompt reaches iOS for a guest here, and the badge call is refused; whether a guest could notify once LiveContainer itself is allowed in Settings was not tried (LiveContainer has no entry there to allow). Observed: refused, not shown impossible. |
 
 ## What broke / differs from expectation
 
