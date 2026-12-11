@@ -12,7 +12,8 @@
 //   ifizbox://package?id=<id>           F96: the website's Install in iFizBox: that app's page (Search's package:<id>)
 //   ifizbox://account?k=<key>           F97: a iFizBox Account's link or QR code: Sign In With Key, filled in
 //   ifizbox://free-id#<key>             F460b: the website's Finish Setup: the computer install's certificate
-//   ifizbox://<tab>                     B14: home, sources, changes, installed, search, settings: that tab, at its root
+//   ifizbox://renew                     F517: re-signs and reinstalls the host (LiveContainer) with a fresh profile (renewlink.js)
+//   ifizbox://<tab>                    B14: home, sources, changes, installed, search, settings: that tab, at its root
 //   altstore://source?url=…, feather://install/<ipa>, …   F83: other sideloaders' links (core/otherlinks.js), when
 //                                      Settings > Sideloading > Open Other Apps' Links is on: a source goes to the Sources
 //                                      tab, Add Source filled in over it; an IPA to Install IPAs, then Install (signAndInstall).
@@ -144,7 +145,7 @@ export function onReceiving({ hud = liveHUD } = {}) {
 }
 
 export async function handleIncoming(url, { native = nativeBridge(), alert = showAlert, hud = showHUD,
-  review = null, appLink = null, add = null, shared = null, install = null, signIn = null, finish = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
+  review = null, appLink = null, add = null, shared = null, install = null, signIn = null, finish = null, renew = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
   const u = String(url ?? "");
   if (/^ifizbox:\/\/install\b/i.test(u)) {
     const ask = installAsk(u);
@@ -190,6 +191,11 @@ export async function handleIncoming(url, { native = nativeBridge(), alert = sho
     const run = finish ?? (await import("./screens/free-apple-id.js")).finishSetupFromLink;
     await run(u, { native, alert });
     return "free-id";
+  }
+  if (/^ifizbox:\/\/renew\b/i.test(u)) { // F517: a guest of LiveContainer renews its host, no alert
+    const run = renew ?? (await import("./renewlink.js")).renewHost;
+    await run({ native });
+    return "renew";
   }
   if (/^ifizbox:\/\/import\b/i.test(u)) {
     const run = review ?? (await import("./screens/importlink.js")).reviewAndImport;

@@ -576,6 +576,8 @@ Signing. Tests: `web/app/signing-client-device.test.js`, `web/app/screens/signin
   No Signing Server travels.
 - `ifizbox://install?url=…&name=…`: the app's Install IPA alert, for links already out there (the website doesn't
   send it; "The website signs in the browser", above).
+- `ifizbox://renew`: a guest iFizBox re-signs and reinstalls its host LiveContainer, with no alert (`web/app/renewlink.js`;
+  the weekly Shortcuts recipe is in shortcuts.md). Not yet tried on the phone.
 - **Install iFizBox App** on the website: iFizBox's IPA, signed in the browser, carries `ifizbox-identity.plist`
   (Bring My Certificate) and `web/transfer.link` (sources and settings), imported on first launch.
 - **iFizBox first** (`web/app/websign-gate.js`): the website asks "Install iFizBox First" at launch until iFizBox

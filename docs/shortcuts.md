@@ -27,6 +27,11 @@ returns the packages it installed.
   Source alert filled in; you still tap Add Source. (iFizBox is also in the share sheet itself: `native/share/README.md`.)
 - **Back up before a re-jailbreak.** Export My Packages; Save File to iCloud Drive. After the re-jailbreak (or on a new
   phone): Get File; Restore My Packages. Packages no source has any more are listed, not installed.
+- **Renew LiveContainer weekly (sideload app inside LiveContainer).** Automation → Time of Day (weekly) → Run Immediately.
+  Action: Open URL `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=ifizbox%3A%2F%2Frenew`.
+  iFizBox, running as a guest, re-signs and reinstalls LiveContainer with a fresh profile, with no alert. The install call
+  never returns (installd ends LiveContainer), so iFizBox waits and checks the app list again. It needs This iPhone paired
+  and set up (Installation & Signing); otherwise it shows a short notice and does nothing.
 
 ## Widget
 

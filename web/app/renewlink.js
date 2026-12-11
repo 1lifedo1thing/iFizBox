@@ -1,0 +1,54 @@
+// F517: ifizbox://renew. When iFizBox runs as a guest of its host (LiveContainer), the link re-signs and reinstalls the
+// host with a fresh profile, so a Shortcuts Personal Automation opening
+// livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app&open-url=<encoded ifizbox://renew> renews it weekly.
+// No alert. installd ends the host during the install, so the install call never returns: the app list is read
+// again until the host's signature is newer. Skipped with a notice (the HUD, not an alert) when pairing or the route is missing.
+//   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { liveHUD } from "./nav/hud.js";
+import { NAME } from "./brand.js";
+import { nativeBridge } from "./native.js";
+import { iphoneSetUp } from "./core/installroute.js";
+import { getServer } from "./signing/identity.js";
+
+// The host's bundle ID: LiveContainer, with a free profile's team suffix (com.kdt.livecontainer.<TEAM>).
+export const HOST_ID = /^com\.kdt\.livecontainer\b/i;
+export const hostRecord = (apps) => (Array.isArray(apps) ? apps : []).find((a) => HOST_ID.test(String(a?.bundleId ?? ""))) ?? null;
+export const RENEW_WAIT = { every: 3000, limit: 180_000 };
+const stamp = (a) => Date.parse(a?.expires ?? "") || 0;
+
+export const NOTICES = {
+  "no-host": "Renew: LiveContainer isn't one of the apps signed here, so nothing was renewed.",
+  "no-pairing": "Renew skipped: pair this iPhone in Settings first.",
+  "no-route": "Renew skipped: finish setting up This iPhone in Installation & Signing first.",
+  failed: `Renew didn't finish: open ${NAME} again to check.`,
+};
+
+export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  handProfiles = null, sign = null, limits = RENEW_WAIT, notice = 3500, later = setTimeout } = {}) {
+  const say = (kind) => { const h = hud(NOTICES[kind]); later(() => h.hide?.(), notice); return kind; };
+  let st = null;
+  try { st = await native.call("idevice.status", {}); } catch { st = null; }
+  if (!st?.paired) return say("no-pairing");
+  if (!iphoneSetUp(st)) return say("no-route");
+  let before = null;
+  try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
+  if (!before) return say("no-host");
+  const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
+  await hand(native);
+  const h = hud("Renewing");
+  // started, never awaited to its end: the host (and this guest) goes down with the install
+  let settled = null, done = false;
+  const run = (sign ?? ((p) => native.call("signing.resign", p)))({ bundleId: before.bundleId, manifestServer: getServer(), route: "idevice" });
+  Promise.resolve(run).then(() => { settled = "done"; }, () => { settled = "failed"; });
+  try {
+    for (let waited = 0; waited <= limits.limit; waited += limits.every) {
+      await wait(limits.every);
+      let now = null;
+      try { now = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { now = null; }
+      if (now && stamp(now) > stamp(before)) { done = true; h.done?.("Renewed"); return "renewed"; }
+      if (settled === "failed") break;
+    }
+  } finally { if (!done) h.hide(); }
+  return say("failed");
+}
