@@ -359,3 +359,21 @@ export const HOST_FOOTER_ON = `Signs LiveContainer, which then runs ${NAME}, pas
 export const HOST_FOOTER_OFF = `Signs ${NAME} itself. Turn on to sign LiveContainer instead and open ${NAME} through it.`;
 export const READY_LINK_LABEL = `Open ${NAME} in LiveContainer`;
 export const READY_LINK_FOOTER = `Once LiveContainer is installed and ${NAME} is added to it, tap this on the iPhone.`;
+
+// F520: the renew-host link (ifizbox://renew-host, passed through LiveContainer's launch link) ends with installd
+// stopping the process, so the result is read on the next launch. Before the install a marker is kept:
+// { bundleId, before (the host's expiry then, ISO or ""), at (ms) }. renewOutcome compares it with the host's record now.
+//   "renewed"  the host's expiry is later: { state, text: "LiveContainer renewed: expires <date>." }
+//   "pending"  not newer yet and the marker is under RENEW_PENDING_MS old: nothing is said (the install may still land)
+//   "failed"   not newer and the marker is older (or the host is gone): { text } says to open the link again
+export const RENEW_PENDING_MS = 10 * 60 * 1000;
+export function renewOutcome(marker, host, now = Date.now()) {
+  if (!marker) return null;
+  const stamp = (s) => Date.parse(s ?? "") || 0;
+  if (host && stamp(host.expires) > stamp(marker.before)) {
+    const day = new Date(stamp(host.expires)).toISOString().slice(0, 10);
+    return { state: "renewed", text: `${LIVECONTAINER_NAME} renewed: expires ${day}.` };
+  }
+  if (host && now - (marker.at ?? 0) < RENEW_PENDING_MS) return { state: "pending", text: "" };
+  return { state: "failed", text: `${LIVECONTAINER_NAME} wasn't renewed: open the renew link again.` };
+}

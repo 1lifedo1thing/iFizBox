@@ -10,6 +10,23 @@ import { NAME } from "./brand.js";
 import { nativeBridge } from "./native.js";
 import { iphoneSetUp } from "./core/installroute.js";
 import { getServer } from "./signing/identity.js";
+import { renewOutcome } from "./core/freeroute.js";
+
+// F520: the marker kept before the install (the process ends mid-install); checkRenewResult reads it on the next launch.
+export const PENDING_KEY = "ifizbox.renewPending";
+const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+export async function checkRenewResult({ native = nativeBridge(), hud = liveHUD, storage = store(), now = Date.now(), later = setTimeout } = {}) {
+  let marker = null;
+  try { marker = JSON.parse(storage?.getItem(PENDING_KEY) ?? "null"); } catch { marker = null; }
+  if (!marker) return null;
+  let host = null;
+  try { host = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return null; }
+  const r = renewOutcome(marker, host, now);
+  if (!r || r.state === "pending") return r;
+  storage.removeItem(PENDING_KEY);
+  const h = hud(r.text); later(() => h.hide?.(), 5000);
+  return r;
+}
 
 // The host's bundle ID: LiveContainer, with a free profile's team suffix (com.kdt.livecontainer.<TEAM>).
 export const HOST_ID = /^com\.kdt\.livecontainer\b/i;
@@ -36,6 +53,7 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   if (!before) return say("no-host");
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
   await hand(native);
+  try { store()?.setItem(PENDING_KEY, JSON.stringify({ bundleId: before.bundleId, before: before.expires ?? "", at: Date.now() })); } catch { /* no storage */ }
   const h = hud("Renewing");
   // started, never awaited to its end: the host (and this guest) goes down with the install
   let settled = null, done = false;
@@ -46,7 +64,7 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
       await wait(limits.every);
       let now = null;
       try { now = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { now = null; }
-      if (now && stamp(now) > stamp(before)) { done = true; h.done?.("Renewed"); return "renewed"; }
+      if (now && stamp(now) > stamp(before)) { done = true; try { store()?.removeItem(PENDING_KEY); } catch { /* no storage */ } h.done?.("Renewed"); return "renewed"; }
       if (settled === "failed") break;
     }
   } finally { if (!done) h.hide(); }

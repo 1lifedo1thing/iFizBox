@@ -517,3 +517,16 @@ test("F516: LiveContainer host: App ID, entitlements, launch link, no share shee
   assert.equal(offersShareSheet("livecontainer"), false);
   assert.equal(offersShareSheet("own"), true);
 });
+
+// F520: the renew-host result, read on the next launch
+import { renewOutcome, RENEW_PENDING_MS } from "./freeroute.js";
+test("renewOutcome: newer expiry is renewed, young marker is pending, old marker failed", () => {
+  const marker = { before: "2026-12-01T00:00:00Z", at: 1000 };
+  const host = (e) => ({ expires: e });
+  assert.equal(renewOutcome(null, host("x")), null);
+  assert.equal(renewOutcome(marker, host("2026-12-08T00:00:00Z"), 2000).state, "renewed");
+  assert.match(renewOutcome(marker, host("2026-12-08T00:00:00Z"), 2000).text, /expires 2026-12-08/);
+  assert.equal(renewOutcome(marker, host("2026-12-01T00:00:00Z"), 2000).state, "pending");
+  assert.equal(renewOutcome(marker, host("2026-12-01T00:00:00Z"), 1000 + RENEW_PENDING_MS).state, "failed");
+  assert.equal(renewOutcome(marker, null, 2000).state, "failed");
+});
