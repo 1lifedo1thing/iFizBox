@@ -355,7 +355,7 @@ export function hostEntitlements(host, ents, teamId) {
 }
 export const HOST_HEADER = "Open With";
 export const HOST_LABEL = "Use LiveContainer";
-export const HOST_FOOTER_ON = "Signs LiveContainer, which then runs iFizBox, past the free account's three-app limit. Pick before you sign in.";
-export const HOST_FOOTER_OFF = "Signs iFizBox itself. Turn on to sign LiveContainer instead and open iFizBox through it.";
-export const READY_LINK_LABEL = "Open iFizBox in LiveContainer";
-export const READY_LINK_FOOTER = "Once LiveContainer is installed and iFizBox is added to it, tap this on the iPhone.";
+export const HOST_FOOTER_ON = `Signs LiveContainer, which then runs ${NAME}, past the free account's three-app limit. Pick before you sign in.`;
+export const HOST_FOOTER_OFF = `Signs ${NAME} itself. Turn on to sign LiveContainer instead and open ${NAME} through it.`;
+export const READY_LINK_LABEL = `Open ${NAME} in LiveContainer`;
+export const READY_LINK_FOOTER = `Once LiveContainer is installed and ${NAME} is added to it, tap this on the iPhone.`;
