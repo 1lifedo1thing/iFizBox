@@ -20,6 +20,7 @@ pass_env = ["SWIFT_TOOLCHAIN", "IOS_SDK"]
 # waits out the 30-minute stale timeout.
 on_exit = "tools/ui-release.sh"
 session_max = 100
+mode = "rapid"
 
 [git]
 push = "origin"
