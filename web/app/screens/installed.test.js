@@ -214,7 +214,7 @@ test("F147: the button sits top left on Installed's root only; Edit stays on the
   assert.deepEqual(seen, [{ tab: "installed", path: [WISH] }]);
   if (root.right) assert.notEqual(root.right.label, "Wish List"); // Edit (the apps list) or nothing (dpkg), on the right
   assert.equal(nav(r(WISH), {}).left, undefined); // the Wish List page itself: back button only
-  assert.equal(nav(r(WISH), {}).right.label, "Edit");
+  assert.equal(nav(r(WISH), {}).right.label, "Manage"); // F526: Installed's Manage, not an Edit
 });
 
 test("F147: F125's Wish List row is gone from Installed's page", () => {
@@ -846,4 +846,44 @@ test("B597: dropWish collapses the row, sets the list without a reload, and show
 test("B597: init's wishlist change handler skips a reload for our own removal", () => {
   const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
   assert.match(src, /if \(wishView\.body && !wishView\.own\) loadWish\(\)/);
+});
+
+// ---- F526: the Wish List page uses Installed's Manage ------------------------------------------------------------
+import { removeWishPicked, setManaging, pageStates } from "./installed.js";
+import { wishSelectLabel, wishManageSummary, wishManageToolbar } from "../core/installed.js";
+
+test("F526: the Wish List's Select…, grey line and bottom bar (Delete only)", () => {
+  const rows = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { name: "no id" }];
+  assert.equal(wishSelectLabel(rows, new Set()), "Select…");
+  assert.equal(wishSelectLabel(rows, new Set(["a", "b"])), "Deselect");
+  assert.equal(wishManageSummary(rows, new Set(["a"])), "1 selected · 2 packages");
+  assert.equal(wishManageSummary([rows[0]], new Set()), "0 selected · 1 package");
+  assert.deepEqual(wishManageToolbar(0), [{ kind: "delete", label: "Delete", disabled: true }]);
+  assert.deepEqual(wishManageToolbar(2), [{ kind: "delete", label: "Delete (2)", disabled: false }]);
+});
+
+test("F526: Delete removes the picked packages together after one sheet; Cancel keeps them", async () => {
+  const view = pageStates().wish;
+  const a = { id: "a", name: "A" };
+  const b = { id: "b", name: "B" };
+  const c = { id: "c", name: "C" };
+  Object.assign(view, { rows: [a, b, c], selected: new Set(["a", "c"]), managing: true });
+  const sheets = [];
+  const set = [];
+  assert.equal(await removeWishPicked(view, { sheet: async (o) => { sheets.push(o); return 1; }, set: (i) => set.push(i) }), false);
+  assert.deepEqual(set, []);
+  let drawn = null;
+  assert.equal(await removeWishPicked(view, { sheet: async (o) => { sheets.push(o); return 0; }, set: (i) => set.push(i), redraw: (r) => { drawn = r; } }), true);
+  assert.equal(sheets.length, 2, "one sheet per Delete");
+  assert.equal(sheets[1].title, "Removes 2 packages from your Wish List.");
+  assert.deepEqual(set, ["a", "c"]);
+  assert.deepEqual(drawn, [b]);
+  assert.equal(view.managing, false);
+  assert.equal(view.selected.size, 0);
+});
+
+test("F526: the Wish List page has Manage, not Edit or a red minus", () => {
+  const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /setWishEditing|wishView\.editing|_wishToggle/);
+  assert.match(src, /if \(view === wishView\) return kind === "delete"/);
 });
