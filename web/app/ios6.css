@@ -619,10 +619,15 @@ html[data-theme="dark"] { background: var(--dk-ground); }
 }
 .menu-item + .menu-item { border-left: 1px solid var(--menu-divider); box-shadow: var(--menu-divider-hi); }
 .menu-item:active { background: var(--menu-pressed); }
-/* F522: the page segments, a white triangle as UIMenuController draws its ◀ ▶ */
-.menu-page::before { border-color: transparent; }
-.menu-page-next::before { border-left-color: var(--menu-text); }
-.menu-page-prev::before { border-right-color: var(--menu-text); }
+/* F523: the page segments, the 4S's own UICalloutBarNextArrow / PreviousArrow art (Shared@2x, 13x14 pt) as UIMenuController draws its > < */
+:root {
+  --menu-next: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAcCAYAAAB/E6/TAAABO0lEQVR4nN3WL2iFUBTHcUEQhIFgMr1kMpmWhNVVq3XJarWuWk3W1Vut1puWXrrJtCQIwgNBOPsJO+y19+/chf3gU/0GFY7j/K6HxPmDEWzQQmit0vc9JUlCP8EZKvDEQ4Rt20Zt21IYhhw0kIuHePM8U1VV5HkeBwdIxUM8Ywzlec6xXQeReIg3DAOlacqxBWrwxUO8rusoiiIOjlBYCe1bloXquibf9zmoIRMP8cZxpKIozt+fglg8xNNaU5ZlHFuhgUA8xFNKURzHHJygBFc8tG9dV2qahoIg4OARXsVDvGmaqCxLcl3XbuhsR/gfoQlKsPMxYCs0YO/zxhTY+2GxT3i5GHgg9AVvVwfuCJ3gHZ5ujtwQ+oDDXYErQxqeHwpcCBmwd5xgM1Rg59zCNmjB3gGJh/dg7ST+BpeiBEzntRpeAAAAAElFTkSuQmCC");
+  --menu-prev: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAcCAYAAAB/E6/TAAABVklEQVR4nMXWIWiGQBjGcUEQhIFgMi1dMpmsq1+1WpeuWq2rVpN11WoVlkxLJpNpSRCEgSC8e47JuKDfnN6xF/5BBH/gvaCGoW98VGl8vuGiHC2IdAAWStAoAN/3qaoq5VCEOgG4rkt5ntOyLCRGFRCgWgCWZVGSJDSOI8lzFfBQYXyfAUVRRF3X0dacBWyUokkAQRBQXdebwBUoRr0APM+joijuAmegEDUCsG2b0jSlaZoOIUchhkpjPYc4jqnv+8PAEchBGZoFEIYhNU3zZ+AeZCKOBgEwxqgsy9PAHnRDrQAcx6Esy2ie58vIJmSaZss5p2EYlACbEK5vqFUq/Cu0YibiSOm7291t3HNQhpRswy4kgQxd3u9fIQl8Qu/aIQl8Rh/aoRV7QC/oUyskgY/oVTskgSF60w5JYIQ2v+VKoRWzUIJGrZAEuihHi1ZIAn3080v8BXXeBC7TzEpPAAAAAElFTkSuQmCC");
+}
+.menu-page { background: var(--menu-next) center / 13px 14px no-repeat; }
+.menu-page-prev { background-image: var(--menu-prev); }
+.menu-page-next:active { background: var(--menu-next) center / 13px 14px no-repeat, var(--menu-pressed); }
+.menu-page-prev:active { background: var(--menu-prev) center / 13px 14px no-repeat, var(--menu-pressed); }
 .menu-arrow { border: 10px solid transparent; border-bottom: 0; border-top-color: var(--menu-arrow); }
 .menu.below .menu-arrow { border: 10px solid transparent; border-top: 0; border-bottom-color: var(--menu-arrow-below); }
 /* F272: the queue's hint over the Installed tab (nav/queuehint.js), iOS 6's callout bar as the 4S draws it
