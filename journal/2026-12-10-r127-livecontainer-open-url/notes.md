@@ -7,8 +7,8 @@ guest in LiveContainer on the iPhone 15 Pro, does `livecontainer://livecontainer
 hand the guest `ifizbox://renew`, cold and warm, and what does `renewHost` answer with no pairing and no VPN?
 
 Verdict: **the URL form in `docs/shortcuts.md` does not work; a base64 `open-url` does, but the shell then drops
-`ifizbox://renew`.** Two things to fix (B589, D40). With the link allowed through, `renewHost` answers
-`no-pairing` and shows "Renew skipped: pair this iPhone in Settings first."
+`ifizbox://renew`.** Two things to fix (B589, D40). Calling `renewHost()` directly in the guest's page (the link never got that far)
+answers `no-pairing` and shows "Renew skipped: pair this iPhone in Settings first."
 
 ## What I did
 
@@ -20,9 +20,9 @@ Device: iPhone 15 Pro, iOS 27.0.1, no passcode, `tools/ui-15.sh` and WebDriverAg
    (extensions removed, 128 Keychain groups) and installed with go-ios. Trusted the Apple ID in Settings > General >
    VPN & Device Management. Imported the certificate with `livecontainer://certificate?...`.
 3. Put the Lite IPA in LiveContainer's Documents (afcclient) and installed it as a guest (Apps > + > Install IPA File).
-   The guest shows 1.4.8, bundle `com.ryha.ifizbox`.
+   The guest shows 1.4.8, bundle `com.ryha.ifizbox`; the launch URL's `bundle-name` is the guest's folder name `com.ryha.ifizbox.app` (R120), not the bundle ID. The warm base64 renew run has no shot of its own (screen unchanged); the build is shown to be main's by the `no-pairing` HUD, which 1.4.8 release has no code for.
 4. Cold: `ios kill` LiveContainer, Home, `ui-15.sh open <launch URL>`. Warm: LiveContainer and the guest already
-   running, Home, the same open. Seven runs in all.
+   running, Home, the same open. Five launch-URL runs in all (table below).
 5. Read what the guest got from its own Console Logs store (`runLogs`, the B166 hand-off trail), over Web Inspector
    (`pymobiledevice3 webinspector cdp`), plus screenshots.
 6. Called `renewHost()` in the guest's page and shot the screen while its notice was up.
@@ -47,7 +47,7 @@ What this says:
 - Delivery works cold (scene connect options) and warm (`openURLContexts`), both with the sender LiveContainer.
 - `native/sign/Handoff.swift` `IncomingLink.hosts` has no `renew`, so the shell drops the link before the page sees it. The
   page half (`incoming.js` to `renewHost`) is fine: calling `renewHost()` directly gave the expected answer. Queued as
-  B589.
+  B589; D40 changes the recipe URL in docs/shortcuts.md to base64.
 - The notice HUD for `no-pairing` shows with a spinner beside text. Cosmetic; not filed.
 
 ## What broke or surprised me
