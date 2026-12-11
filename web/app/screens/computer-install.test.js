@@ -258,3 +258,23 @@ test("B537: the saved certificate must be on the team's list; revoked → setup 
   // no session: ask to sign in again
   await assert.rejects(ensure({ session: null, saved, listed: unused, redo: unused, load: unused }), (e) => e.message === SIGN_IN_AGAIN);
 });
+
+test("F518: the LiveContainer host signs LiveContainer's IPA under its ID and Ready opens Lite through its launch link", async () => {
+  const { hostReadySection } = await import("./computer-install.js");
+  const { LIVECONTAINER_IPA_URL, LIVECONTAINER_ID, hostSigning, hostOfAppId, hostEntitlements } = await import("../core/freeroute.js");
+  const id = { p12: Uint8Array.of(1), profile: Uint8Array.of(2), password: "pw" };
+  let job = null, asked = null;
+  await signForComputer(id, { host: "livecontainer", download: async (u) => { asked = u; return PK; }, transfer: async () => null,
+    worker: async (j) => { job = j; return { ipa: [PK], bundleId: "x", name: "LiveContainer", version: "3.8.0" }; } });
+  assert.equal(asked, LIVECONTAINER_IPA_URL);
+  assert.deepEqual([job.appBundleId, job.host, job.free, job.keepBundleId], [LIVECONTAINER_ID, "livecontainer", true, false]);
+  assert.equal(hostSigning("own"), null);
+  assert.equal(hostOfAppId(`${LIVECONTAINER_ID}.TEAM1`), "livecontainer");
+  assert.equal(hostOfAppId(`${BUNDLE_ID}.TEAM1`), "own");
+  const ents = hostEntitlements("livecontainer", { "get-task-allow": true, "keychain-access-groups": ["T.x"] }, "TEAM1");
+  assert.equal(ents["keychain-access-groups"].length, 128);
+  assert.deepEqual(hostEntitlements("own", { a: 1 }, "T"), { a: 1 });
+  assert.equal(hostReadySection("own", {}), null);
+  assert.equal(hostReadySection("livecontainer", null), null);
+  assert.equal(hostReadySection("livecontainer", {}).rows[0].href, `livecontainer://livecontainer-launch?bundle-name=${BUNDLE_ID}.app`);
+});
