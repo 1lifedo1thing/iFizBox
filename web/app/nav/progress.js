@@ -44,7 +44,7 @@
 //                                          (the job's own stops: the Web Worker, the download, the bridge call's
 //                                          answer); every later set/done/fail is ignored. Done replaces it at the end.
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { el, barButton } from "./ui.js";
+import { el, barButton, segments } from "./ui.js";
 import { showSheet } from "./sheet.js";
 import { createFollow, hudLine } from "../core/progress.js";
 import { NAME } from "../brand.js";
@@ -260,22 +260,11 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
     // A segmented control in the nav bar's title slot (B303: one bar, as iOS 6's Phone > Recents; the title
     // "Running" / "Complete" stays the page's label): labels, onPick(index). -> { select(index) }
     segmented(labels, onPick) {
-      const seg = el("div", "progress-seg");
-      seg.setAttribute("role", "tablist");
-      const buttons = labels.map((label, i) => {
-        const b = el("button", "progress-seg-item", label);
-        b.type = "button";
-        b.setAttribute("role", "tab");
-        b.addEventListener("click", () => { select(i); onPick?.(i); });
-        seg.append(b);
-        return b;
-      });
-      const select = (i) => buttons.forEach((b, j) => { b.classList.toggle("selected", i === j); b.setAttribute("aria-selected", String(i === j)); });
-      select(0);
+      const seg = segments(labels.map((_, i) => i), labels, 0, (i) => onPick?.(i), { black: true });
       segNode = seg;
       h1.replaceChildren(seg);
       h1.classList.add("has-seg");
-      return { select };
+      return { select: (i) => seg.select(i) };
     },
     // Another view in the page's body (the Packages list), shown in place of the log by view("pane").
     pane(node) {
