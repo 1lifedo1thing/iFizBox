@@ -62,7 +62,7 @@ import { detectMode } from "../core/settings.js";
 import { apps, recordInstall, notifyAppsChange } from "../core/installed.js";
 import { rememberedApps } from "../app-updates.js";
 import { ignoreVersionLabel, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
-import { openInGroup, setSourceShare, shareHeadButton } from "./handoff.js";
+import { openInGroup, setSourceShare, shareHeadButton, showShareFor } from "./handoff.js";
 import { sourceErrorGroup } from "./sourceerror.js"; // B177
 import { load as loadLazy } from "../lazy.js"; // C38: Add Source from manage.js, loaded on the tap (manage.js imports browse.js)
 import { featuredStrip, paymentGroup, paidStateOf, soldByVendor } from "./extras.js";
@@ -798,7 +798,17 @@ async function runRowMenuItem(it, item, { installed, name }) {
   }
 }
 
+// B592: an app's row (an ipa, or any package of an AltStore source) shares like its own page: the options for
+// handoff.js showShareFor, or null for a tweak (packageShareItems).
+export function packageShareApp(item, source) {
+  if (!item?.id || !source) return null;
+  if (item.kind !== "ipa" && formatOf(source) === "apt") return null;
+  return { app: true, appId: item.id };
+}
+
 async function showPackageShare(item, source) {
+  const appOpts = packageShareApp(item, source);
+  if (appOpts) return showShareFor(source, appOpts);
   // F219: the jailbreak build asks which managers the phone has (cached for the session after the first time).
   const managers = detectMode() === "jailbreak" ? await installedManagers() : null;
   const items = packageShareItems(item, source, { managers }).map((s) => s.kind === "copy"
