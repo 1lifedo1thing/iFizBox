@@ -46,7 +46,7 @@ async function boot(port, mode) {
   const prof = await mkdtemp(join(tmpdir(), "ifizbox-startup-"));
   // Port 0: Chromium picks a free port and writes it to <profile>/DevToolsActivePort, so two Chromiums at once
   // (other gates, the build's bundled-web run beside this one) can't meet on a guessed port and attach to each other.
-  const chrome = spawn(chromium, ["--headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(chromium, ["--headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore", detached: true });
   const errors = [];
   try {
     let ws, dport;
@@ -95,10 +95,11 @@ async function boot(port, mode) {
     return { booted, errors };
   } finally {
     const exited = new Promise(r => chrome.exitCode !== null || chrome.signalCode ? r() : chrome.once("exit", r));
-    chrome.kill();
+    // Kill the whole group: helper processes (renderer, GPU) keep writing the cache after the main one dies.
+    try { process.kill(-chrome.pid, "SIGKILL"); } catch { chrome.kill("SIGKILL"); }
     await Promise.race([exited, sleep(10_000)]);
-    // Chromium's helper processes may still write for a moment: retry instead of failing on ENOTEMPTY.
-    await rm(prof, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    // Still retry on ENOTEMPTY; a temp dir left behind is harmless, so cleanup never fails the test.
+    try { await rm(prof, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 }); } catch { /* temp dir */ }
   }
 }
 
