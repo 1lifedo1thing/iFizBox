@@ -39,6 +39,7 @@ import { nativeBridge } from "./native.js";
 export function startIncoming({ native = nativeBridge(), events = globalThis, doc = globalThis.document,
   runPage = defaultRunPage, alert = showAlert } = {}) {
   if (!native?.call) return;
+  import("./renewlink.js").then((m) => m.checkRenewResult({ native })).catch(() => {}); // F520: a renew ended the process
   // B431: coming back to the front never closes the app run's log, over or not: it stays until the user closes it
   // (Close, Return). Only a link or file closes a finished log first (clearRunPage), since what it opens would hide behind it.
   let busy = false;
@@ -192,7 +193,7 @@ export async function handleIncoming(url, { native = nativeBridge(), alert = sho
     await run(u, { native, alert });
     return "free-id";
   }
-  if (/^ifizbox:\/\/renew\b/i.test(u)) { // F517: a guest of LiveContainer renews its host, no alert
+  if (/^ifizbox:\/\/renew(-host)?\b/i.test(u)) { // F517, F520 (renew-host): a guest of LiveContainer renews its host, no alert
     const run = renew ?? (await import("./renewlink.js")).renewHost;
     await run({ native });
     return "renew";

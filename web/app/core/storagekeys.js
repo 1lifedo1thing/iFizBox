@@ -71,6 +71,7 @@ export const KEYS = Object.freeze({
   recommendedSeen: "ifizbox.recommendedSeen",
   restoreShortcut: "ifizbox.restoreShortcut",
   reviewToken: "ifizbox.reviewToken",
+  renewPending: "ifizbox.renewPending",
   roulette: "ifizbox.roulette",
   routeFailure: "ifizbox.routeFailure",
   savedIpaFrom: "ifizbox.savedIpaFrom",
