@@ -91,6 +91,21 @@ cmd = "tools/ui-4s.sh lock USER && tools/ui-4s.sh USER home; r=$?; IFIZBOX_UI_TI
 label = "Lock"
 cmd = "tools/ui-4s.sh lock USER && tools/ui-4s.sh USER lock-button; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-4s.sh unlock USER; exit $r"
 
+[run.tools.simulator]
+check = "tools/ui-sim.sh state"
+label = "iOS Simulator"
+description = "Local iOS 27.2 Simulator (iPhone 18 Pro, simbox over x86sim) for web view, layout and launch screen checks and recordings; drive it only through tools/ui-sim.sh (docs/simulator.md)."
+page = ":8103"  # x86sim's browser view (simbox serve): the device's live screen, which you can tap and type into
+start = "tools/ui-sim.sh serve"
+
+[[run.tools.simulator.buttons]]
+label = "Boot"
+cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER boot; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-sim.sh unlock USER; exit $r"
+
+[[run.tools.simulator.buttons]]
+label = "Shutdown"
+cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER shutdown; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-sim.sh unlock USER; exit $r"
+
 [run.tools.liveapp]
 check = "true"
 label = "Live app (main)"
