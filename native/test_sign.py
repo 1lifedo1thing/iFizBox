@@ -392,7 +392,7 @@ class OnDeviceSigner(unittest.TestCase):
         xml = plistlib.loads(s[5][8:])
         self.assertEqual(der_entitlements(s[7][8:]), xml)  # the DER slot says what the XML one says
         self.assertEqual(xml["com.apple.developer.team-identifier"], T.TEAM)
-        self.assertIs(xml["get-task-allow"], False)
+        self.assertIs(xml["get-task-allow"], True)  # the fixture is a Development profile: kept as it has it
         cr = plistlib.loads(files[A + "_CodeSignature/CodeResources"])
         sealed = set(cr["files2"])
         expected = {n[len(A):] for n in files if n.startswith(A)} - {

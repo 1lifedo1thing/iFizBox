@@ -140,7 +140,7 @@ export function targetBundleId(appId, bundleId) {
 }
 
 // zsign would otherwise copy a wildcard profile's application-identifier (TEAM.com.you.*) and keychain group into
-// the app verbatim, and iOS then refuses it ("Unable to Install"). Never debuggable (get-task-allow false).
+// the app verbatim, and iOS then refuses it ("Unable to Install"). get-task-allow stays as the profile has it (true for Development, false for Ad Hoc and Distribution): iOS refuses a Development profile's app with false (0xe8008015).
 // The keychain group comes first from the app's own ID (keptId, Info.plist's: TEAM.com.burbn.instagram), when the
 // profile's keychain groups allow it (TEAM.* does): an explicit profile signs every app under one App ID, and a
 // group named after that ID was one keychain shared by all of them (one app clearing its items cleared the others').
@@ -156,7 +156,7 @@ export function appEntitlements({ entitlements = {}, teamId = null }, bundleId, 
     ents["application-identifier"] = `${team}.${bundleId}`;
     if ("keychain-access-groups" in ents) ents["keychain-access-groups"] = keychainGroups(ents["keychain-access-groups"], team, bundleId, keptId);
   }
-  ents["get-task-allow"] = false;
+  ents["get-task-allow"] = entitlements["get-task-allow"] === true;
   return ents;
 }
 
