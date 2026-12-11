@@ -11,9 +11,10 @@ import { nativeBridge } from "./native.js";
 import { iphoneSetUp } from "./core/installroute.js";
 import { getServer } from "./signing/identity.js";
 import { renewOutcome } from "./core/freeroute.js";
+import { KEYS } from "./core/storagekeys.js";
 
 // F520: the marker kept before the install (the process ends mid-install); checkRenewResult reads it on the next launch.
-export const PENDING_KEY = "ifizbox.renewPending";
+export const PENDING_KEY = KEYS.renewPending;
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 export async function checkRenewResult({ native = nativeBridge(), hud = liveHUD, storage = store(), now = Date.now(), later = setTimeout } = {}) {
   let marker = null;

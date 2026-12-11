@@ -51,6 +51,7 @@ export const KEYS = Object.freeze({
   freeidBundled: "ifizbox.freeid.bundled",
   freeidInstalled: "ifizbox.freeid.installed",
   freeidKey: "ifizbox.freeid.key",
+  renewPending: "ifizbox.renewPending",
   freeidSession: "ifizbox.freeid.session",
   freeidWait: "ifizbox.freeid.wait",
   hiddenTweakSources: "ifizbox.hiddenTweakSources",
