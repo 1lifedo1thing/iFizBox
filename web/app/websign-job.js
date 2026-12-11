@@ -34,7 +34,7 @@ import { NAME } from "./brand.js";
 import { MALWARE_REFUSED } from "./core/malicious.js";
 import { prepareSeal } from "./websign-seal.js"; // B434
 import { ipaStream, editHead } from "./websign-stream.js"; // F265
-import { freeEntitlements } from "./core/freeroute.js"; // F436
+import { freeEntitlements, hostEntitlements } from "./core/freeroute.js"; // F436, F518
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
@@ -69,7 +69,7 @@ export function profileExtensions(FS, appDir, profile) {
   }
 }
 
-export async function runSignJob(createZsign, { ipa, p12, password = "", profile, bring = null, appBundleId = null, keepBundleId = true, tweaks = null, groupFix = null, refuseSha256 = [], free = false }, { progress = () => {} } = {}) {
+export async function runSignJob(createZsign, { ipa, p12, password = "", profile, bring = null, appBundleId = null, keepBundleId = true, tweaks = null, groupFix = null, refuseSha256 = [], free = false, host = null }, { progress = () => {} } = {}) {
   const bytes = ipa instanceof Uint8Array ? ipa : new Uint8Array(ipa);
   if (!isZip(bytes)) throw fail("bad_ipa", "That file isn't an IPA (a zip archive).");
   const log = [];
@@ -118,7 +118,7 @@ export async function runSignJob(createZsign, { ipa, p12, password = "", profile
   try { const c = FS.readFile(`${appDir}/${GROUPFIX.config}`); signedBefore = true; previous = readConfig(c); } catch { /* first sign */ }
   const original = fileEntitlements(FS, `${appDir}/${plist.CFBundleExecutable || ""}`);
   const narrowed = appEntitlements(prof, entitlementsId, bundleId, originalDataProtection(original, prof, signedBefore)); // B413
-  const ents = free ? freeEntitlements(narrowed, prof) : narrowed; // F436
+  const ents = free ? hostEntitlements(host, freeEntitlements(narrowed, prof), prof.teamId) : narrowed; // F436, F518: LiveContainer host
   FS.writeFile("/w/ents.plist", plistXml(ents));
   if (bring && own === IFIZBOX_ID) {
     const sealed = typeof bring.sealedFreeId === "string" && bring.sealedFreeId.startsWith("{") ? bring.sealedFreeId : null; // F460

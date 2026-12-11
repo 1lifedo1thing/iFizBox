@@ -339,3 +339,23 @@ export const liteLink = (host, bundleId, path = "") => (hostOf(host) === HOSTS.l
   : `ifizbox://${path}`);
 // A guest has no share sheet entry, so the site never offers it.
 export const offersShareSheet = (host) => hostOf(host) === HOSTS.own;
+
+// F518: the website signs LiveContainer's own IPA for the LiveContainer host (the setup App ID is F516's), and Ready
+// opens Lite through its launch link. A host chosen before setup; after it, the saved App ID tells which host this is.
+export const LIVECONTAINER_IPA_URL = "https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer.ipa";
+export const LIVECONTAINER_NAME = "LiveContainer";
+export const hostOfAppId = (appId) => (String(appId ?? "").startsWith(`${LIVECONTAINER_ID}.`) ? HOSTS.livecontainer : HOSTS.own);
+// What the website signs for a host: the IPA's address and the app's own bundle ID (null: the caller's own app).
+export const hostSigning = (host) => (hostOf(host) === HOSTS.livecontainer
+  ? { url: LIVECONTAINER_IPA_URL, appBundleId: LIVECONTAINER_ID, name: LIVECONTAINER_NAME } : null);
+// LiveContainer's measured keychain groups replace the free route's narrowed one: a guest shares them.
+export function hostEntitlements(host, ents, teamId) {
+  if (hostOf(host) !== HOSTS.livecontainer) return ents;
+  return { ...ents, "keychain-access-groups": liveContainerEntitlements(teamId)["keychain-access-groups"] };
+}
+export const HOST_HEADER = "Open With";
+export const HOST_LABEL = "Use LiveContainer";
+export const HOST_FOOTER_ON = `Signs LiveContainer, which then runs ${NAME}, past the free account's three-app limit. Pick before you sign in.`;
+export const HOST_FOOTER_OFF = `Signs ${NAME} itself. Turn on to sign LiveContainer instead and open ${NAME} through it.`;
+export const READY_LINK_LABEL = `Open ${NAME} in LiveContainer`;
+export const READY_LINK_FOOTER = `Once LiveContainer is installed and ${NAME} is added to it, tap this on the iPhone.`;

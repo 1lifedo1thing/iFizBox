@@ -26,6 +26,7 @@
 import { grouped, el } from "../nav/ui.js";
 import { NAME, DOMAIN, BUNDLE_ID } from "../brand.js";
 import { APP_IPA_URL } from "../core/appoffer.js";
+import { hostSigning, liteLink, HOSTS, READY_LINK_LABEL, READY_LINK_FOOTER } from "../core/freeroute.js"; // F518
 import { terminal } from "./guides.js";
 import { joinPieces } from "../core/pieces.js";
 import { sha256Hex } from "../core/sha256.js";
@@ -130,6 +131,12 @@ export function finishSetupSection(store) {
 
 const state = { signed: null, code: null, until: 0, plain: null }; // plain: Save the IPA's, signed apart (F460)
 let busy = false, redraw = () => {}; // redraw: the block on the page now
+// F518: Ready for the LiveContainer host: Lite opens through LiveContainer's launch link (no free-id link: the guest takes none).
+export function hostReadySection(host) {
+  if (host !== HOSTS.livecontainer) return null;
+  return { header: FINISH_HEADER, rows: [{ label: READY_LINK_LABEL, href: liteLink(host, BUNDLE_ID), chevron: false, cls: "free-primary" }],
+    footer: READY_LINK_FOOTER };
+}
 export function resetComputerInstall(next = {}) { Object.assign(state, { signed: null, code: null, until: 0, plain: null, ...next }); }
 
 export function computerSections({ expired = false, signed = null, code = null, until = 0 } = {}, now = Date.now()) {
@@ -144,17 +151,18 @@ export async function signForComputer(id, deps = {}) {
   const [b, c, p] = deps.download ? [] : await Promise.all([import("../signing/browser.js"), import("../signing/common.js"),
     import("../signing/prompt.js")]);
   const { download = b.downloadIpa, worker = c.runInWorker, transfer = p.websiteTransfer, set = () => {}, signal = null, record = null,
-    sealKey = null } = deps;
+    sealKey = null, host = null } = deps;
+  const hosted = hostSigning(host); // F518: LiveContainer's IPA and ID, with its keychain groups
   // F460: sealed for the upload (never without a record to seal), in the clear for Save the IPA.
   if (sealKey && !record) throw new Error("There's no Free Apple ID record to put in the app.");
   const carried = sealKey ? { sealedFreeId: await sealRecord(record, sealKey) }
     : { identity: true, ...(record ? { freeId: JSON.stringify(record) } : {}) };
   const own = (x) => new Uint8Array(x).slice().buffer;
   const sig = signal ? { signal } : {};
-  const ipa = await download(APP_IPA_URL, { onProgress: (n) => set(`Downloading ${n}%`), ...sig });
+  const ipa = await download(hosted?.url ?? APP_IPA_URL, { onProgress: (n) => set(`Downloading ${n}%`), ...sig });
   set("Signing");
   const r = await worker({ ipa: own(ipa), p12: own(id.p12), profile: own(id.profile), password: id.password ?? "",
-    bring: { transfer: await transfer().catch(() => null), ...carried }, appBundleId: BUNDLE_ID, keepBundleId: false, free: true },
+    bring: { transfer: await transfer().catch(() => null), ...carried }, appBundleId: hosted?.appBundleId ?? BUNDLE_ID, keepBundleId: false, free: true, ...(hosted ? { host } : {}) },
   { onProgress: set, ...sig });
   return { data: joinPieces(r.ipa), bundleId: r.bundleId, name: r.name, version: r.version };
 }
@@ -205,13 +213,13 @@ export async function ensureCertificate({ session, saved, listed, redo, load, to
 // leaves the signed IPA, which can still be saved.
 // B537: ensure() runs first when nothing is signed yet: it answers { id, record } to sign with (the certificate checked
 // against Apple's list, made again if it was revoked) or throws what to tell the person.
-async function run(id, ask, record = null, store = undefined, ensure = null) {
+async function run(id, ask, record = null, store = undefined, ensure = null, host = null) {
   if (busy) return;
   busy = true;
   const { progressHUD } = await import("../nav/progress.js");
   const { failed, untilCancel } = await import("../signing/common.js");
   const h = progressHUD(state.signed ? "Uploading" : "Downloading");
-  const deps = { set: (t) => h.set(t), signal: h.signal, record };
+  const deps = { set: (t) => h.set(t), signal: h.signal, record, host }; // F518: host
   try {
     if (!state.signed && ensure) {
       h.set("Checking the certificate");
@@ -236,7 +244,7 @@ async function run(id, ask, record = null, store = undefined, ensure = null) {
 
 // F460: Save the IPA signs again, with the record in the clear (the uploaded one can't be opened by another tool). The
 // finished page's button saves it, so the save follows a tap.
-async function savePlain(id, ask, record, save) {
+async function savePlain(id, ask, record, save, host = null) {
   if (busy) return;
   const keep = () => {
     const { data, version } = state.plain;
@@ -248,7 +256,7 @@ async function savePlain(id, ask, record, save) {
   const { failed, untilCancel } = await import("../signing/common.js");
   const h = progressHUD("Downloading");
   try {
-    state.plain = await untilCancel(h, signForComputer(id, { set: (t) => h.set(t), signal: h.signal, record }));
+    state.plain = await untilCancel(h, signForComputer(id, { set: (t) => h.set(t), signal: h.signal, record, host }));
     h.finish({ label: "Save the IPA", status: "Ready", action: keep });
   } catch (e) {
     if (!h.cancelled) {
@@ -261,14 +269,14 @@ async function savePlain(id, ask, record, save) {
   }
 }
 
-export function computerInstallBlock({ id, record = null, expired = false, fix, ask, save, store, ensure = null,
+export function computerInstallBlock({ id, record = null, expired = false, fix, ask, save, store, ensure = null, host = null,
   ios = iosFromUserAgent(globalThis.navigator?.userAgent), fetcher = globalThis.fetch, onStore = OPEN_MINIS_ON_STORE }) {
   const box = el("div", "free-computer");
   let timer = 0, phone = false;
   const draw = () => {
     clearTimeout(timer);
     const s = computerSections({ ...state, expired });
-    const start = (label) => ({ label, cls: "free-primary", onClick: () => run(id, ask, record, store, ensure) });
+    const start = (label) => ({ label, cls: "free-primary", onClick: () => run(id, ask, record, store, ensure, host) });
     const parts = [];
     if (s.stage === "off") parts.push(grouped([{ header: "Computer Install", rows: [{ ...fix, cls: "free-button" }], footer: s.footer }]));
     else if (s.stage === "start") parts.push(grouped([{ header: "Computer Install", rows: [start(COMPUTER_LABEL)],
@@ -283,10 +291,10 @@ export function computerInstallBlock({ id, record = null, expired = false, fix, 
         timer.unref?.();
       }
     }
-    const finish = finishSetupSection(store); // F460: also after a reload, once an install was made
+    const finish = hostReadySection(host) ?? finishSetupSection(store); // F460: also after a reload, once an install was made; F518: the LiveContainer host opens Lite in it instead
     if (finish) parts.push(grouped([finish]));
     if (state.signed && s.stage !== "off") {
-      parts.push(grouped([{ rows: [{ label: "Save the IPA", cls: "free-button", onClick: () => savePlain(id, ask, record, save) }],
+      parts.push(grouped([{ rows: [{ label: "Save the IPA", cls: "free-button", onClick: () => savePlain(id, ask, record, save, host) }],
         footer: SAVE_IPA_FOOTER }]));
     }
     box.replaceChildren(...parts);
