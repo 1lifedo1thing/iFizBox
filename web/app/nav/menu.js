@@ -51,6 +51,26 @@ export function showMenu(anchor, items, opts = {}) {
   return close;
 }
 
+// F522: UIMenuController's paging. `widths` are the items' own widths; `avail` the room, `arrowW` a ◀/▶ segment's width.
+// Returns [start, end) ranges: every page but the last ends with room kept for ▶, every page but the first for ◀.
+// Everything fits on one page when the total is within `avail`. An item wider than a page still gets a page of its own.
+export function pageMenu(widths, avail, arrowW) {
+  if (widths.reduce((a, b) => a + b, 0) <= avail) return [[0, widths.length]];
+  const pages = [];
+  let i = 0;
+  while (i < widths.length) {
+    const first = pages.length === 0;
+    let room = avail - (first ? 0 : arrowW);
+    if (widths.slice(i).reduce((a, b) => a + b, 0) <= room) { pages.push([i, widths.length]); break; }
+    room -= arrowW;
+    let j = i, used = 0;
+    while (j < widths.length && (j === i || used + widths[j] <= room)) used += widths[j++];
+    pages.push([i, j]);
+    i = j;
+  }
+  return pages;
+}
+
 function cssMenu(anchor, items, { x = null } = {}) {
   open?.close();
   const menu = document.createElement("div");
@@ -80,16 +100,50 @@ function cssMenu(anchor, items, { x = null } = {}) {
   menu.append(row, arrow);
   document.body.append(menu);
 
+  // F522: items wider than the screen are paged, ▶ at the end of a page and ◀ at the start of the next.
+  const buttons = [...row.children];
+  const pageBtn = (dir) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-item menu-page menu-page-" + dir;
+    b.setAttribute("role", "menuitem");
+    b.setAttribute("aria-label", dir === "next" ? "More" : "Back");
+    return b;
+  };
+  const widths = buttons.map((b) => b.offsetWidth);
+  const probe = pageBtn("next");
+  row.append(probe);
+  const arrowW = probe.offsetWidth || 36;
+  probe.remove();
+  const pages = pageMenu(widths, (globalThis.innerWidth || 390) - 14, arrowW); // 6px margins and the 1px borders
+  let pageNo = 0;
+  const showPage = (n) => {
+    pageNo = n;
+    const [a, b] = pages[n];
+    const parts = buttons.slice(a, b);
+    if (n > 0) { const p = pageBtn("prev"); p.addEventListener("click", guarded(() => showPage(pageNo - 1))); parts.unshift(p); }
+    if (n < pages.length - 1) { const p = pageBtn("next"); p.addEventListener("click", guarded(() => showPage(pageNo + 1))); parts.push(p); }
+    row.replaceChildren(...parts);
+    if (placed) place();
+  };
+  let placed = false;
+
   // Above the item, centred on the finger (or the item), kept on screen; below it when there's no room above.
   const r = anchor.getBoundingClientRect();
-  const w = menu.offsetWidth, h = menu.offsetHeight;
-  const cx = x ?? r.left + r.width / 2;
-  const left = Math.max(6, Math.min(innerWidth - w - 6, cx - w / 2));
-  const below = r.top - h - 4 < 60;
-  menu.classList.toggle("below", below);
-  menu.style.left = left + "px";
-  menu.style.top = (below ? r.bottom + 4 : r.top - h - 4) + "px";
-  arrow.style.left = Math.max(14, Math.min(w - 14, cx - left)) + "px";
+  const place = () => {
+    menu.style.left = "0px";
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    const cx = x ?? r.left + r.width / 2;
+    const left = Math.max(6, Math.min(innerWidth - w - 6, cx - w / 2));
+    const below = r.top - h - 4 < 60;
+    menu.classList.toggle("below", below);
+    menu.style.left = left + "px";
+    menu.style.top = (below ? r.bottom + 4 : r.top - h - 4) + "px";
+    arrow.style.left = Math.max(14, Math.min(w - 14, cx - left)) + "px";
+  };
+  showPage(0);
+  place();
+  placed = true;
   menu.animate([{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "none" }], { duration: 150, easing: "ease-out" });
   anchor.classList.add("is-held");
 

@@ -619,6 +619,10 @@ html[data-theme="dark"] { background: var(--dk-ground); }
 }
 .menu-item + .menu-item { border-left: 1px solid var(--menu-divider); box-shadow: var(--menu-divider-hi); }
 .menu-item:active { background: var(--menu-pressed); }
+/* F522: the page segments, a white triangle as UIMenuController draws its ◀ ▶ */
+.menu-page::before { border-color: transparent; }
+.menu-page-next::before { border-left-color: var(--menu-text); }
+.menu-page-prev::before { border-right-color: var(--menu-text); }
 .menu-arrow { border: 10px solid transparent; border-bottom: 0; border-top-color: var(--menu-arrow); }
 .menu.below .menu-arrow { border: 10px solid transparent; border-top: 0; border-bottom-color: var(--menu-arrow-below); }
 /* F272: the queue's hint over the Installed tab (nav/queuehint.js), iOS 6's callout bar as the 4S draws it
