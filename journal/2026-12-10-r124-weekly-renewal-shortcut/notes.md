@@ -7,7 +7,8 @@ Can a Personal Automation (Time of Day, Run Immediately, every 5 or 6 days) that
 and reinstall LiveContainer weekly? Does it run unattended on iOS 27 with the phone locked, and what happens when the
 pairing and loopback route is missing?
 
-Verdict: the Shortcuts half works unattended on a phone with no passcode. On a passcode phone the run waits for the
+Verdict: the Shortcuts half fires and runs with no prompt, but only a phone with no passcode (which is not really
+locked) ran it by itself. On a passcode phone the run waits for the
 person to unlock, so it is not unattended. The LiveContainer half was not tested. Background: the earlier spike is in
 [the R120 notes](../2026-12-10-r120-livecontainer-guest-spike/notes.md).
 
@@ -53,7 +54,7 @@ Run B is the closer test, and it shows the run waits for the person.
 
 ## State left behind
 
-- Temporary passcode (135790) turned off again. Settings shows "Turn Passcode On".
+- The temporary passcode turned off again. Settings shows "Turn Passcode On".
 - Automation and the Open URLs shortcut deleted. All Shortcuts is back to its 7 shortcuts.
 - Phone lock released with `tools/ui-15.sh unlock`.
 - LiveContainer was not installed and nothing was signed.
@@ -61,7 +62,8 @@ Run B is the closer test, and it shows the run waits for the person.
 
 ## Next
 
-- File a follow-up to test the LiveContainer half. Install LiveContainer as R120 did, make the automation open
+- Filed as R125: test the LiveContainer half. The `bundle-name` value is the guest's folder name (R120 found
+  `com.ryha.ifizbox.app`). Install LiveContainer as R120 did, make the automation open
   `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app`, and see what the guest does without the
   pairing and loopback route.
 - The guest must also act on being launched. Lite has no renew action yet, so one is needed first.
@@ -78,7 +80,7 @@ Run B is the closer test, and it shows the run waits for the person.
 - The maximum time a locked run waits for an unlock.
 - A real multi-day repeat (5 or 6 days) actually firing.
 - Behaviour on iOS before 27.
-- Face ID phones. The test phone uses a passcode only.
+- Unlock with Face ID: the test phone has no face enrolled, so only a passcode unlock was seen.
 
 Reason: LiveContainer was removed after R120, and reinstalling it needs R120's free-ID signing flow. That was out of
 scope for this session. No person was needed for the tests that were run.
