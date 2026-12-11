@@ -479,9 +479,11 @@ function bindRow(row, item, route) {
 }
 
 // F514: a row whose copy is older than the App Store's: its version red, the line under its name says so.
+// A queued row keeps "Queued for ...", a flagged row its reason (the line comes back when they go).
 function paintOlder(row, storeVersion) {
+  row._.older = storeVersion || null;
   row._.version.classList.toggle("older", Boolean(storeVersion));
-  if (storeVersion) row._.desc.textContent = olderLine(storeVersion);
+  if (storeVersion && !row.dataset.queued && !(row._item && flaggedRow(row._item) && row._item.why)) row._.desc.textContent = olderLine(storeVersion);
 }
 
 // N4: a queued package's row says so at once, in every list (Zebra #1992, #1892): Cydia's "Queued for <mode>" in
@@ -495,7 +497,7 @@ function markQueued(row) {
   if (job) row._.desc.textContent = queuedFor(job.mode);
   else if (row._.desc.textContent.startsWith("Queued for ")) {
     const flagged = flaggedRow(item);
-    row._.desc.textContent = flagged && item.why ? item.why : item.short;
+    row._.desc.textContent = flagged && item.why ? item.why : row._.older && !(flagged && item.why) ? olderLine(row._.older) : item.short; // F514
   }
 }
 

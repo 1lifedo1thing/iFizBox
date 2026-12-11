@@ -65,6 +65,17 @@ test("watcher: a lookup that fails is asked again with the next rows", async () 
   assert.equal(w.versionOf(r), "2.0");
 });
 
+test("watcher: an answer too slow for the wait is asked for once more, then the rows are drawn again", async () => {
+  let n = 0, drew = 0, later = null;
+  const w = olderWatcher(async () => (n++ === 0 ? {} : { "com.x": [0, 0, "X", "2.0"] }), () => { drew++; }, (f) => { later = f; });
+  const r = { bundle: "com.x", name: "X", version: "1.0" };
+  await w.take([r]);
+  assert.equal(w.versionOf(r), null);
+  await later();
+  assert.equal(w.versionOf(r), "2.0");
+  assert.equal(drew, 1);
+});
+
 test("a list row: red version and 'Older than the App Store's 3.2' under the name, only for the older copy", async () => {
   const page = Object.assign(fakePage(), { clientHeight: 800, scrollTop: 0 });
   const rows = [

@@ -19,9 +19,10 @@ export const olderLine = (storeVersion) => `Older than the App Store's ${storeVe
 // Wires a list to the App Store: -> { take(rows), versionOf(row) }. `load(bundleIds)` answers the batch lookup's entries by
 // lower-case bundle ID; `done` runs when answers came in (draw the rows again). Kept by bundle ID, judged per row: two
 // sources list one app in two versions.
-export function olderWatcher(load, done) {
+export function olderWatcher(load, done, retry = (f) => setTimeout(f, 5000)) {
   const known = new Map(); // lower-case bundle ID -> the App Store's entry
   const asked = new Set();
+  const retried = new Set(); // asked again once after a slow answer
   return {
     versionOf: (row) => (row?.bundle ? olderThanStore(row, known.get(row.bundle.toLowerCase())) : null),
     async take(rows) {
@@ -34,6 +35,12 @@ export function olderWatcher(load, done) {
       let any = false;
       for (const i of ids) if (got[i]) { known.set(i, got[i]); any = true; }
       if (any) done();
+      // A slow answer comes back as nothing: the loader keeps it when it lands, so ask once more a little later.
+      const late = rows.filter((r) => r?.bundle && ids.includes(r.bundle.toLowerCase()) && !got[r.bundle.toLowerCase()] && !retried.has(r.bundle.toLowerCase()));
+      if (late.length && retry) {
+        for (const r of late) { retried.add(r.bundle.toLowerCase()); asked.delete(r.bundle.toLowerCase()); }
+        retry(() => this.take(late));
+      }
     },
   };
 }
