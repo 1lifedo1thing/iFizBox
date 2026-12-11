@@ -516,8 +516,13 @@ own and deletes the file, so no second pairing is needed. Until the app is next 
 can show Pairing Lost (Fix).
 
 **Free Apple ID without a computer**: a free profile has no packet tunnel, so the built-in VPN can't start on it.
-This iPhone connects through LocalDevVPN instead (a free app on the App Store, not ours), which the person turns on
-by hand before each install, so the free profile needs no Network Extensions. Measured on an iPhone 15 Pro
+This iPhone connects through LocalDevVPN instead (a free app, not ours, no longer on the App Store: only an iPhone
+that already has it), which the person turns on by hand before each install, so the free profile needs no Network
+Extensions. The same job works with the free App Store app Clash - Rule Based Proxy plus BariStore's loopback module
+(a rule that hands packets for 10.7.0.1 back to the phone): on the iPhone 15 Pro, iOS 27.0.1, with LocalDevVPN off,
+the RemotePairing service answers the handshake through it and a session lists the installed apps. The app and the
+setup command do not offer it yet. The phone's own Wi-Fi address and 127.0.0.1 do not work: the service resets
+connections that start on the phone. Measured on an iPhone 15 Pro
 (iOS 27.0.1): LocalDevVPN's Device IP is 10.7.0.1/32, the address the app already uses, its Tunnel IP 10.7.1.1/32,
 and iOS asks once to add its VPN configuration. Through it, Test Connection, an install and a re-sign each connect
 over RemotePairing in under a second, with nothing of iFizBox's VPN on. Pairing after a Computer Install: on iOS 27,
@@ -543,8 +548,10 @@ removed. Trust the developer once in Settings > General > VPN & Device Managemen
 gives it the certificate.
 
 The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer Mode then lists "Pair with iFizBox"),
-verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried). Re-signing LiveContainer from the guest installs the new copy and
-the guest's files stay, but installd ends LiveContainer during that install. The re-sign also drops LiveContainer's shared
+verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried).
+Re-signing LiveContainer from the guest installs the new copy and the guest's files stay, but installd ends
+LiveContainer during that install, so the call never returns: the caller waits, then checks the app list. The weekly
+renewal by a Shortcuts automation is untested. The re-sign also drops LiveContainer's shared
 keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
 
 A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
