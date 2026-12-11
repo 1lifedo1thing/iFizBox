@@ -22,6 +22,6 @@ test("the wide row's CSS height is the list's row height (the virtualised list p
 
 test("Installed and section lists ask for wide rows, Search does not", () => {
   assert.match(read("./installed.js"), /browse\.packageList\(results, state\.route, items, \{ letters: mode !== "recent", wide: true \}\)/);
-  assert.match(read("./browse.js"), /packageList\(body, route, rows, \{ letters, wide: true \}\)/);
+  assert.match(read("./browse.js"), /packageList\(body, route, rows, \{ letters, wide: true, olderCopy: true \}\)/);
   assert.doesNotMatch(read("./search.js"), /wide: true/);
 });

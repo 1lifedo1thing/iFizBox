@@ -672,15 +672,23 @@ async function refineByRating(rows, { sort, ...filters }, q) {
 }
 // F455: the App Store's stars for the IPA apps (Popular's third tier): the Worker on the site, Apple itself in the app.
 let storeLoader = null;
-async function storeRatings(q) {
-  const ids = await q("storeCandidates");
-  if (!ids.length) return {};
-  storeLoader ??= import("./core/applookup.js").then((m) => {
+function storeLoaderOf() {
+  return storeLoader ??= import("./core/applookup.js").then((m) => {
     const backend = getBackend(), direct = backend.kind !== "http";
     const get = direct ? (url) => backend.text(url) : (url) => globalThis.fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))));
     return m.storeRatingsLoader({ get, direct, country: m.regionOf(globalThis.navigator?.language), store: globalThis.localStorage ?? null });
   });
-  return (await storeLoader)(ids, RATINGS_WAIT);
+}
+async function storeRatings(q) {
+  const ids = await q("storeCandidates");
+  if (!ids.length) return {};
+  return (await storeLoaderOf())(ids, RATINGS_WAIT);
+}
+// F514: the App Store's [average, count, name, version] for these bundle IDs (lower case keys), what has answered by
+// `wait` ms; an app the App Store doesn't know is left out.
+export async function storeInfo(bundleIds, wait = RATINGS_WAIT) {
+  const ids = [...new Set((bundleIds ?? []).filter(Boolean))];
+  return ids.length ? (await storeLoaderOf())(ids, wait) : {};
 }
 async function popularByRating(opts, q) {
   const [ours, installs] = await Promise.all([reviewRatings(), installCounts()]);

@@ -23,7 +23,8 @@ import { showSheet } from "../nav/sheet.js";
 import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
-import { catalog, ALL } from "../catalog.js";
+import { catalog, ALL, storeInfo } from "../catalog.js";
+import { olderWatcher, olderLine } from "./storeage.js"; // F514
 import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -477,6 +478,12 @@ function bindRow(row, item, route) {
   }
 }
 
+// F514: a row whose copy is older than the App Store's: its version red, the line under its name says so.
+function paintOlder(row, storeVersion) {
+  row._.version.classList.toggle("older", Boolean(storeVersion));
+  if (storeVersion) row._.desc.textContent = olderLine(storeVersion);
+}
+
 // N4: a queued package's row says so at once, in every list (Zebra #1992, #1892): Cydia's "Queued for <mode>" in
 // place of the description, and data-queued for queue.css's tint. Rows on screen are redrawn on every change.
 function markQueued(row) {
@@ -523,16 +530,24 @@ function loadIcon(row, item) {
 // B358: `moreItems(item)` -> more hold-menu items ({ label, onClick }) after the list's own (Changes' Mark as Not Installed).
 // B525: `removeSwipe` (Changes) makes a Remove swipe work as Installed's Delete: iOS 6 shows a red Remove button, the
 // later eras drag the row off (the sideload build's Remove from List; the jailbreak build queues the uninstall and the row stays, marked queued).
-export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false } = {}) {
+// F514: `olderCopy`: an app a whole major version behind the App Store gets a red version and "Older than the App Store's X"
+// under its name (storeage.js), once the App Store's answer is in.
+export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
+  const older = olderCopy ? olderWatcher((ids) => storeInfo(ids), () => list.refresh()) : null;
   const list = createVList(body, {
     items, rowHeight: wide ? WIDE_ROW_HEIGHT : ROW_HEIGHT, headerHeight: 23,
     createRow: wide ? createWideRow : createRow,
-    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); }, // B529: Search shows no tvOS pill
+    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); if (older) paintOlder(row, older.versionOf(item)); }, // B529: Search shows no tvOS pill
     idle: loadIcon,
   });
+  if (older) { // F514: asked for what is drawn, again whenever the list changes
+    older.take(rows);
+    const set = list.setItems;
+    list.setItems = (next) => { set(next); older.take(next); };
+  }
   list.el.classList.add("pkg-vlist"); // placeholder rows show through wherever real rows aren't drawn yet
   list.el.classList.toggle("wide", wide); // F348: the placeholders at the wide rows' height
   attachRowMenu(list.el, route, moreItems); // F192: hold a row for Install / Share / Source
@@ -1018,7 +1033,7 @@ async function renderList(body, route, fetchRows, letters) {
     }
     body.replaceChildren();
     if (!rows.length) { body.append(note("No packages.")); return; }
-    list = packageList(body, route, rows, { letters, wide: true }); // F348: a source's section lists, Cydia's tall rows
+    list = packageList(body, route, rows, { letters, wide: true, olderCopy: true }); // F348: a source's section lists, Cydia's tall rows
     body.append(list.el);
   };
   try {
@@ -1062,7 +1077,7 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     rememberNames(rs);
     if (top) results.scrollTop = 0;
     if (!list) {
-      list = packageList(results, route, items, { letters: false });
+      list = packageList(results, route, items, { letters: false, olderCopy: true });
       results.append(list.el);
     } else list.setItems(items);
     // Cydia's index down the right edge only while the rows are under letters
