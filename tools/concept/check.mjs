@@ -284,7 +284,11 @@ async function pullChecks(name, route, label) {
     w.addEventListener("ifizbox:refreshing", bump);
     m1.observe(d.documentElement, { attributes: true, attributeFilter: ["class"] });
     m2.observe(body, { attributes: true, subtree: true, attributeFilter: ["class"] });
-    w.__pullOff = [() => w.removeEventListener("ifizbox:refreshing", bump), () => m1.disconnect(), () => m2.disconnect()];`);
+    // the failed banner ("Some sources couldn't be updated.") is up for 6 s only: watched as it appears, not read after
+    w.__failedSeen = false;
+    const m3 = new w.MutationObserver(() => { if (d.body.innerText.includes("Some sources couldn't be updated")) w.__failedSeen = true; });
+    m3.observe(d.body, { childList: true, subtree: true, characterData: true });
+    w.__pullOff = [() => w.removeEventListener("ifizbox:refreshing", bump), () => m1.disconnect(), () => m2.disconnect(), () => m3.disconnect()];`);
   const area = () => inApp(`const b = d.querySelector("[data-concept-pull]"), c = b.querySelector(".pull-clip"), t = c?.querySelector(".pull-title");
     const r = c?.querySelector(".pull-refresh")?.getBoundingClientRect(), br = b.getBoundingClientRect();
     return { on: Boolean(c?.classList.contains("on")), title: t ? t.textContent : null, shown: Boolean(r && r.bottom > br.top + 4 && r.bottom <= br.bottom),
@@ -319,6 +323,7 @@ async function pullChecks(name, route, label) {
     check(small.on && small.shown && small.title === "Pull down to refresh...", `${here}: a short pull shows "Pull down to refresh..." (${JSON.stringify(small)})`);
     check(long.on && long.title === "Release to refresh...", `${here}: a long pull shows "Release to refresh..." (${JSON.stringify(long)})`);
     check(done.refreshed > 0, `${here}: letting go runs the refresh (${done.refreshed} signs)`);
+    check(!(await inApp("return w.__failedSeen")), `${here}: the refresh shows no "Some sources couldn't be updated." banner (the sample sources answer)`);
     await sleep(1500);
   }
 }
