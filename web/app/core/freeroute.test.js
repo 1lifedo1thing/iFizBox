@@ -502,3 +502,18 @@ test("B502a1b: the remade App ID's profile is in signing.refresh's profiles", as
   assert.deepEqual(params.profiles.map(text), [`NEW-${old}`]);
   assert.deepEqual(raw, [`Made the App ID ${old}`]);
 });
+
+test("F516: LiveContainer host: App ID, entitlements, launch link, no share sheet", async () => {
+  const { hostOf, hostBundleId, liveContainerEntitlements, liteLink, offersShareSheet, freeAppId: fid } = await import("./freeroute.js");
+  assert.equal(hostOf("LiveContainer"), "livecontainer");
+  assert.equal(hostOf("x"), "own");
+  assert.equal(fid(hostBundleId("livecontainer", "com.ryha.ifizbox"), TEAM), `com.kdt.livecontainer.${TEAM}`);
+  assert.equal(hostBundleId("own", "com.ryha.ifizbox"), "com.ryha.ifizbox");
+  const e = liveContainerEntitlements(TEAM);
+  assert.equal(e["keychain-access-groups"].length, 128);
+  assert.equal(e["keychain-access-groups"][1], `${TEAM}.com.kdt.livecontainer.shared.1`);
+  assert.equal(liteLink("livecontainer", "com.ryha.ifizbox"), "livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app");
+  assert.equal(liteLink("own", "com.ryha.ifizbox", "free-id#k"), "ifizbox://free-id#k");
+  assert.equal(offersShareSheet("livecontainer"), false);
+  assert.equal(offersShareSheet("own"), true);
+});

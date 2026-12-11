@@ -316,3 +316,26 @@ export function setupError(e) {
   const step = SETUP_STEPS.find((s) => s.id === e?.step)?.title ?? "Setup";
   return { title: "Setup Failed", message: `${step}: ${e?.code != null ? `Apple error ${e.code}: ` : ""}${e?.message ?? e}` };
 }
+
+// F516: LiveContainer as the host of Lite on a free Apple ID (docs/sideload.md, 'LiveContainer as a host (free Apple ID)').
+// The website signs LiveContainer instead of Lite: App ID com.kdt.livecontainer.<TEAM>, and Lite opens through
+// livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app, as ifizbox:// does not reach a guest.
+export const LIVECONTAINER_ID = "com.kdt.livecontainer";
+export const LIVECONTAINER_SHARED_GROUPS = 127; // <TEAM>.com.kdt.livecontainer.shared, then .shared.1 to .shared.127
+export const HOSTS = { own: "own", livecontainer: "livecontainer" };
+export const hostOf = (v) => (String(v ?? "").toLowerCase() === HOSTS.livecontainer ? HOSTS.livecontainer : HOSTS.own);
+// The bundle ID the setup signs: Lite's own, or LiveContainer's.
+export const hostBundleId = (host, bundleId) => (hostOf(host) === HOSTS.livecontainer ? LIVECONTAINER_ID : bundleId);
+export function liveContainerEntitlements(teamId) {
+  const t = String(teamId ?? "");
+  const groups = [`${t}.${LIVECONTAINER_ID}.shared`];
+  for (let i = 1; i <= LIVECONTAINER_SHARED_GROUPS; i++) groups.push(`${t}.${LIVECONTAINER_ID}.shared.${i}`);
+  return { "application-identifier": `${t}.${LIVECONTAINER_ID}.${t}`, "team-identifier": t, "get-task-allow": true,
+    "keychain-access-groups": groups };
+}
+// Where Lite is opened: the app's own scheme, or LiveContainer's launch link for the guest.
+export const liteLink = (host, bundleId, path = "") => (hostOf(host) === HOSTS.livecontainer
+  ? `livecontainer://livecontainer-launch?bundle-name=${encodeURIComponent(`${bundleId}.app`)}`
+  : `ifizbox://${path}`);
+// A guest has no share sheet entry, so the site never offers it.
+export const offersShareSheet = (host) => hostOf(host) === HOSTS.own;

@@ -547,3 +547,10 @@ test("F460b: a plain record (Save the IPA) is taken at launch as before, with no
   assert.equal(await mod.finishSetupFromLink("ifizbox://free-id#x", { native, store, fetcher, alert: alert() }), false);
   assert.equal(alerts.length, 0);
 });
+
+test("F516: pageHost reads ?host=livecontainer on the website, never in the app", async () => {
+  const { pageHost } = await import("./free-apple-id.js");
+  assert.equal(pageHost({}, "?host=livecontainer"), "livecontainer");
+  assert.equal(pageHost({}, ""), "own");
+  assert.equal(pageHost({ native: {} }, "?host=livecontainer"), "own");
+});
