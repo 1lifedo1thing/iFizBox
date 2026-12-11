@@ -31,7 +31,7 @@
 .alert-button:disabled { cursor: default; }
 /* ==== look-only { ==== the alert: box, gloss, type, field and buttons */
 .alert-scrim {
-  background: radial-gradient(ellipse at center, rgba(0,0,0,.25), rgba(0,0,0,.6) 70%) center / 100% 100vh no-repeat, rgba(0,0,0,.6);
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.37), rgba(0,0,0,.49) 70%) center / 100% 100vh no-repeat, rgba(0,0,0,.49);
 }
 .alert {
   border-radius: 10px;
