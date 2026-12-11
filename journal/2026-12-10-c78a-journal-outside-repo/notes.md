@@ -21,3 +21,6 @@ the plan is external (or expand `~`), and print it in briefs from there. Blocked
 ## Not verified
 - A full session brief from the new place was not rendered end to end (only `plan brief`, which does not show the journal folder);
   the path was derived from the code.
+
+## Answer
+Person said: file it. Filed as T97 (agent-runner change; no agent-runner checkout on this machine). runner.toml unchanged.
