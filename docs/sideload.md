@@ -554,6 +554,15 @@ LiveContainer during that install, so the call never returns: the caller waits, 
 renewal by a Shortcuts automation is driven by `ifizbox://renew` (`web/app/renewlink.js`), not yet tried on the phone. The re-sign also drops LiveContainer's shared
 keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
 
+Checked on the same phone with the host checks:
+
+- Install by URL works: `livecontainer://install?url=` installs a guest.
+- The app's own signer signs the original LiveContainer IPA, not only a desktop-signed copy. It removes the three
+  extensions, injects the groupfix, and cuts the entitlements to the ones the App ID has.
+- A fresh profile renews the host, and the guests are kept.
+- Home Screen Quick Actions of a guest reach the guest.
+- A guest's notifications get no permission prompt: the request fails with `UNErrorDomain` code 1 (notifications not allowed).
+
 A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
 not. A guest gets no share sheet entry. LiveContainer itself still has to reach the phone by another route first: iOS 27
 refuses a free-profile app from itms-services.
@@ -587,11 +596,6 @@ From reading code, not from a phone:
   (Settings > Installation & Signing > This iPhone) was checked against the app's source, not on a screen, and no
   setup run of the current command on a pre-27 phone has been made, so the printed words are untested there: the iFizBox words were checked only by the command's unit tests. Whether the computer's record connects
   over loopback on iOS 17.4 to 26 is not known.
-- `livecontainer://install?url=` for a guest install by URL: a guest was installed through the file picker.
-- LiveContainer signed by the website's own signer: it was signed with zsign on a desktop, with the same entitlements.
-- The unmodified LiveContainer IPA signed by the app's signer (healthkit and other entitlements the free profile lacks;
-  extensions via removeExtensions).
-- A renewal with a fresh profile: the re-sign reused the same profile and expiry.
-- Share sheet and Home Screen Quick Actions for a guest, and notifications.
+- The share sheet for a guest: none appears, and no other route was tried.
 - Behaviour on iOS before 27.
 - The in-guest Free Apple ID setup: the free certificate and profile were imported by hand.
