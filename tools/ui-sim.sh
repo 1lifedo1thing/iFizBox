@@ -40,7 +40,7 @@ case ${1:-} in
       echo "$(holder)"; echo "the iOS Simulator is locked by $(holder)"; exit 75
     fi
     [ -x "$simbox" ] || { echo "simbox isn't installed ($simbox): docs/simulator.md"; exit 69; }
-    timeout 10 "$simbox" -q native devices --json 2>/dev/null | grep -qw "$dev" ||
+    timeout 10 "$simbox" -q native devices --json 2>/dev/null | grep -q "\"name\": \"$dev\"" ||
       { echo "no simulator device named $dev (or simbox didn't answer): docs/simulator.md"; exit 69; }
     echo free; exit 0 ;;
   lock)
@@ -61,7 +61,7 @@ case ${1:-} in
     rm -rf "$lock"; exit 0 ;;
   serve)
     exec "$simbox" native serve start --listen "127.0.0.1:$port" --foreground ;;
-  ''|-h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+  ''|-h|--help) sed -n '2,26p' "$0"; exit 0 ;;
 esac
 
 me=$1; cmd=$2; shift 2
@@ -114,6 +114,7 @@ case $cmd in
       *) echo "record start NAME [SECS] | record stop" >&2; exit 2 ;;
     esac ;;
   tidy)  # unlock runs it: a recording finished, Home Screen. Only when the device is booted.
+    sb native devices --json 2>/dev/null | python3 -c 'import json,sys; sys.exit(not any(d["name"] == sys.argv[1] and d["state"] != "off" for d in json.load(sys.stdin)))' "$dev" || exit 0
     [ -f "$recfile" ] && { sb turbo record stop "$dev" >/dev/null 2>&1 || true; rm -f "$recfile"; }
     sb native button "$dev" home >/dev/null 2>&1 || true ;;
   *) echo "unknown command: $cmd" >&2; exit 2 ;;

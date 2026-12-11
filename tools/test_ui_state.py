@@ -30,7 +30,7 @@ class UiState(unittest.TestCase):
         self.tmp.cleanup()
 
     def phone(self, up):
-        fake = f"#!/bin/sh\n{'echo FAKEUDID; exit 0' if up else 'exit 1'}\n"
+        fake = f"#!/bin/sh\n{'echo \\"name\\": \\"FAKEUDID\\"; exit 0' if up else 'exit 1'}\n"
         for name in ("ssh", "ios", "simbox"):
             p = self.bin / name
             p.write_text(fake)

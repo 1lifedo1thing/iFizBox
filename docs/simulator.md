@@ -47,8 +47,9 @@ over twice the CPU count; `boot` waits up to 5 minutes for that.
 When `lock` fails because someone holds it, run `agent-runner run wait-for simulator` instead of polling. The runner
 frees a dropped task's lock (`tools/ui-release.sh`).
 
-**The browser view.** `tools/ui-sim.sh serve` serves x86sim's hub on `127.0.0.1:8103`; the Tools page starts it and
-opens it. It shows the device's screen live, takes clicks and typing, and has its own screenshot and record buttons.
+**The browser view.** `tools/ui-sim.sh serve` serves x86sim's hub on `127.0.0.1:8103` (`simbox native serve start
+--foreground`, the same hub as `simbox turbo serve`, which can only start it in the background; the runner keeps a
+start command running in the foreground); the Tools page starts it and opens it. It shows the device's screen live, takes clicks and typing, and has its own screenshot and record buttons.
 It listens on loopback only, and a browser on this desktop gets in with no token: open the Tools page as
 `localhost` here. From another machine, forward the port (`ssh -L 8103:127.0.0.1:8103`). Its Boot and Shutdown buttons on the Tools page take the lock as `USER` for the moment they run. Clicks in the view
 take no lock: don't use it while an agent holds the simulator.
