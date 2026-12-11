@@ -80,6 +80,8 @@ import { MARK_WHICH_TITLE, installWhichButtons, installWhichVersion, appPageBodi
 export * from "./altstore-install.js";
 export * from "./altstore-marks.js";
 
+import { setAppIconBackground } from "../core/sectionicons.js"; // B595
+
 function img(url, cls) {
   const src = mediaUrl(url);
   if (!src) return null;
@@ -329,7 +331,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
 
   // Header: the large glossy icon, name, developer, the App Store's stars once known, "Version · size · Free".
   const icon = el("span", "pkg-icon large alt-app-icon");
-  icon.append(el("span", "pkg-letter", app.name.charAt(0).toUpperCase()));
+  setAppIconBackground(icon, app.category); // B595: the section icon under the picture, no letter
   const i = img(app.iconURL);
   if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
   // F160: no iOS range from the source: what the IPA itself said, kept on this device, else asked below (once).
@@ -568,7 +570,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
 export function renderRecordApp(body, r, { icon: src = null, sections, loading = false } = {}) {
   const page = el("div", "alt-app");
   const icon = el("span", "pkg-icon large alt-app-icon");
-  icon.append(el("span", "pkg-letter", r.name.charAt(0).toUpperCase()));
+  setAppIconBackground(icon, r.category); // B595
   const i = img(src);
   if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
   const header = storeHeader({ art: icon, name: r.name, line: headerLine({ version: r.version || null }) });
