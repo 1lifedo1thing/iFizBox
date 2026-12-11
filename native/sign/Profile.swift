@@ -81,14 +81,14 @@ struct Profile {
     // (core/websign.js keychainGroups).
     // dataProtection: the bundle's own default-data-protection (originalDataProtection); the profile's is left out
     // unless it's the same.
-    func entitlements(for bundleID: String, keptID: String? = nil, dataProtection: String? = nil) -> [String: Any] {
+    func entitlements(for bundleID: String, keptID: String? = nil, dataProtection: String? = nil, ownGroups: [String] = []) -> [String: Any] {
         var e = entitlements
         if dataProtection == nil || e[Profile.dataProtectionKey] as? String != dataProtection { e[Profile.dataProtectionKey] = nil }
         let t = e["com.apple.developer.team-identifier"] as? String ?? team
         if !t.isEmpty {
             e["application-identifier"] = "\(t).\(bundleID)"
             if e["keychain-access-groups"] != nil {
-                e["keychain-access-groups"] = Profile.keychainGroups(e["keychain-access-groups"], team: t, bundleID: bundleID, keptID: keptID ?? bundleID)
+                e["keychain-access-groups"] = Profile.keychainGroups(e["keychain-access-groups"], team: t, bundleID: bundleID, keptID: keptID ?? bundleID, ownGroups: ownGroups)
             }
         }
         // Never debuggable, except under Xcode's team profiles (a free Apple ID's are always one): iOS refuses an app
@@ -124,11 +124,20 @@ struct Profile {
     }
 
     // [TEAM.keptID, TEAM.bundleID] (once when they're the same), the first only when the profile's groups allow it.
-    static func keychainGroups(_ allowed: Any?, team: String, bundleID: String, keptID: String) -> [String] {
+    // F515: ownGroups (the app's original keychain-access-groups, under any team) follow, moved under this team, each
+    // one only when the profile's groups allow it (TEAM.* does): an app that shares a keychain among its own guests
+    // (LiveContainer's TEAM.com.kdt.livecontainer.shared, .shared.1-.127) keeps their items.
+    static func keychainGroups(_ allowed: Any?, team: String, bundleID: String, keptID: String, ownGroups: [String] = []) -> [String] {
+        let patterns = (allowed as? [Any] ?? []).compactMap { $0 as? String }
+        func covers(_ g: String) -> Bool { patterns.contains { $0 == g || ($0.hasSuffix("*") && g.hasPrefix(String($0.dropLast()))) } }
         let own = "\(team).\(keptID)", app = "\(team).\(bundleID)"
-        let ok = (allowed as? [Any] ?? []).compactMap { $0 as? String }
-            .contains { $0 == own || ($0.hasSuffix("*") && own.hasPrefix(String($0.dropLast()))) }
-        return own != app && ok ? [own, app] : [app]
+        var out = own != app && covers(own) ? [own, app] : [app]
+        for g in ownGroups {
+            guard let dot = g.firstIndex(of: ".") else { continue }
+            let moved = "\(team)\(g[dot...])"
+            if !out.contains(moved) && covers(moved) { out.append(moved) }
+        }
+        return out
     }
 
     // B327: the sign log's keychain line for entitlements(for:keptID:): the groups in order (new items go to the

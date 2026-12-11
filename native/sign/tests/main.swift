@@ -1019,6 +1019,13 @@ test("B211: group fix") {
           == ["T.com.burbn.instagram", "T.com.me.sideload"], "keychain group named after the kept ID")
     check(Profile.keychainGroups(["T.com.me.*"], team: "T", bundleID: "com.me.sideload", keptID: "com.burbn.instagram") == ["T.com.me.sideload"],
           "a kept ID the profile's groups don't allow: as before")
+    // F515: an app's own keychain groups move under the profile's team and stay when the profile covers them
+    let lcOwn = ["OLD.com.kdt.livecontainer.shared", "OLD.com.kdt.livecontainer.shared.1", "OLD.com.kdt.livecontainer.shared.127"]
+    check(Profile.keychainGroups(["T.*"], team: "T", bundleID: "com.kdt.livecontainer", keptID: "com.kdt.livecontainer", ownGroups: lcOwn)
+          == ["T.com.kdt.livecontainer", "T.com.kdt.livecontainer.shared", "T.com.kdt.livecontainer.shared.1", "T.com.kdt.livecontainer.shared.127"],
+          "own keychain groups kept under the new team")
+    check(Profile.keychainGroups(["T.com.me.*"], team: "T", bundleID: "com.me.x", keptID: "com.me.x", ownGroups: lcOwn) == ["T.com.me.x"],
+          "own keychain groups the profile doesn't cover are dropped")
     check(GroupFix.plan(original: insta, profile: [:]) == GroupFix.Plan(groups: ["group.com.burbn.instagram"], target: "", keychain: true), "to the app's own folder")
     check(GroupFix.plan(original: insta, profile: ["com.apple.security.application-groups": ["group.com.burbn.instagram"]])?.groups == [], "a group the profile has stays")
     check(GroupFix.plan(original: ["application-identifier": "OLD.x"], profile: mine) == nil, "nothing to fix")
