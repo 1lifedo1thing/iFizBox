@@ -598,8 +598,7 @@ function draw(view) {
   view.headRows = pending ? items.length : null;
   if (!view.list) {
     const results = view.results ?? body;
-    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true, // B525; B531: no tvOS pill in Changes
-      moreItems: (item) => holdItems(item, { installed: state.data?.installed }).map((it) => ({ label: it.label, onClick: () => runHoldItem(it, item) })) });
+    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true }); // B525; B531: no tvOS pill in Changes
     // B534: a Remove from List takes the row from every scope (All too) until it is installed again
     view.list.onForgot = (item) => { if (item?.id) forgotten.add(item.id); };
     // B532: a row Changes lists as installed (its record) swipes to Remove even when iOS's own app list doesn't show it

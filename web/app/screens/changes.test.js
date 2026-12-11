@@ -217,3 +217,9 @@ test("Changes (B557): an installed app's own source row does not hide the All So
   const inst = itemsOf(groups, "en-US", undefined, { now, scope: "installed", installed: new Set(["ot"]) });
   assert.equal(inst.filter((i) => i.id).length, 1);
 });
+
+test("Changes (T118): the row hold menu names nothing that B593 removed", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./changes.js", import.meta.url), "utf8");
+  for (const gone of ["holdItems", "runHoldItem", "markRowNotInstalled"]) assert.ok(!src.includes(gone), gone);
+});
