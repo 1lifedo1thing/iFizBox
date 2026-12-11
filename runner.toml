@@ -94,7 +94,9 @@ cmd = "tools/ui-4s.sh lock USER && tools/ui-4s.sh USER lock-button; r=$?; IFIZBO
 check = "tools/ui-sim.sh state"
 label = "iOS Simulator"
 description = "Local iOS 27.2 Simulator (iPhone 18 Pro, simbox over x86sim) for web view, layout and launch screen checks and recordings; drive it only through tools/ui-sim.sh (docs/simulator.md)."
-page = ":8103"  # x86sim's browser view (simbox serve): the device's live screen, which you can tap and type into
+# x86sim's browser view: the device's live screen, to tap and type into. HTTPS on the tailnet only (tailscale serve,
+# no token: you are the owner by your Tailscale login), so it opens on a phone; http://127.0.0.1:8103 on this desktop.
+page = "https://omarchy-desktop.beetal-ling.ts.net:10000/"
 start = "tools/ui-sim.sh serve"
 
 [[run.tools.simulator.buttons]]

@@ -87,7 +87,8 @@ UI concepts (a screen proposed before it's built) go through the concept skill, 
 - The iOS 27.2 Simulator (an iPhone 18 Pro on this desktop, simbox over x86sim; `docs/simulator.md`) checks the web
   view, layout, safe areas and the launch screen, and records videos with a real network, without the MBA. Drive it
   only through `tools/ui-sim.sh` under its lock (busy: `/home/ryha/repos/agent-runner/run wait-for simulator`). It
-  can't check signing, installd or the jailbreak: those stay on the phones.
+  can't check signing, installd or the jailbreak: those stay on the phones. Touch input needs Apple parts from Xcode
+  27 (not set up yet; see the doc).
 - **Phone only when Chromium/local can't check** (both phones; user, 2026-11-21). Web and app changes in `web/app/`
   are checked in Chromium (the `tools/readme_shots.py` / `capture.mjs` route with the fake bridge) and with
   `node --test`. Take a phone's lock only for what needs the real device: the native shell, signing and installing,
