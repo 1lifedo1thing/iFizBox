@@ -1,0 +1,8 @@
+#!name=iFizBox loopback
+#!desc=Sends traffic for 10.7.0.1 straight back to this iPhone, so iFizBox can reach it with no computer.
+
+[General]
+tun-included-routes = %INSERT% 10.7.0.1/32
+
+[IP Rewrite]
+10.7.0.1 = reflect

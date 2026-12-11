@@ -12,7 +12,7 @@ const make = (tag) => document.createElement(tag);
 
 const { drawInstallation, installationGroups, localGroups, howGroups, forgetStatus, hudHooks, needsTestAfterPairing } = await import("./installroute.js");
 const core = await import("../core/installroute.js");
-const { VPN_APP, VPN_APP_LINK, BUILTIN_VPN, NO_VPN, APP_OFF, viaApp, canConnect, ownVPN, routeVPN, iphoneSetUp, setupSteps, decideRoute,
+const { ROUTE_APP: VPN_APP, ROUTE_APP_LINK: VPN_APP_LINK, ROUTE_MODULE_LINK, BUILTIN_VPN, NO_VPN, APP_OFF, viaApp, canConnect, ownVPN, routeVPN, iphoneSetUp, setupSteps, decideRoute,
   installStatus, verifyFailure, routeFailureOf, vpnTestResult, quietCheckAllowed, restoreShown, otherVPNOn, onCellular, setupState,
   connectFooter, howSteps, HOW_STEPS } = core;
 const { NAME } = await import("../brand.js");
@@ -38,7 +38,8 @@ const FREE = (o = {}, top = {}) => ST({ available: false, via: "app", ...o }, to
 const group = (gs, key) => gs.find((g) => g.key === key);
 
 test("the rules: LocalDevVPN is a way in; the built-in VPN's own branches are off through it", () => {
-  assert.equal(VPN_APP, "LocalDevVPN");
+  assert.equal(VPN_APP, "Clash");
+  assert.equal(ROUTE_MODULE_LINK, "clash://install-module?url=https://ifizbox.com/clash-loopback.sgmodule");
   assert.match(VPN_APP_LINK, /^https:\/\/apps\.apple\.com\/app\/id\d+$/);
   assert.equal(viaApp(ST()), false);
   assert.equal(viaApp(ST({ via: "app" })), true);
@@ -63,32 +64,32 @@ test("the rules: LocalDevVPN is a way in; the built-in VPN's own branches are of
   assert.equal(restoreShown(ST()), true);
   assert.equal(otherVPNOn(ST({ via: "app", otherVPN: true })), false, "LocalDevVPN is the way in, not a VPN taken off");
   assert.equal(onCellular(FREE({ cellular: true })), true, "on cellular, as through the built-in VPN");
-  assert.equal(connectFooter(FREE()), "Turn LocalDevVPN on before each install. Works with a free Apple ID.");
+  assert.equal(connectFooter(FREE()), "Turn Clash on before each install. Works with a free Apple ID. Already have LocalDevVPN? It works the same.");
   assert.equal(connectFooter(ST()), `${NAME} turns its VPN on for each install and off after.`);
   assert.deepEqual(howSteps(ST()), HOW_STEPS);
-  assert.deepEqual(howSteps(FREE()).map((s) => s.label), ["1. Download", "2. Sign", "3. LocalDevVPN On", "4. Install"]);
+  assert.deepEqual(howSteps(FREE()).map((s) => s.label), ["1. Download", "2. Sign", "3. Clash On", "4. Install"]);
 });
 
 test("LocalDevVPN's Set Up steps: pair, turn it on (its App Store page), test with it on", () => {
   const steps = (st) => setupSteps(st).map((p) => [p.key, p.label, Boolean(p.done), Boolean(p.next)]);
-  assert.deepEqual(steps(FREE({}, { paired: null })), [["pair", "1. Pair This iPhone", false, true], ["app", "2. Turn On LocalDevVPN", false, true],
-    ["test", "3. Test Connection", false, false]]);
-  assert.deepEqual(steps(FREE()), [["pair", "1. Pair This iPhone", true, false], ["app", "2. Turn On LocalDevVPN", false, true],
-    ["test", "3. Test Connection", false, true]]);
+  assert.deepEqual(steps(FREE({}, { paired: null })), [["pair", "1. Pair This iPhone", false, true], ["app", "2. Get Clash", false, true], ["module", "3. Add the Loopback Module", false, true],
+    ["test", "4. Test Connection", false, false]]);
+  assert.deepEqual(steps(FREE()), [["pair", "1. Pair This iPhone", true, false], ["app", "2. Get Clash", false, true], ["module", "3. Add the Loopback Module", false, true],
+    ["test", "4. Test Connection", false, true]]);
   assert.equal(setupSteps(ST())[1].label, `2. Allow ${BUILTIN_VPN}`, "the built-in VPN keeps its steps");
 });
 
 test("failures through LocalDevVPN say to turn it on", () => {
   const off = Object.assign(new Error("vpn_app_off: LocalDevVPN is off: open it and tap Connect, then try again"), { code: "vpn_app_off" });
   assert.equal(verifyFailure(off, FREE()), APP_OFF);
-  assert.equal(APP_OFF.title, "Turn On LocalDevVPN");
+  assert.equal(APP_OFF.title, "Turn On Clash");
   const f = routeFailureOf(off, FREE());
-  assert.equal(f.title, "Turn On LocalDevVPN");
+  assert.equal(f.title, "Turn On Clash");
   assert.equal(f.short, APP_OFF.short);
-  assert.equal(vpnTestResult(null, off).title, "Turn On LocalDevVPN");
-  assert.equal(vpnTestResult({ ok: true, ms: 40, via: "app" }).message, `${NAME} reached this iPhone through LocalDevVPN in 40 ms.`);
+  assert.equal(vpnTestResult(null, off).title, "Turn On Clash");
+  assert.equal(vpnTestResult({ ok: true, ms: 40, via: "app" }).message, `${NAME} reached this iPhone through Clash in 40 ms.`);
   const timeout = Object.assign(new Error("timeout: no answer"), { code: "timeout" });
-  assert.match(verifyFailure(timeout, FREE()).message, /^LocalDevVPN was on/);
+  assert.match(verifyFailure(timeout, FREE()).message, /^Clash was on/);
   assert.equal(verifyFailure(timeout, { paired: "rp", vpn: { available: false } }), NO_VPN, "an older shell without Network Extensions");
 });
 
@@ -113,7 +114,7 @@ test("Connect Through: both rows, the one in use checked, under the status", () 
   const app = localGroups(ST({ via: "app" }));
   assert.deepEqual(group(app, "via").rows.map((r) => Boolean(r.checked)), [false, true]);
   assert.ok(group(app, "setup-app"), "LocalDevVPN's own steps");
-  assert.equal(group(app, "via").footer, "Turn LocalDevVPN on before each install. Works with a free Apple ID.");
+  assert.equal(group(app, "via").footer, "Turn Clash on before each install. Works with a free Apple ID. Already have LocalDevVPN? It works the same.");
   assert.equal(localGroups({ paired: "rp", vpn: vpn({ via: undefined }) }).find((g) => g.key === "via"), undefined, "an older shell: no choice");
   assert.equal(group(localGroups(ST(), { reading: true }), "via"), undefined, "not while the first answer is out");
 });
@@ -134,10 +135,10 @@ test("through LocalDevVPN: no Restore My VPN, no On Cellular; step 2 opens its A
   assert.ok(group(localGroups(ST({ restore: true })), "restore"), "the built-in VPN keeps Restore My VPN");
   assert.ok(group(localGroups(ST()), "cellular"), "and On Cellular");
   const step = group(gs, "setup-app").rows[1];
-  assert.equal(step.label, "2. Turn On LocalDevVPN");
+  assert.equal(step.label, "2. Get Clash");
   step.onClick();
   assert.deepEqual(opened, [VPN_APP_LINK]);
-  assert.match(JSON.stringify(howGroups(FREE())), /LocalDevVPN On/);
+  assert.match(JSON.stringify(howGroups(FREE())), /Clash On/);
 });
 
 test("Install Apps With's footer names the way in", () => {
@@ -167,7 +168,7 @@ test("a tap on LocalDevVPN: checked and spinning at once, vpn.setVia sent, then 
   await tapped;
   await flush();
   assert.ok(!spins(box, VPN_APP));
-  assert.ok(labels(box).includes("2. Turn On LocalDevVPN"), labels(box).join(", "));
+  assert.ok(labels(box).includes("2. Get Clash"), labels(box).join(", "));
   assert.ok(!labels(box).includes("Restore My VPN"));
   forgetStatus();
 });

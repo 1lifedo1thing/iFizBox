@@ -24,7 +24,7 @@ import { installStatus, CHECKING, CHECKING_SERVER, STATUS_ACTIONS } from "../cor
 import { routeFailure, rememberRouteFailure, clearRouteFailure, routeFailureOf, NO_ANSWER_FAILURE, FIX, takeFix } from "../core/installroute.js"; // B316, F409
 import { SETUP_FOOTER, setupSteps, iphoneStatus, fixQuestion } from "../core/installroute.js"; // F414
 import { builtinVPN, setupFooter, iphoneSetUp, vpnTestResult, NO_VPN, BUILTIN_VPN } from "../core/installroute.js"; // F372
-import { VPN_APP, VPN_APP_LINK, viaApp, canConnect, ownVPN, routeVPN, setVia, connectFooter, howSteps } from "../core/installroute.js"; // F447
+import { ROUTE_APP, ROUTE_APP_LINK, ROUTE_MODULE_LINK, viaApp, canConnect, ownVPN, routeVPN, setVia, connectFooter, howSteps } from "../core/installroute.js"; // F447
 import { quietCheckDue, quietCheckAllowed, markQuietCheck } from "../core/installroute.js"; // F410b
 import { onCellular, cellularCheck, connectRefused } from "../core/installroute.js"; // B428a
 import { RESTORE_VPN, restoreShown, restoreFooter, setRestoreVPN } from "../core/installroute.js"; // F412
@@ -158,7 +158,7 @@ export function installationGroups(choice, st, { pick = () => {}, test = () => {
 // the status, red, and its action is Fix.
 export function localGroups(st, { reading = false, pairChecking = false, test = () => {}, testing = false, failure = null, fix = () => {}, fixing = false, late = false,
   checkNow = () => {}, forget = () => {}, setUp = () => goTo("pair"), cellular = "ask", setCellular = () => {}, shortcut = false, adding = false, addAgain = () => {}, remember = () => {}, remembering = false,
-  connect = () => {}, connecting = null, openApp = () => openVPNApp() } = {}) {
+  connect = () => {}, connecting = null, openApp = () => openVPNApp(), openModule = () => openVPNApp(undefined, ROUTE_MODULE_LINK) } = {}) {
   const howGroup = { rows: [{ label: "How It Works", icon: rowIcon("help"), href: route("how") }] };
   // A profile without Network Extensions on a shell that has no LocalDevVPN: nothing to set up, and the page says so
   if (st && !reading && !late && !canConnect(st)) {
@@ -180,13 +180,13 @@ export function localGroups(st, { reading = false, pairChecking = false, test = 
     groups.push({ key: "via", header: CONNECT_THROUGH, footer: connectFooter({ vpn: { via } }), rows: [
       row("builtin", BUILTIN_VPN, own ? "Built in, turns on by itself" : "Needs Network Extensions", "cellular",
         own ? { onClick: () => connect("builtin") } : { dim: true, detail: "Missing" }),
-      row("app", VPN_APP, "Free app on the App Store", "testConnection", { onClick: () => connect("app") }),
+      row("app", ROUTE_APP, "Free app on the App Store", "testConnection", { onClick: () => connect("app") }),
     ] });
   }
   if (st && !iphoneSetUp(st)) {
     // F447: the setup of the way in chosen (a new choice draws its own steps)
     groups.push({ key: `setup-${viaApp(st) ? "app" : "builtin"}`, header: "Set Up", rows: setupSteps(st).map((p) => ({ label: p.label, subtitle: p.subtitle, icon: rowIcon(STEP_ICON[p.key]),
-      ...(p.done ? { checked: true } : p.app ? { onClick: openApp, chevron: true } : p.next ? { onClick: p.key === "pair" ? setUp : test, chevron: true } : {}) })), footer: SETUP_FOOTER });
+      ...(p.done ? { checked: true } : p.app ? { onClick: openApp, chevron: true } : p.module ? { onClick: openModule, chevron: true } : p.next ? { onClick: p.key === "pair" ? setUp : test, chevron: true } : {}) })), footer: SETUP_FOOTER });
   }
   // F412: not in the row's content: a repaint keeps the row, so the knob slides (syncRestore sets it)
   // F420: what is left to do, with its row; nothing left: remembering again, a group of its own
@@ -220,12 +220,13 @@ function syncRestore(page, on) {
   const sw = page.querySelector?.(".restore-vpn .switch");
   if (sw && sw.getAttribute("aria-checked") !== String(on)) sw.setAttribute("aria-checked", String(on));
 }
-const STEP_ICON = { pair: "pairPhone", allow: "cellular", app: "cellular", test: "testConnection" };
+const STEP_ICON = { pair: "pairPhone", allow: "cellular", app: "cellular", module: "cellular", test: "testConnection" };
 // F447: Connect Through's header, and step 2's tap through LocalDevVPN: its App Store page (Open there once it's installed)
 const CONNECT_THROUGH = "Connect Through";
-export async function openVPNApp(native = nativeBridge()) {
-  try { if ((await native?.call?.("app.openURL", { url: VPN_APP_LINK }))?.opened === true) return true; } catch { /* an older shell */ }
-  try { globalThis.open?.(VPN_APP_LINK, "_blank", "noopener"); } catch { /* nowhere to open it */ }
+// F521: Clash's App Store page, or (url) its clash://install-module link to our loopback module
+export async function openVPNApp(native = nativeBridge(), url = ROUTE_APP_LINK) {
+  try { if ((await native?.call?.("app.openURL", { url }))?.opened === true) return true; } catch { /* an older shell */ }
+  try { globalThis.open?.(url, "_blank", "noopener"); } catch { /* nowhere to open it */ }
   return false;
 }
 // The status cell's tile and the action's dimming on the drawn rows (as mainPage's).

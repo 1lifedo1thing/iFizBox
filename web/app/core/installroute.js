@@ -33,22 +33,28 @@ export const NO_VPN = {
 // ---- F447: Connect Through: the built-in VPN, or LocalDevVPN (free on the App Store), whose own loopback VPN reaches
 // this iPhone the same way. The shell keeps the choice (vpn.setVia) and says the one in use as vpn.via ("builtin" or
 // "app"); a profile without Network Extensions (a free Apple ID) has LocalDevVPN only. An older shell says no `via`.
+// F521: LocalDevVPN left the App Store. The way in is now Clash (free) with a loopback module we host: it hands packets for
+// 10.7.0.1 back to the phone. LocalDevVPN does the same job for anyone who already has it (VPN_APP, kept for Phone Setup).
 export const VPN_APP = "LocalDevVPN";
 export const VPN_APP_LINK = "https://apps.apple.com/app/id6755608044";
+export const ROUTE_APP = "Clash";
+export const ROUTE_APP_LINK = "https://apps.apple.com/app/id6794257189";
+export const ROUTE_MODULE_URL = `https://${DOMAIN}/clash-loopback.sgmodule`;
+export const ROUTE_MODULE_LINK = `clash://install-module?url=${ROUTE_MODULE_URL}`;
 export const viaApp = (st) => st?.vpn?.via === "app";
 // This iPhone can connect at all: through the built-in VPN or through LocalDevVPN
 export const canConnect = (st) => builtinVPN(st) || viaApp(st);
 // The built-in VPN is the way in: its own branches (another VPN taken off, Restore My VPN, On Cellular's wait)
 export const ownVPN = (st) => builtinVPN(st) && !viaApp(st);
 // The way in by name, for the texts
-export const routeVPN = (st) => (viaApp(st) ? VPN_APP : BUILTIN_VPN);
+export const routeVPN = (st) => (viaApp(st) ? ROUTE_APP : BUILTIN_VPN);
 export const setVia = (native, via) => native.call("vpn.setVia", { via: via === "app" ? "app" : "builtin" });
 // LocalDevVPN is off when a connect needs it (the shell's vpn_app_off): Fix checks again once it's on
-export const APP_OFF = { title: `Turn On ${VPN_APP}`, again: false, fix: "check", button: FIX,
-  message: `${VPN_APP} is off, so nothing can reach this iPhone. Open it, tap Connect, then try again.`,
-  short: `${VPN_APP} is off. Turn it on first.` };
+export const APP_OFF = { title: `Turn On ${ROUTE_APP}`, again: false, fix: "check", button: FIX,
+  message: `${ROUTE_APP} is off, so nothing can reach this iPhone. Open it, tap Start, then try again. (With ${VPN_APP}, tap Connect.)`,
+  short: `${ROUTE_APP} is off. Turn it on first.` };
 export function connectFooter(st) {
-  return viaApp(st) ? `Turn ${VPN_APP} on before each install. Works with a free Apple ID.` : `${NAME} turns its VPN on for each install and off after.`;
+  return viaApp(st) ? `Turn ${ROUTE_APP} on before each install. Works with a free Apple ID. Already have ${VPN_APP}? It works the same.` : `${NAME} turns its VPN on for each install and off after.`;
 }
 // This iPhone is set up: paired, and the way in tested once (vpn.test). Using it waits for that.
 export const iphoneSetUp = (st) => Boolean(st?.paired) && canConnect(st) && Boolean(st.vpn.tested);
@@ -98,8 +104,9 @@ export function setupSteps(st) {
   const test = { done: paired && tested, next: paired && !tested };
   if (viaApp(st)) return [
     { key: "pair", label: "1. Pair This iPhone", subtitle: pairState(st) === "file" ? "Import a pairing file from a computer" : "Type a 6-digit code in Settings", done: paired, next: !paired },
-    { key: "app", label: `2. Turn On ${VPN_APP}`, subtitle: "Free on the App Store. Open it, tap Connect.", done: paired && tested, next: !(paired && tested), app: true },
-    { key: "test", label: "3. Test Connection", subtitle: `With ${VPN_APP} on`, ...test },
+    { key: "app", label: `2. Get ${ROUTE_APP}`, subtitle: "Free on the App Store", done: paired && tested, next: !(paired && tested), app: true },
+    { key: "module", label: "3. Add the Loopback Module", subtitle: `Opens ${ROUTE_APP}. Tap Add, then Start.`, done: paired && tested, next: !(paired && tested), module: true },
+    { key: "test", label: "4. Test Connection", subtitle: `With ${ROUTE_APP} on`, ...test },
   ];
   return [
     { key: "pair", label: "1. Pair This iPhone", subtitle: pairState(st) === "file" ? "Import a pairing file from a computer" : "Type a 6-digit code in Settings", done: paired, next: !paired },
@@ -111,7 +118,7 @@ export function setupSteps(st) {
 // (routeFailure) counts only while paired; `running`: a check, test or Fix runs; `late`: idevice.status didn't answer.
 export function iphoneStatus(st, { reading = false, running = false, late = false, failure = null } = {}) {
   const action = !st ? "check" : !st.paired ? "start" : failure ? "fix" : !st.vpn?.tested ? "test" : "check";
-  if (running) return { state: "checking", title: CHECKING.title, subtitle: viaApp(st) ? `Reaching this iPhone through ${VPN_APP}.` : "Turning on the VPN and reaching this iPhone.", tone: "wait", action, busy: true };
+  if (running) return { state: "checking", title: CHECKING.title, subtitle: viaApp(st) ? `Reaching this iPhone through ${ROUTE_APP}.` : "Turning on the VPN and reaching this iPhone.", tone: "wait", action, busy: true };
   if (late) return { state: "late", title: "Not Responding", subtitle: "This iPhone didn't answer.", tone: "warn", red: true, action: "check" };
   if (reading || !st) return { state: "checking", title: CHECKING.title, subtitle: CHECKING.subtitle, tone: "wait", action: "check", dim: true };
   if (!st.paired) return { state: "setup", title: "Not Set Up", subtitle: "Installs straight onto this iPhone, with no server and no popups.", tone: "warn", action };
@@ -138,13 +145,13 @@ export const HOW_STEPS = [
 // F447: through LocalDevVPN nothing turns on or off: the person keeps it on.
 export const HOW_STEPS_APP = [
   HOW_STEPS[0], HOW_STEPS[1],
-  { label: `3. ${VPN_APP} On`, subtitle: "Turn it on first: open it and tap Connect." },
-  { label: "4. Install", subtitle: `Copied straight to iOS through ${VPN_APP}.` },
+  { label: `3. ${ROUTE_APP} On`, subtitle: "Turn it on first: open it and tap Start." },
+  { label: "4. Install", subtitle: `Copied straight to iOS through ${ROUTE_APP}.` },
 ];
 export const howSteps = (st) => (viaApp(st) ? HOW_STEPS_APP : HOW_STEPS);
 // vpn.test's answer, or its error, as the alert's words. F447: `r.via` "app": the test went through LocalDevVPN.
 export function vpnTestResult(r, err = null) {
-  if (r?.ok && r.via === "app") return { title: "Connected", message: `${NAME} reached this iPhone through ${VPN_APP}${r.ms ? ` in ${r.ms} ms` : ""}.` };
+  if (r?.ok && r.via === "app") return { title: "Connected", message: `${NAME} reached this iPhone through ${ROUTE_APP}${r.ms ? ` in ${r.ms} ms` : ""}.` };
   if (r?.ok) return { title: "Connected", message: `${BUILTIN_VPN} reached this iPhone${r.ms ? ` in ${r.ms} ms` : ""}, then turned off again.` };
   const raw = String(err?.message ?? err ?? "");
   if (/^vpn_app_off:/.test(raw) || err?.code === "vpn_app_off") return { title: APP_OFF.title, message: APP_OFF.message };

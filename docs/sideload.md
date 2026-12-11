@@ -187,7 +187,7 @@ Signing Server in palera.in's place (below).
 library. The app talks to the phone's own lockdownd as if it were a computer on USB:
 
 - **Setup, once:** a pairing file (`pairingFile.plist`) made on a computer (the computer setup writes one; so do jitterbugpair, iloader or
-  idevice's tools) and handed to the app: taken from Documents at launch, or imported, plus a loopback VPN, so the device is reachable at `10.7.0.1` (Feather uses the App Store app LocalDevVPN for that; iFizBox runs its own or uses LocalDevVPN (Connect Through), below). Feather keeps a lockdown heartbeat alive in the background. iOS 17.4+ uses
+  idevice's tools) and handed to the app: taken from Documents at launch, or imported, plus a loopback VPN, so the device is reachable at `10.7.0.1` (Feather uses the App Store app LocalDevVPN for that; iFizBox runs its own or uses Clash (Connect Through), below). Feather keeps a lockdown heartbeat alive in the background. iOS 17.4+ uses
   the RSD/RemotePairing tunnel (`tunnel_create_rppairing`); older versions use plain TCP lockdown.
 - **Install:** AFC writes the IPA to `PublicStaging/`, then `installation_proxy_install_with_callback` asks
   installd to install it, with real progress callbacks. It can update the app itself (`suspend:` in the call).
@@ -272,9 +272,8 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   connection (iFizBox reconnects instead), a cancel, or a refusal about the IPA or the phone (other App ID, iOS too old,
   device family, architecture, extraction). Not known: whether iOS refuses a Developer package with Developer Mode off,
   or an enterprise-signed IPA. Choosing This iPhone
-  opens its page (`installation/iphone`): the status, then Connect Through (iFizBox VPN or LocalDevVPN, the one in use
-  marked), then Set Up (1. Pair This iPhone, 2. Allow iFizBox VPN, or through LocalDevVPN 2. Turn On LocalDevVPN, 3. Test
-  Connection, the done ones checked) until it's set up, then How It Works. The status says Checking… until `idevice.status` answers;
+  opens its page (`installation/iphone`): the status, then Connect Through (iFizBox VPN or Clash, the one in use
+  marked), then Set Up (1. Pair This iPhone, 2. Allow iFizBox VPN, or through Clash 2. Get Clash, 3. Add the Loopback Module, 4. Test Connection, the done ones checked) until it's set up, then How It Works. The status says Checking… until `idevice.status` answers;
   a failed or late answer says Not Responding. Pair This
   iPhone opens `installation/pair`, a page that runs by itself: one sentence on what it gives, then on iOS 27 pairing
   starts on its own, the 6-digit code big at the top and where to type it, a short line a step with a ringed screenshot
@@ -516,12 +515,13 @@ own and deletes the file, so no second pairing is needed. Until the app is next 
 can show Pairing Lost (Fix).
 
 **Free Apple ID without a computer**: a free profile has no packet tunnel, so the built-in VPN can't start on it.
-This iPhone connects through LocalDevVPN instead (a free app, not ours, no longer on the App Store: only an iPhone
-that already has it), which the person turns on by hand before each install, so the free profile needs no Network
-Extensions. The same job works with the free App Store app Clash - Rule Based Proxy plus BariStore's loopback module
-(a rule that hands packets for 10.7.0.1 back to the phone): on the iPhone 15 Pro, iOS 27.0.1, with LocalDevVPN off,
-the RemotePairing service answers the handshake through it and a session lists the installed apps. The app and the
-setup command do not offer it yet. The phone's own Wi-Fi address and 127.0.0.1 do not work: the service resets
+This iPhone connects through **Clash - Rule Based Proxy**, a free App Store app (App Store ID 6794257189), set up once:
+Pair This iPhone, Get Clash, Add the Loopback Module (it opens `clash://install-module?url=https://ifizbox.com/clash-loopback.sgmodule`,
+then tap Add and Start in Clash), Test Connection. The module routes 10.7.0.1/32 into the
+tunnel and rewrites 10.7.0.1 back to the phone, so the free profile needs no Network Extensions. LocalDevVPN, which uses the same
+address, works the same way for someone who already has it; it is no longer on the App Store. On the iPhone 15 Pro, iOS 27.0.1,
+the RemotePairing service answers the handshake through Clash with the module added, and a session lists the installed apps.
+The app's This iPhone page offers Clash; the setup command does not yet. The phone's own Wi-Fi address and 127.0.0.1 do not work: the service resets
 connections that start on the phone. Measured on an iPhone 15 Pro
 (iOS 27.0.1): LocalDevVPN's Device IP is 10.7.0.1/32, the address the app already uses, its Tunnel IP 10.7.1.1/32,
 and iOS asks once to add its VPN configuration. Through it, Test Connection, an install and a re-sign each connect
