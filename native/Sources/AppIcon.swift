@@ -238,8 +238,8 @@ enum OwnIcons {
         }
     }
 
-    static func add(_ data: Data, crop: [String: Double], label: String, sash: Bool = false) throws -> String {
-        guard let plain = cropped(data, crop: crop, px: 1024), let out = sash ? sashed(plain) : plain else {
+    static func add(_ data: Data, crop: [String: Double], label: String, sash: Bool = false, era: String = "ios6") throws -> String {
+        guard let plain = cropped(data, crop: crop, px: 1024), let out = sash ? sashed(plain, era: era) : plain else {
             throw BridgeError("bad_image", "The picture couldn't be read.")
         }
         lock.lock(); defer { lock.unlock() }
@@ -263,8 +263,12 @@ enum OwnIcons {
     // F329a: a 1024 px picture with the LITE sash over it (the bundle's web/icons/sash-lite.png); nil when either
     // can't be read.
     static let sashFile = Bundle.main.bundlePath + "/web/icons/sash-lite.png"
-    static func sashed(_ png: Data) -> Data? {
-        guard let image = UIImage(data: png), let sash = UIImage(contentsOfFile: sashFile) else { return nil }
+    // F527: each era has its own sash (sash-lite-<era>.png); iOS 6 and anything unknown take sash-lite.png
+    static func sashPath(era: String) -> String {
+        ["ios7", "ios13", "ios26"].contains(era) ? Bundle.main.bundlePath + "/web/icons/sash-lite-\(era).png" : sashFile
+    }
+    static func sashed(_ png: Data, era: String = "ios6") -> Data? {
+        guard let image = UIImage(data: png), let sash = UIImage(contentsOfFile: sashPath(era: era)) else { return nil }
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         f.opaque = true
@@ -299,7 +303,8 @@ enum OwnIcons {
                 }
                 let crop = raw.compactMapValues { ($0 as? NSNumber)?.doubleValue }
                 let name = try add(d, crop: crop, label: c.params["label"] as? String ?? "",
-                                   sash: AppMode.current == .sideload && c.params["sash"] as? Bool == true)
+                                   sash: AppMode.current == .sideload && c.params["sash"] as? Bool == true,
+                                   era: c.params["era"] as? String ?? "ios6")
                 return ["name": name, "icons": list()]
             }
         }
