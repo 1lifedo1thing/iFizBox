@@ -205,7 +205,7 @@ const HOME_TILES = {
 };
 
 // The tab bar's glyphs: masks over the tab's fill (ios6.css .tab-icon::before), reaching CSS as the `--glyph` token
-// of `.tab[data-tab="<tab>"]`. Drawn with agy (F525): bold filled silhouettes in iOS 6's tab-icon weight. ios6.css holds them as tabGlyphTokens("ios6") prints them (rowicons.test.js).
+// of `.tab[data-tab="<tab>"]`. Bold filled silhouettes in the weight of iOS 6's own tab icons. ios6.css holds them as tabGlyphTokens("ios6") prints them (rowicons.test.js).
 const TAB_GLYPHS = {
   home: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><path d='M13.3 2.8 Q14 2.15 14.7 2.8 L18.5 6.09 V4.6 Q18.5 4 19.1 4 H21.4 Q22 4 22 4.6 V9.11 L26.2 12.74 Q26.8 13.3 26.25 14.0 L25.65 14.7 Q25.2 15.2 24.55 14.7 L23.5 13.8 V23.5 Q23.5 25 22 25 H17.25 V17.5 Q17.25 16 15.75 16 H12.25 Q10.75 16 10.75 17.5 V25 H6 Q4.5 25 4.5 23.5 V13.8 L3.45 14.7 Q2.8 15.2 2.35 14.7 L1.75 14.0 Q1.2 13.3 1.8 12.74Z'/></svg>",
   sources: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><path fill-rule='evenodd' d='M3.78 6.7 Q3.92 6.0 4.65 6.0 H5.55 Q6.25 6.0 6.1 6.7 L4.8 13.5 H23.2 L21.9 6.7 Q21.75 6.0 22.45 6.0 H23.35 Q24.08 6.0 24.22 6.7 L25.5 13.5 V23 Q25.5 25 23.5 25 H4.5 Q2.5 25 2.5 23 V13.5Z M10.75 18 H17.25 A1.25 1.25 0 0 1 17.25 20.5 H10.75 A1.25 1.25 0 0 1 10.75 18Z'/><path d='M7.8 9.3 H14.8 L15.7 7.8 H20.1 Q20.8 7.8 20.8 8.5 V11.8 H7.2 V9.9 Q7.2 9.3 7.8 9.3Z'/><path d='M8.7 2.6 H13.0 L13.9 3.9 H19.4 Q20.0 3.9 20.0 4.5 V6.2 H8.0 V3.3 Q8.0 2.6 8.7 2.6Z'/></svg>",

@@ -245,7 +245,7 @@ body { color: var(--text); background: #000; }
   --tab-text: #a8a8a8;
   --tab-text-active: #fff;
   /* The chosen tab's spotlight: the 4S's UIButtonBarSelectedIndicator, #b9b9b9 at 20% with 3pt corners whose
-     outer pixel fades (a 1px soft edge, no dark rim: over the bar it reads white at ~14.5%, as the 4S shows). */
+     outer pixel fades (a faint .5px inner edge stands in for that fade; over the bar it reads white at ~14.5%, as on the 4S). */
   --tab-active: rgba(185,185,185,.2);
   --tab-active-edge: inset 0 0 .5px rgba(0,0,0,.2);
   --tab-icon: linear-gradient(#9d9d9d, #595959); /* "icon (off)": a grey gradient through the glyph */
