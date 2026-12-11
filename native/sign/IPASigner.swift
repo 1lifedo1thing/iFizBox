@@ -352,8 +352,17 @@ final class IPASigner {
         // an app that lost its data can be read from Console Logs
         var sharedFix = false // B425: the app's notification extensions get the group fix too
         let signedBefore = files[appDir + GroupFix.configPath] != nil // B413: before the fix goes in below
+        // F515: the app's own keychain groups (LiveContainer's shared ones) move under the profile's team
+        var ownKeychain: [String] = []
+        if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil,
+           let o = Inspect.entitlements(try contents(appDir + exe, files, zip)) {
+            ownKeychain = (o["keychain-access-groups"] as? [Any] ?? []).compactMap { $0 as? String }
+        }
         let appEnts = profile.entitlements(for: entID, keptID: keep ? newID : nil)
         log(Profile.keychainLine(appEnts))
+        let keptOwn = profile.entitlements(for: entID, keptID: keep ? newID : nil, ownGroups: ownKeychain)["keychain-access-groups"] as? [String] ?? []
+        let ownKept = keptOwn.filter { !(appEnts["keychain-access-groups"] as? [String] ?? []).contains($0) }
+        if !ownKept.isEmpty { log("Keychain: the app's own groups kept: \(ownKept.joined(separator: ", "))") }
         if oldID == SignOptions.selfBundleID {
             log(GroupFix.logLine(nil, none: "\(Brand.name)'s own IPA"))
         } else if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil {
@@ -470,7 +479,8 @@ final class IPASigner {
                     } catch { log("No group fix in \(name): its executable couldn't take it") }
                 }
                 let ownID = own[dir]?.appID ?? (keep || id == newID ? entID : id)
-                var ents = isApp ? signing.entitlements(for: ownID, keptID: keep ? newID : nil, dataProtection: dataProtection) : nil
+                var ents = isApp ? signing.entitlements(for: ownID, keptID: keep ? newID : nil, dataProtection: dataProtection,
+                                                          ownGroups: dir == appDir ? ownKeychain : []) : nil
                 if own[dir] != nil, let e = ents { // F463c: it shares the app's keychain
                     ents = FreeAppID.sharingKeychain(e, appGroup: "\(profile.team).\(entID)", allowed: signing.entitlements["keychain-access-groups"])
                 }
