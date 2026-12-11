@@ -186,7 +186,7 @@ test("profile rules") {
     let e = p.entitlements(for: "dev.ifizbox.fixture")
     check(e["application-identifier"] as? String == "\(team).dev.ifizbox.fixture", "application-identifier")
     check(e["keychain-access-groups"] as? [String] == ["\(team).dev.ifizbox.fixture"], "keychain group narrowed")
-    check(e["get-task-allow"].flatMap(plistBool) == false, "never debuggable")
+    check(e["get-task-allow"].flatMap(plistBool) == true, "get-task-allow as the Development profile has it")
     // a free Apple ID's profile (Xcode's team profile) keeps get-task-allow as it allows: iOS refuses false there
     func plistProfile(_ name: String, gta: Bool, local: Bool = false) throws -> Profile {
         let xml = """
@@ -201,7 +201,8 @@ test("profile rules") {
     check(free.isTeamProfile && free.entitlements(for: "com.x.\(team)")["get-task-allow"].flatMap(plistBool) == true, "team profile: debuggable as allowed")
     check(try plistProfile("iOS Team Provisioning Profile: com.x", gta: false).entitlements(for: "com.x")["get-task-allow"].flatMap(plistBool) == false, "team profile that doesn't allow it")
     check(try plistProfile("Mine", gta: true, local: true).entitlements(for: "com.x")["get-task-allow"].flatMap(plistBool) == true, "LocalProvision counts as a team profile")
-    check(try plistProfile("My Development Profile", gta: true).entitlements(for: "com.x")["get-task-allow"].flatMap(plistBool) == false, "other development profiles: never debuggable")
+    check(try plistProfile("My Development Profile", gta: true).entitlements(for: "com.x")["get-task-allow"].flatMap(plistBool) == true, "other development profiles keep get-task-allow true (iOS refuses false, 0xe8008015)")
+    check(try plistProfile("My Ad Hoc Profile", gta: false).entitlements(for: "com.x")["get-task-allow"].flatMap(plistBool) == false, "ad hoc profile stays not debuggable")
     // B475: a free Apple ID's profile is a 7-day team profile; a paid team's lasts a year, other profiles never count
     func datedProfile(_ name: String, days: Int) throws -> Profile {
         let xml = """
@@ -351,7 +352,7 @@ test("sign with an explicit profile, bundle ID kept") {
         // B227: the app's own keychain group first (one App ID signs every app), the App ID's after
         check(e?["keychain-access-groups"] as? [String] == ["\(team).dev.ifizbox.fixture", "\(team).com.me.fixture"],
               "\(what): keychain group \(String(describing: e?["keychain-access-groups"]))")
-        check(e?["get-task-allow"].flatMap(plistBool) == false, "\(what): not debuggable")
+        check(e?["get-task-allow"].flatMap(plistBool) == true, "\(what): get-task-allow as the Development profile has it")
     }
     // a prefix wildcard narrows the App ID in the entitlements, Info.plist still keeps the app's
     let pre = try Profile(try fixture("profile-prefix.mobileprovision"))

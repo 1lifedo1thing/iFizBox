@@ -91,10 +91,11 @@ struct Profile {
                 e["keychain-access-groups"] = Profile.keychainGroups(e["keychain-access-groups"], team: t, bundleID: bundleID, keptID: keptID ?? bundleID, ownGroups: ownGroups)
             }
         }
-        // Never debuggable, except under Xcode's team profiles (a free Apple ID's are always one): iOS refuses an app
-        // signed with one and get-task-allow false ("integrity could not be verified"), so it keeps what the profile
-        // allows, as the website's free route does (web/app/core/freeroute.js freeEntitlements).
-        e["get-task-allow"] = isTeamProfile && entitlements["get-task-allow"].flatMap(plistBool) == true
+        // Keeps what the profile allows, for every profile kind (true for Development, false for Ad Hoc and
+        // Distribution): iOS refuses an app signed under a Development profile with get-task-allow false
+        // (0xe8008015; "integrity could not be verified" on a free Apple ID), as the website's free route does
+        // (web/app/core/freeroute.js freeEntitlements).
+        e["get-task-allow"] = entitlements["get-task-allow"].flatMap(plistBool) == true
         return e
     }
 

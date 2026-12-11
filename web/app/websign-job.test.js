@@ -62,7 +62,7 @@ test("signs: unzips, reads the app, passes zsign the certificate, profile, narro
     "-e", "/w/ents.plist", "/w/app/Payload/Delta.app"]);
   const ents = parsePlist(text(seen.files.get("/w/ents.plist")));
   assert.equal(ents["application-identifier"], "TESTTEAM42.io.github.x.delta");
-  assert.equal(ents["get-task-allow"], false);
+  assert.equal(ents["get-task-allow"], true);
   assert.deepEqual([...seen.files.get("/w/key.p12")], [...P12]);
   assert.equal(r.bundleId, "io.github.x.delta");
   assert.equal(r.name, "Delta");
@@ -201,8 +201,8 @@ test("zsign WebAssembly signs the executable itself: the profile's entitlements 
   };
   await runSignJob(createZsign, { ipa: fx("tiny-ifizbox.ipa"), p12: P12, profile: PROFILE, password: "hunter2" });
   assert.ok(has(exe, "<string>TESTTEAM42.com.ryha.ifizbox</string>"), "application-identifier in the signed executable");
-  assert.ok(has(exe, "<key>get-task-allow</key><false/>"));
-  assert.ok(!has(exe, "<key>get-task-allow</key><true/>") && !has(exe, "application-groups"));
+  assert.ok(has(exe, "<key>get-task-allow</key><true/>"), "get-task-allow as the Development fixture profile has it");
+  assert.ok(!has(exe, "<key>get-task-allow</key><false/>") && !has(exe, "application-groups"));
   const b = Buffer.from(exe), cms = b.indexOf(Buffer.from([0xfa, 0xde, 0x0b, 0x01]));
   assert.ok(cms > 0 && b.readUInt32BE(cms + 4) > 1000, "a real CMS blob, not ad-hoc's empty one");
 });

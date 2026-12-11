@@ -25,7 +25,9 @@ test("the bundle ID an app is signed as", () => {
 
 test("entitlements narrowed to the app, never debuggable", () => {
   const e = appEntitlements({ teamId: "T1", entitlements: { "application-identifier": "T1.*", "keychain-access-groups": ["T1.*"], "get-task-allow": true, "aps-environment": "development" } }, "com.you.delta");
-  assert.deepEqual(e, { "application-identifier": "T1.com.you.delta", "keychain-access-groups": ["T1.com.you.delta"], "get-task-allow": false, "aps-environment": "development" });
+  assert.deepEqual(e, { "application-identifier": "T1.com.you.delta", "keychain-access-groups": ["T1.com.you.delta"], "get-task-allow": true, "aps-environment": "development" });
+  assert.equal(appEntitlements({ teamId: "T1", entitlements: { "get-task-allow": false } }, "a.b")["get-task-allow"], false);
+  assert.equal(appEntitlements({ teamId: "T1", entitlements: {} }, "a.b")["get-task-allow"], false);
   assert.equal(appEntitlements({ entitlements: { "com.apple.developer.team-identifier": "T2" } }, "a.b")["application-identifier"], "T2.a.b");
 });
 

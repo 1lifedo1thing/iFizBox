@@ -40,6 +40,6 @@ test("free: get-task-allow, the app's own keychain group, no push, the identity 
   assert.equal(r.bundleId, BUNDLE_ID);
 });
 
-test("without free the certificate route's entitlements stay: get-task-allow false", { skip: !existsSync(WASM) && "no vendor/zsign" }, async () => {
-  assert.equal((await sign({})).ents["get-task-allow"], false);
+test("without free the certificate route's entitlements stay: get-task-allow as the profile has it", { skip: !existsSync(WASM) && "no vendor/zsign" }, async () => {
+  assert.equal((await sign({})).ents["get-task-allow"], true);
 });
