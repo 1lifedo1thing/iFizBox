@@ -827,3 +827,23 @@ test("B521: drawApps keeps the list scroll position across a redraw", () => {
   const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
   assert.match(src, /const top = scrollerOf\(body\)\?\.scrollTop \?\? 0;[\s\S]*?body\.replaceChildren\(\);[\s\S]*?scroller\.scrollTop = top;/);
 });
+
+// ---- B597: removing a wished package slides its row off; the page is not redrawn ---------------------------------
+import { dropWish } from "./installed.js";
+
+test("B597: dropWish collapses the row, sets the list without a reload, and shows the empty note after the last", async () => {
+  const a = { id: "a" }, b = { id: "b" };
+  const log = [];
+  const view = { rows: [a, b], own: false, list: { collapseItem: async (it) => { log.push("collapse " + it.id); } } };
+  const set = (id) => { log.push("set " + id + (view.own ? " own" : "")); };
+  await dropWish(view, a, "a", { set, empty: () => log.push("empty") });
+  assert.deepEqual(log, ["collapse a", "set a own"], "the slide ends first; the change is ours, so init does not reload");
+  assert.equal(view.own, false);
+  await dropWish(view, b, "b", { set, empty: () => log.push("empty") });
+  assert.deepEqual(log.slice(2), ["collapse b", "set b own", "empty"]);
+});
+
+test("B597: init's wishlist change handler skips a reload for our own removal", () => {
+  const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
+  assert.match(src, /if \(wishView\.body && !wishView\.own\) loadWish\(\)/);
+});

@@ -280,7 +280,7 @@ export function init(ctx) {
   catalog.onLoaded(() => fillRecordPages()); // B417
   // F125/F147: the count on the Wish List button, and the Wish List page, follow the list (the package page's sheet, a Delete).
   browse.wishlist().onChange(() => {
-    if (wishView.body) loadWish();
+    if (wishView.body && !wishView.own) loadWish(); // B597: our own removal slid the row off already
     updateWishButton();
   });
   // F134: Settings > Signing > Show Expiry Dates puts the pills back or takes them away.
@@ -1986,7 +1986,7 @@ export function bulkHud(factory, { verb, name, i, n }) {
 
 // ---- F125: the Wish List page --------------------------------------------------------------------------------
 
-const wishView = { body: null, route: null, list: null, seq: 0, editing: false, swipe: null };
+const wishView = { body: null, route: null, list: null, seq: 0, editing: false, swipe: null, rows: [], own: false };
 
 // The wished packages the sources carry, as a plain package list; installed ones drop off the list for good (as
 // browse.js renderWishlist, F102).
@@ -2005,6 +2005,7 @@ async function loadWish() {
     return;
   }
   if (seq !== wishView.seq) return;
+  wishView.rows = rows;
   drawWish(rows);
 }
 
@@ -2105,8 +2106,17 @@ function setWishEditing(on, button) {
   }
 }
 
-// The row fades, then leaves the list; the page redraws from the list's change (init).
+// B597: the row fades and the rows under it slide up (the list's collapseItem, as the apps list's Delete); the page
+// is not drawn again, so the scroll position stays. Our own change to the list (wishView.own) does not reload it; the
+// empty note shows when the last one goes. `view`, `set` and `empty` are what the page passes in (tests pass fakes).
+export async function dropWish(view, item, id, { set = (i) => browse.wishlist().set(i, false), empty = () => drawWish([]) } = {}) {
+  await view.list?.collapseItem(item);
+  view.rows = view.rows.filter((r) => r !== item);
+  view.own = true;
+  try { set(id); } finally { view.own = false; }
+  if (!view.rows.some((r) => r.id)) empty();
+}
+
 function removeWish(row, id) {
-  row.classList.add("removing");
-  setTimeout(() => browse.wishlist().set(id, false), 250);
+  dropWish(wishView, row._item, id);
 }
