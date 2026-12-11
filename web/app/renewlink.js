@@ -1,6 +1,6 @@
 // F517: ifizbox://renew. When iFizBox runs as a guest of its host (LiveContainer), the link re-signs and reinstalls the
 // host with a fresh profile, so a Shortcuts Personal Automation opening
-// livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app&open-url=<encoded ifizbox://renew> renews it weekly.
+// livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app&open-url=<base64 of ifizbox://renew, aWZpemJveDovL3JlbmV3> renews it weekly.
 // No alert. installd ends the host during the install, so the install call never returns: the app list is read
 // again until the host's signature is newer. Skipped with a notice (the HUD, not an alert) when pairing or the route is missing.
 //   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"

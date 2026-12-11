@@ -28,7 +28,7 @@ returns the packages it installed.
 - **Back up before a re-jailbreak.** Export My Packages; Save File to iCloud Drive. After the re-jailbreak (or on a new
   phone): Get File; Restore My Packages. Packages no source has any more are listed, not installed.
 - **Renew LiveContainer weekly (sideload app inside LiveContainer).** Automation → Time of Day (weekly) → Run Immediately.
-  Action: Open URL `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=ifizbox%3A%2F%2Frenew`.
+  Action: Open URL `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=aWZpemJveDovL3JlbmV3` (the base64 form of `ifizbox://renew`: LiveContainer does not deliver the percent-encoded one to the guest).
   iFizBox, running as a guest, re-signs and reinstalls LiveContainer with a fresh profile, with no alert. The install call
   never returns (installd ends LiveContainer), so iFizBox waits and checks the app list again. It needs This iPhone paired
   and set up (Installation & Signing); otherwise it shows a short notice and does nothing.
