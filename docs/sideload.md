@@ -516,13 +516,8 @@ own and deletes the file, so no second pairing is needed. Until the app is next 
 can show Pairing Lost (Fix).
 
 **Free Apple ID without a computer**: a free profile has no packet tunnel, so the built-in VPN can't start on it.
-This iPhone connects through LocalDevVPN instead (a free app, not ours, no longer on the App Store: only an iPhone
-that already has it), which the person turns on by hand before each install, so the free profile needs no Network
-Extensions. The same job works with the free App Store app Clash - Rule Based Proxy plus BariStore's loopback module
-(a rule that hands packets for 10.7.0.1 back to the phone): on the iPhone 15 Pro, iOS 27.0.1, with LocalDevVPN off,
-the RemotePairing service answers the handshake through it and a session lists the installed apps. The app and the
-setup command do not offer it yet. The phone's own Wi-Fi address and 127.0.0.1 do not work: the service resets
-connections that start on the phone. Measured on an iPhone 15 Pro
+This iPhone connects through LocalDevVPN instead (a free app on the App Store, not ours), which the person turns on
+by hand before each install, so the free profile needs no Network Extensions. Measured on an iPhone 15 Pro
 (iOS 27.0.1): LocalDevVPN's Device IP is 10.7.0.1/32, the address the app already uses, its Tunnel IP 10.7.1.1/32,
 and iOS asks once to add its VPN configuration. Through it, Test Connection, an install and a re-sign each connect
 over RemotePairing in under a second, with nothing of iFizBox's VPN on. Pairing after a Computer Install: on iOS 27,
@@ -538,6 +533,23 @@ still brings in a file made another way. With no computer, Phone Setup does the 
 installApplication:withOptions:error:`, as AppSync's `appinst` does (`native/helper/README.md`). It needs AppSync
 Unified; when the binary has no `application-identifier`, the helper fakesigns the app with `ldid` first. No
 TrollStore hand-off.
+
+## LiveContainer as a host (free Apple ID)
+
+Measured on an iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0's release IPA, signed with a free profile: bundle ID
+`com.kdt.livecontainer.<TEAM>`; entitlements application-identifier, team-identifier, get-task-allow, and keychain groups
+`<TEAM>.com.kdt.livecontainer.shared` plus `<TEAM>.com.kdt.livecontainer.shared.1` to `.shared.127`; its three extensions
+removed. Trust the developer once in Settings > General > VPN & Device Management. `livecontainer://certificate?cert=&password=`
+gives it the certificate.
+
+The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer Mode then lists "Pair with iFizBox"),
+verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried). Re-signing LiveContainer from the guest installs the new copy and
+the guest's files stay, but installd ends LiveContainer during that install. The re-sign also drops LiveContainer's shared
+keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
+
+A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
+not. A guest gets no share sheet entry. LiveContainer itself still has to reach the phone by another route first: iOS 27
+refuses a free-profile app from itms-services.
 
 ## Not verified
 
@@ -568,3 +580,11 @@ From reading code, not from a phone:
   (Settings > Installation & Signing > This iPhone) was checked against the app's source, not on a screen, and no
   setup run of the current command on a pre-27 phone has been made, so the printed words are untested there: the iFizBox words were checked only by the command's unit tests. Whether the computer's record connects
   over loopback on iOS 17.4 to 26 is not known.
+- `livecontainer://install?url=` for a guest install by URL: a guest was installed through the file picker.
+- LiveContainer signed by the website's own signer: it was signed with zsign on a desktop, with the same entitlements.
+- The unmodified LiveContainer IPA signed by the app's signer (healthkit and other entitlements the free profile lacks;
+  extensions via removeExtensions).
+- A renewal with a fresh profile: the re-sign reused the same profile and expiry.
+- Share sheet and Home Screen Quick Actions for a guest, and notifications.
+- Behaviour on iOS before 27.
+- The in-guest Free Apple ID setup: the free certificate and profile were imported by hand.
