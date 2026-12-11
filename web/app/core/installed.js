@@ -751,4 +751,8 @@ export function wishManageSummary(rows, selected) {
   return `${n} selected · ${all.length === 1 ? "1 package" : `${all.length} packages`}`;
 }
 
-export const wishManageToolbar = (n) => [{ kind: "delete", label: n > 0 ? `Delete (${n})` : "Delete", disabled: !n }];
+// F530: Install (where a queue exists: `install`) beside Delete.
+export const wishManageToolbar = (n, { install = false } = {}) => [
+  ...(install ? [{ kind: "install", label: n > 0 ? `Install (${n})` : "Install", disabled: !n }] : []),
+  { kind: "delete", label: n > 0 ? `Delete (${n})` : "Delete", disabled: !n },
+];
