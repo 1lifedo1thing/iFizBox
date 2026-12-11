@@ -19,13 +19,14 @@ guest keep its Keychain items (certificate, pairing) when the app re-signs LiveC
 
 | Check | Result |
 |---|---|
-| Signed LiveContainer's keychain groups | 128 kept: `TEAM.com.kdt.livecontainer` first, then `.shared` and `.shared.1` to `.shared.127`, all under the profile's team (the original has AAAAA11111.* placeholders). |
+| Signed LiveContainer's keychain groups (read from the first signed copy; the re-signed one was not read again, but the guest result below shows its groups) | 128 kept: `TEAM.com.kdt.livecontainer` first, then `.shared` and `.shared.1` to `.shared.127`, all under the profile's team (the original has AAAAA11111.* placeholders). |
 | After the re-sign, guest's Keychain item | Kept: `signing.status` in the guest still shows serial 37810E9A... |
 | After the re-sign, LiveContainer's certificate | Kept: Settings still shows Remove Certificate. |
-| Control: LiveContainer signed with one group (as 1.4.8 does), installed over | Guest identity is gone (`identity: null`). The certificate stays (LiveContainer keeps it elsewhere). |
+| Control: LiveContainer signed with one group (as 1.4.8 does), installed over | Guest identity is gone (`identity: null`). The certificate stays (where LiveContainer keeps it was not checked). |
 | Control undone: F515 copy installed over again | Guest identity is back, same serial: the items stay in the Keychain, only the groups decide who sees them. |
 
-So F515 fixes it for the guest's Keychain items. The pairing was not tried (see below), but it is a Keychain item too.
+So F515 fixes it for a guest's Keychain items (the signing identity). The pairing was not tried (see below): I expect it
+to behave the same, but that is a guess.
 
 ## What broke / differs
 
@@ -48,8 +49,9 @@ The phone lock is released. A stale Apple ID "verification code" alert on the ph
 
 ## Not verified
 
-- A real free Apple ID profile (7-day, 2FA): a stand-in was used, see above. Same keychain-groups rule applies, but the
-  expiry and App ID per app were not exercised.
+- A real free Apple ID profile (7-day, 2FA): a stand-in was used, see above. The stand-in's profile is wildcard
+  `TEAM.*`; a free ID's profile is assumed to cover the groups the same way (not checked), and the 7-day expiry and an
+  App ID per app were not exercised.
 - The pairing record (needs LocalDevVPN and the in-guest pairing, as in R123): only a signing identity was checked.
 - The in-app Re-sign install route (installd ends LiveContainer): I installed by USB, with the app's own signed file.
 - Whether the groupfix dylib at run time strips the guest's groups: the guest kept its item, so not in this path.
