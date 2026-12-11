@@ -1743,11 +1743,13 @@ function syncManage(appView = latest.apps) {
   if (!show && !manageBar.toolbar) return;
   const t = manageToolbarEl();
   if (show) {
-    const specs = wish ? wishManageToolbar(wishPicked(appView).length) : manageToolbar(manageCounts(appView.manageRows, appView.selected));
-    t.buttons.resign.hidden = t.buttons.update.hidden = wish;
+    const specs = wish ? wishManageToolbar(wishPicked(appView).length, { install: wishCanInstall() }) : manageToolbar(manageCounts(appView.manageRows, appView.selected));
+    t.buttons.update.hidden = wish;
+    t.buttons.resign.hidden = wish && !wishCanInstall(); // F530: in the Wish List the blue button is Install
     for (const s of specs) {
-      t.buttons[s.kind].textContent = s.label;
-      t.buttons[s.kind].disabled = s.disabled;
+      const b = t.buttons[wish && s.kind === "install" ? "resign" : s.kind];
+      b.textContent = s.label;
+      b.disabled = s.disabled;
     }
     if (!t.el.isConnected) document.body.append(t.el);
     requestAnimationFrame(() => requestAnimationFrame(() => { if (appView.managing) t.el.classList.add("shown"); }));
@@ -1868,7 +1870,7 @@ export function bulkDeleteSheet(plan) {
 export async function runManage(kind, { view = latest.apps, mode = detectMode(), sheet = showActionSheet, alert = showAlert, run = runManageJobs,
   remove = deleteOne, done = () => { setManaging(false, view); loadAllApps(); },
   keep = () => { syncManage(view); loadAllApps(); }, busy = appQueueBusy } = {}) {
-  if (view === wishView) return kind === "delete" ? removeWishPicked(view, { sheet }) : false; // F526
+  if (view === wishView) return kind === "delete" ? removeWishPicked(view, { sheet }) : kind === "resign" ? installWishPicked(view) : false; // F526, F530 (the blue button)
   const picked = manageable(view.manageRows).filter((r) => view.selected.has(r.id));
   if (!picked.length) return false;
   if (kind === "delete") {
@@ -2147,6 +2149,27 @@ function wishSelectSlot(on) {
   const label = wishSelectLabel(wishView.rows, wishView.selected);
   if (wishView.select.textContent !== label) wishView.select.textContent = label;
   wishView.select.setAttribute("aria-label", label === SELECT ? "Select" : label);
+}
+
+// F530: Install needs the install queue (the jailbreak app's); the site and the sideload app have none.
+const wishCanInstall = () => typeof safeBackend()?.queue === "function";
+
+// F530: the toolbar's Install: every picked package goes in the install queue, then Confirm opens (the one a package's
+// Install opens; it adds their dependencies) and Manage ends. `add`, `open` are what tests replace.
+export async function installWishPicked(view, { add = null, open = null, version = null } = {}) {
+  const picked = wishPicked(view);
+  if (!picked.length) return false;
+  const q = add ?? ((job) => installQueue.add(job, { quiet: true }));
+  const ver = version ?? (async (r) => r.version || (await catalog.package(r.id).catch(() => null))?.stanza?.version || null);
+  for (const r of picked) {
+    const v = await ver(r);
+    if (v) q({ op: "install", id: r.id, version: v, name: r.name });
+  }
+  view.selected = new Set();
+  setManaging(false, view);
+  const o = open ?? (async () => (await import("./queue.js")).openConfirm());
+  await o();
+  return true;
 }
 
 // F526: the toolbar's Delete: one confirm sheet, then the picked packages leave the list together and Manage ends.

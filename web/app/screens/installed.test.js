@@ -849,7 +849,7 @@ test("B597: init's wishlist change handler skips a reload for our own removal", 
 });
 
 // ---- F526: the Wish List page uses Installed's Manage ------------------------------------------------------------
-import { removeWishPicked, setManaging, pageStates } from "./installed.js";
+import { removeWishPicked, installWishPicked, setManaging, pageStates } from "./installed.js";
 import { wishSelectLabel, wishManageSummary, wishManageToolbar } from "../core/installed.js";
 
 test("F526: the Wish List's Select…, grey line and bottom bar (Delete only)", () => {
@@ -886,4 +886,26 @@ test("F526: the Wish List page has Manage, not Edit or a red minus", () => {
   const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /setWishEditing|wishView\.editing|_wishToggle/);
   assert.match(src, /if \(view === wishView\) return kind === "delete"/);
+});
+
+test("F530: the Wish List toolbar has Install beside Delete where a queue exists", () => {
+  assert.deepEqual(wishManageToolbar(2, { install: true }), [
+    { kind: "install", label: "Install (2)", disabled: false }, { kind: "delete", label: "Delete (2)", disabled: false }]);
+  assert.deepEqual(wishManageToolbar(0, { install: true })[0], { kind: "install", label: "Install", disabled: true });
+});
+
+test("F530: Install queues every picked package, opens Confirm once and ends Manage", async () => {
+  const view = pageStates().wish;
+  const a = { id: "a", name: "A", version: "1" };
+  const b = { id: "b", name: "B" };
+  const c = { id: "c", name: "C", version: "3" };
+  Object.assign(view, { rows: [a, b, c], selected: new Set(["a", "b"]), managing: true });
+  const jobs = [];
+  let opened = 0;
+  assert.equal(await installWishPicked(view, { add: (j) => jobs.push(j), open: () => { opened++; }, version: async (r) => r.version || "2" }), true);
+  assert.deepEqual(jobs, [{ op: "install", id: "a", version: "1", name: "A" }, { op: "install", id: "b", version: "2", name: "B" }]);
+  assert.equal(opened, 1);
+  assert.equal(view.managing, false);
+  assert.equal(view.selected.size, 0);
+  assert.equal(await installWishPicked(view, { add: () => assert.fail(), open: () => assert.fail() }), false);
 });
