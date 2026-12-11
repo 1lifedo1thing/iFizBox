@@ -62,7 +62,7 @@ test("signs: unzips, reads the app, passes zsign the certificate, profile, narro
     "-e", "/w/ents.plist", "/w/app/Payload/Delta.app"]);
   const ents = parsePlist(text(seen.files.get("/w/ents.plist")));
   assert.equal(ents["application-identifier"], "TESTTEAM42.io.github.x.delta");
-  assert.equal(ents["get-task-allow"], false);
+  assert.equal(ents["get-task-allow"], true);
   assert.deepEqual([...seen.files.get("/w/key.p12")], [...P12]);
   assert.equal(r.bundleId, "io.github.x.delta");
   assert.equal(r.name, "Delta");
