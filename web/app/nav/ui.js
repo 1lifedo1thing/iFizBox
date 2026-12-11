@@ -136,8 +136,10 @@ export const row = (r) => cell(r);
 //   seg.select(v)      mark v selected (null or a value not in the bar: none), without calling onPick
 //   seg.show(shown)    hide the segments whose value isn't in `shown` (Search's Jailbroken-only Tweaks/Themes)
 // A trailing button (Search's Filter) goes beside it in the scope row, not inside it.
-export function segments(values, labels, current, onPick) {
-  const seg = Object.assign(document.createElement("div"), { className: "scope-segments" });
+// B594: { black: true } is the same control drawn black (the run page's Apps | Log in the nav bar, progress.css
+// .progress-seg): its own classes for the look, never the native overlay (that is for pinned search scope bars).
+export function segments(values, labels, current, onPick, { black = false } = {}) {
+  const seg = Object.assign(document.createElement("div"), { className: black ? "progress-seg" : "scope-segments" });
   seg.setAttribute("role", "tablist");
   const select = (v) => buttons.forEach((o, i) => {
     const on = values[i] === v;
@@ -145,7 +147,7 @@ export function segments(values, labels, current, onPick) {
     o.setAttribute("aria-selected", String(on));
   });
   const buttons = values.map((v) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "scope-segment", textContent: labels[v] ?? v });
+    const b = Object.assign(document.createElement("button"), { type: "button", className: black ? "progress-seg-item" : "scope-segment", textContent: labels[v] ?? v });
     b.setAttribute("role", "tab");
     // B450: a tap leaves the focus where it is, so the search field above keeps its keyboard; the click still lands.
     for (const t of ["pointerdown", "mousedown"]) b.addEventListener(t, (e) => e.preventDefault());
@@ -165,7 +167,7 @@ export function segments(values, labels, current, onPick) {
   seg.buttons = buttons;
   seg.select = (v) => { select(v); scheduleSegmentsSync(); };
   seg.show = (shown) => { buttons.forEach((b, i) => { b.hidden = !shown.includes(values[i]); }); scheduleSegmentsSync(); };
-  nativeSegments(seg, (i) => {
+  if (!black) nativeSegments(seg, (i) => {
     const b = buttons[i];
     if (b && !b.classList.contains("selected")) { select(values[i]); onPick(values[i]); }
   });
